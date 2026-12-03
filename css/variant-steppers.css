@@ -1,10 +1,8 @@
-/* Variant "steppers" — the − value + row on Home tiles (js/variant-steppers.js). Only in dist/samo-home-steppers.html.
-   The row lives inside the tile under the status line. It is always in the DOM and opens with grid rows 0fr → 1fr,
-   so turning the device on grows the tile smoothly instead of jumping. Colours = the tile's own power button:
-   fills/tertiary on a dark tile, grey 16 % on a white ON tile. */
-.tile-step { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 320ms var(--ease-out), opacity 200ms var(--ease-out); }
-.tile.step-open .tile-step { grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 320ms var(--ease-out), opacity 240ms var(--ease-out) 60ms; }
-.tile-step-in { min-height: 0; overflow: hidden; }
+/* Variant "steppers" — the − value + row / brightness slider on Home tiles (js/variant-steppers.js). Only in
+   dist/samo-home-steppers.html. The row lives inside the tile under the status line and is ALWAYS shown, on or off,
+   so a tile keeps one height and switching a device never shifts the grid (user, 2026-12-03). Off = .is-off: the
+   value and − / + go label/tertiary, the slider's fill is gone (an empty track). Colours = the tile's own power
+   button: fills/tertiary on a dark tile, grey 16 % on a white ON tile. */
 .tile-step-bar { display: flex; align-items: center; height: 32px; margin-top: 10px; border-radius: var(--radius-pill); background: var(--fill-tertiary); }
 .tile.on .tile-step-bar { background: rgba(120, 120, 128, 0.16); }
 .tile-step .ts-btn { flex: none; width: 40px; height: 32px; border-radius: var(--radius-pill); display: flex; align-items: center; justify-content: center; color: inherit; -webkit-tap-highlight-color: transparent; transition: background-color 160ms var(--ease-out); }
@@ -14,9 +12,9 @@
 .tile-step .ts-btn[aria-disabled="true"] { color: var(--label-tertiary); }
 .tile.on .tile-step .ts-btn[aria-disabled="true"] { color: rgba(51, 62, 77, 0.3); }
 .tile-step .ts-val { flex: 1; min-width: 0; text-align: center; font: var(--body-md-accent); letter-spacing: var(--body-md-ls); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tile-step.is-off .ts-val, .tile-step.is-off .ts-btn, .tile-step.is-off .ts-btn[aria-disabled="true"] { color: var(--label-tertiary); }
 /* pressing − / + must not squeeze the whole tile */
 .tile.has-step:has(.tile-step button:active) { transform: none; }
-@media (prefers-reduced-motion: reduce) { .tile-step, .tile.step-open .tile-step { transition: none; } }
 /* Light brightness slider on the tile (HA “Spotlights” tile): a 32 px pill (the power button's height), the yellow fill = brightness, a thin white
    handle at the fill's edge. Yellow = the light's accent on Home (its icon is yellow when on). The track is the stepper
    bar's grey. pan-y: an up / down swipe that starts on the bar still scrolls Home. */
@@ -24,6 +22,9 @@
 .tile.on .tile-slider { background: rgba(120, 120, 128, 0.16); }
 .tile-slider .tsl-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(32px + var(--v, .5) * (100% - 32px)); background: var(--yellow); border-radius: var(--radius-pill); }   /* a pill even at 1 % (32 px circle) — same shape as the stepper bar and the power button */
 .tile-slider .tsl-fill::after { content: ''; position: absolute; right: 14px; top: 50%; width: 4px; height: 14px; margin-top: -7px; border-radius: 2px; background: rgba(255, 255, 255, 0.92); box-shadow: 0 0 2px rgba(0, 0, 0, 0.12); transition: transform 160ms var(--ease-out); }
+/* off: an empty track (the fill shrinks to nothing — a tap then grows it from the left edge) */
+.tile-step.is-off .tsl-fill { width: 0; }
+.tile-step.is-off .tsl-fill::after { opacity: 0; }
 .tile-slider.dragging .tsl-fill::after { transform: scaleY(1.25); }
 .tile-slider.jump .tsl-fill { transition: width 240ms var(--ease-out); }
 .tile-slider:focus-visible { box-shadow: 0 0 0 3px var(--primary); }

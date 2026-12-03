@@ -154,8 +154,8 @@ Devices.thermostat = (() => {
     const s = tileStatus(d);
     return [{ ch: 0, name: d.name, icon: ICON[kindOf(d)], on: isOn(d), accent: 'var(--primary)', status: s.text, tone: s.tone,
       controllable: has(d, 'heat') && d.online, offline: !d.online,
-      // the variant tile stepper (js/variant-steppers.js): shown under the name while the thermostat is on
-      step: has(d, 'target') && d.online ? { open: d.on, value: fmt(goal(d)), down: canNudge(d, -1), up: canNudge(d, 1), what: 'temperature' } : null }];
+      // the variant tile stepper (js/variant-steppers.js): always under the name (the tile keeps one height); live while on
+      step: has(d, 'target') ? { open: d.on && d.online, value: fmt(goal(d)), down: canNudge(d, -1), up: canNudge(d, 1), what: 'temperature' } : null }];
   };
   const toggle = (d) => setOn(d, !d.on);
   const tileCmd = (d, i, c) => nudge(d, c === 'up' ? 1 : -1);

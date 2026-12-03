@@ -1,4 +1,4 @@
-/* Variant "steppers" (dist/samo-home-steppers.html): − value + on Home tiles once the device is on.
+/* Variant "steppers" (dist/samo-home-steppers.html): − value + / brightness slider on Home tiles, shown on and off (one tile height).
    Thermostat: 0.5 °C steps; dimmable light: 10 % steps; plain relays / curtains: no row. Also opens the thermostat
    device page, its settings and a room page, and saves screenshots next to this file's scratch dir (SHOTS=dir).
    python3 tools/bundle.py --edition steppers && node tools/checks/steppers.js */
@@ -14,7 +14,7 @@ const SHOTS = process.env.SHOTS || '';
   const go = async (route) => { await pg.goto(F + '#/' + route); await pg.reload(); await sl(700); };
   await pg.goto(F); await ev(() => { localStorage.clear(); window.name = ''; }); await go('index.html');
   const tile = (name) => ev((n) => { const t = [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === n); if (!t) return null;
-    return { open: t.classList.contains('step-open'), has: !!t.querySelector('.tile-step'), val: (t.querySelector('.ts-val') || {}).textContent, status: t.querySelector('.tile-status').textContent.trim(), h: Math.round(t.getBoundingClientRect().height), sh: Math.round((t.querySelector('.tile-step') || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height), on: t.classList.contains('on') }; }, name);
+    return { open: t.classList.contains('step-open'), has: !!t.querySelector('.tile-step'), val: (t.querySelector('.ts-val') || {}).textContent, status: t.querySelector('.tile-status').textContent.trim(), h: Math.round(t.getBoundingClientRect().height), sh: Math.round((t.querySelector('.tile-step') || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height), on: t.classList.contains('on'), dim: !!t.querySelector('.tile-step.is-off') }; }, name);
   const tap = (name, sel) => ev(([n, s]) => [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === n).querySelector(s).click(), [name, sel]);
   await shot('home');
 
@@ -24,12 +24,12 @@ const SHOTS = process.env.SHOTS || '';
     const cols = {}; T.forEach((t) => (cols[t.x] = cols[t.x] || []).push(t));
     const gaps = Object.values(cols).flatMap((c) => c.sort((a, b) => a.y - b.y).slice(1).map((t, i) => Math.round(t.y - c[i].b)));
     const over = T.some((a, i) => T.some((b, j) => i < j && a.x === b.x && a.y < b.b - 1 && b.y < a.b - 1));
-    return { n: T.length, cols: Object.keys(cols).length, gaps: [...new Set(gaps)], over, kinds: new Set(Store.state.devices.filter((d) => d.roomId === 'r-living').map((d) => d.type)).size, ceiling: Math.round(T.find((t) => t.n === 'Ceiling').h) };
+    return { n: T.length, cols: Object.keys(cols).length, gaps: [...new Set(gaps)], over, kinds: new Set(Store.state.devices.filter((d) => d.roomId === 'r-living').map((d) => d.type)).size, hall: Math.round(T.find((t) => t.n === 'Hall light').h) };
   });
   let m = await mz();
   ok('one group with every kind (≥ 7 device types)', m.kinds >= 7 && m.n >= 15, JSON.stringify(m));
   ok('masonry: 2 columns, 10 px between tiles, no overlaps', m.cols === 2 && m.gaps.length === 1 && m.gaps[0] === 10 && !m.over, JSON.stringify(m));
-  ok('masonry: a closed tile next to an open one is not stretched', m.ceiling < 115, JSON.stringify(m));
+  ok('masonry: a tile without a row is not stretched next to a tall one', m.hall < 115, JSON.stringify(m));
 
   let t = await tile('Floor heating');
   ok('thermostat on → row open with the set temperature', t && t.open && t.val === '24.0 °C' && /^(Heating|On) · \d+\.\d °C$/.test(t.status), JSON.stringify(t));
@@ -39,13 +39,13 @@ const SHOTS = process.env.SHOTS || '';
   ok('− − → 23.5 °C', t.val === '23.5 °C', t.val);
 
   t = await tile('Kitchen radiator');
-  ok('thermostat off → row closed (in the DOM, 0 px high)', t.has && !t.open && t.sh === 0, JSON.stringify(t));
-  const h0 = t.sh; await tap('Kitchen radiator', '.tile-power'); await sl(600); t = await tile('Kitchen radiator');
+  ok('thermostat off → row still shown (42 px), dimmed, − / + disabled', t.has && !t.open && t.dim && t.sh === 42 && t.val === '21.5 °C' && (await ev(() => [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === 'Kitchen radiator').querySelectorAll('.ts-btn[aria-disabled="true"]').length)) === 2, JSON.stringify(t));
+  const h0 = t.h; await tap('Kitchen radiator', '.tile-power'); await sl(600); t = await tile('Kitchen radiator');
   m = await mz(); ok('masonry after a row opened: still 10 px gaps, no overlaps', m.gaps.length === 1 && m.gaps[0] === 10 && !m.over, JSON.stringify(m));
-  ok('turn it on → row opens (42 px)', t.open && t.sh === 42 && t.val === '21.5 °C', JSON.stringify(t));
+  ok('turn it on → same tile height, row live', t.open && !t.dim && t.h === h0 && t.val === '21.5 °C', JSON.stringify([h0, t]));
   await shot('home-kitchen-on');
   await tap('Kitchen radiator', '.tile-power'); await sl(600); t = await tile('Kitchen radiator');
-  ok('turn it off → row closes again', !t.open && t.sh === 0, JSON.stringify(t));
+  ok('turn it off → same height again, row dimmed', !t.open && t.dim && t.h === h0, JSON.stringify([h0, t]));
 
   // lights: a brightness slider, not − / +
   const br = (n) => ev((nm) => { const d = Store.state.devices.find((x) => x.type === 'light' && x.channels.some((c, i) => (x.channels.length > 1 ? c.name : x.name) === nm)); const c = d.channels.find((c) => (d.channels.length > 1 ? c.name : d.name) === nm); return { br: c.on ? c.br : 0, saved: JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('samo-home:')))).devices.find((x) => x.id === d.id).channels.find((q) => q.name === c.name).br }; }, n);
@@ -91,15 +91,19 @@ const SHOTS = process.env.SHOTS || '';
   si = await sinfo('Kitchen light');
   ok('light at 100 % → full fill', si.now === '100' && si.fill >= 99, JSON.stringify(si));
   t = await tile('Bedside lamp');
-  ok('light off → slider row closed', t.has && !t.open && t.status === 'Off', JSON.stringify(t));
+  si = await sinfo('Bedside lamp');
+  ok('light off → empty slider track (32 px), same place', t.has && !t.open && t.dim && t.sh === 42 && t.status === 'Off' && si.now === '0', JSON.stringify([t, si]));
+  const hb = t.h; await ev(() => [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === 'Bedside lamp').scrollIntoView({ block: 'center' })); await sl(200); bx = await box('Bedside lamp');
+  await pg.mouse.click(bx.x + bx.w * 0.5, bx.y + bx.h / 2); await sl(500); t = await tile('Bedside lamp'); b1 = await br('Bedside lamp');
+  ok('a click on an off light’s slider turns it on at 50 %, same height', t.on && !t.dim && Math.abs(b1.br - 50) <= 2 && b1.saved === b1.br && t.h === hb && (await ev(() => window.__ROUTE.page)) === 'index.html', JSON.stringify([hb, t, b1]));
   await tap('Bedside lamp', '.tile-power'); await sl(500); t = await tile('Bedside lamp');
-  ok('turn the light on → slider opens', t.open && /^On · \d+%$/.test(t.status), JSON.stringify(t));
+  ok('turn the light off → same height, empty track', !t.on && t.dim && t.h === hb && t.status === 'Off', JSON.stringify([hb, t]));
   t = await tile('Hall light');
   ok('plain relay light → no row', t && !t.has, JSON.stringify(t));
   t = await tile('Curtain');
   ok('curtain → no row', t && !t.has, JSON.stringify(t));
-  const closedFocus = await ev(() => [...document.querySelectorAll('.tile:not(.step-open) .ts-btn, .tile:not(.step-open) .tile-slider')].every((x) => x.tabIndex === -1));
-  ok('closed rows are not focusable', closedFocus);
+  const closedFocus = await ev(() => [...document.querySelectorAll('.tile-step[inert] .ts-btn, .tile-step[inert] .tile-slider')].every((x) => x.tabIndex === -1));
+  ok('off thermostat rows are not focusable', closedFocus);
   await shot('home-after');
 
   // device page, settings, room
