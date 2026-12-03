@@ -291,7 +291,8 @@ EDITIONS['logic'] = {
     # builder — How it starts → Trigger + Only if → Then do + Close the loop; one metric at a time for sensors that
     # measure several things; a drawn wall switch + Once | Twice | Hold for button presses; a Buttons page per switch.
     # Forks: js/logic/*.js replace js/scenarios.js and the Scenarios pages here only — the main build is untouched.
-    'out': 'samo-home-logic.html', 'title': 'Samo-home · Scenario builder (variant)', 'types': ['light', 'relay', 'plug', 'curtain', 'contact', 'motion', 'climate'],
+    'out': 'samo-home-logic.html', 'v': 2, 'title': 'Samo-home · Scenario builder (variant)', 'types': ['light', 'relay', 'plug', 'curtain', 'contact', 'motion', 'climate', 'remote'],
+    'js': ['js/devices/remote.js'],   # remote buttons (Device_Catalog.html “Remote Button”) — device page + settings, presses start scenarios
     'swap': {'js/scenarios.js': 'js/logic/scenarios.js'},
     'pages': {'scenarios.html': 'js/logic/scenarios-page.js', 'scenario.html': 'js/logic/scenario-edit.js', 'buttons.html': 'js/logic/buttons.js'},
     'css': ['css/variant-logic.css'],
@@ -309,7 +310,13 @@ EDITIONS['logic'] = {
       const sw = R.create('touch3', { name: 'Kitchen switch', roomId: 'r-kitchen', channelNames: ['Main lights', 'Under-cabinet', 'Extractor fan'] });
       const sensor = Devices.climate.create('aqara', { name: 'Bedroom sensor', roomId: 'r-bedroom' }); Devices.climate.applyDefaults(sensor);
       const fan = P.create('sonoff', { name: 'Fan', roomId: 'r-bedroom' });
-      const devs = [lamp, desk, curtain, tv, door, motion, hall, sw, sensor, fan];
+      // remote buttons, one of each shape people meet most (catalog: 1 button 277, 4 buttons 64, knobs 43, SOS)
+      const RM = Devices.remote;
+      const remote = RM.create('tuya4', { name: 'Living room remote', roomId: 'r-living' });
+      const mini = RM.create('aqaramini', { name: 'Bedside button', roomId: 'r-bedroom' });
+      const knob = RM.create('knob', { name: 'Kitchen knob', roomId: 'r-kitchen' }); knob.battery = 64;
+      const sos = RM.create('sos', { name: 'SOS button', roomId: 'r-bedroom' });
+      const devs = [lamp, desk, curtain, tv, door, motion, hall, sw, sensor, fan, remote, mini, knob, sos];
       [[tv, 'TV'], [hall, 'Hall light'], [fan, 'Fan'], [sw, 'Kitchen switch']].forEach(([d, n]) => { d.name = n; if (d.channels.length === 1) d.channels[0].name = n; });
       devs.forEach((d) => { d.isNew = false; });
       const hub = { id: 'd-hub', type: 'hub', name: 'T-HUB 320', roomId: 'r-living', model: 'T-HUB 320', manufacturer: 'Uztelecom', protocol: 'Ethernet (LAN)', online: true, showOnHome: false };
@@ -330,6 +337,10 @@ EDITIONS['logic'] = {
           close: { when: { k: 'after', min: 5 }, do: [{ k: 'dev', id: hall.id, ch: 0, to: 'off' }] } },
         { id: 's-btn', name: 'Right button · twice', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
           when: [{ k: 'dev', id: sw.id, ch: 2, ev: 'press', v: 'double' }], do: [{ k: 'run', sid: 's-movie' }] },
+        { id: 's-rm1', name: 'Button 1 · press once', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
+          when: [{ k: 'dev', id: by('Living room remote').id, ch: 0, ev: 'press', v: 'single' }], do: [{ k: 'run', sid: 's-movie' }] },
+        { id: 's-rm4', name: 'Everything off', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
+          when: [{ k: 'dev', id: by('Living room remote').id, ch: 3, ev: 'press', v: 'hold' }], do: [{ k: 'dev', id: lamp.id, ch: 0, to: 'off' }, { k: 'dev', id: desk.id, ch: 0, to: 'off' }, { k: 'dev', id: tv.id, ch: 0, to: 'off' }] },
       ];
     }''',
 }

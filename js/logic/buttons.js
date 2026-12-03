@@ -9,6 +9,7 @@
   const esc = UI.esc, SC = Scenarios;
   const d = Store.device(UI.param('id'));
   if (!d || !SC.hasButtons(d)) { UI.go('scenarios.html'); return; }
+  if (SC.isRemote(d)) { UI.go(`device.html?id=${d.id}`); return; }   // a remote's own page lists its buttons
   const keys = SC.tilesOf(d), n = keys.length;
   let key = Math.min(n - 1, +(UI.param('key') || 0));
   const pos = (ch) => (n === 2 ? ['Left', 'Right'][ch] : n === 3 ? ['Left', 'Middle', 'Right'][ch] : n > 3 ? `Button ${ch + 1}` : '');
@@ -21,10 +22,10 @@
     const name = keys[key].name;
     let h = UI.toolbar({ title: d.name.replace(/ [rs]$/, ''), back: 'scenarios.html', plain: true });
     h += `<div class="pad" data-key="plate" style="margin-top:20px"><div class="lg-plate lg-plate-big" role="radiogroup" aria-label="Which button" style="--n:${n}">
-        ${keys.map((t, ch) => { const used = SC.PRESS.filter((p) => SC.pressUsers(d.id, ch, p[0]).length).length;
+        ${keys.map((t, ch) => { const used = SC.pressesOf(d).filter((p) => SC.pressUsers(d.id, ch, p[0]).length).length;
           return `<button class="lg-key" role="radio" aria-checked="${ch === key}" data-action="key" data-ch="${ch}" aria-label="${esc(pos(ch))} button — ${esc(t.name)}"><i class="lg-led"></i><span>${esc(t.name)}</span>${used ? `<em aria-label="${used} set"></em>` : ''}</button>`; }).join('')}
       </div><p class="lg-plate-note">Tap a button on the switch</p></div>`;
-    h += `<div class="list-header" data-key="h">${esc(n > 1 ? `${pos(key)} button · ${name}` : name)}</div><div class="list" data-key="l">${SC.PRESS.map((p) => {
+    h += `<div class="list-header" data-key="h">${esc(n > 1 ? `${pos(key)} button · ${name}` : name)}</div><div class="list" data-key="l">${SC.pressesOf(d).map((p) => {
       const u = SC.pressUsers(d.id, key, p[0]);
       const sub = p[0] === 'single' && !decoupled(key) ? `Also switches ${name}` : '';
       return `<button class="cell" data-action="press" data-v="${p[0]}"><span class="cell-main"><span class="cell-title" style="display:block">${pressTitle(p)}</span>${sub ? `<span class="cell-sub" style="display:block">${esc(sub)}</span>` : ''}</span>

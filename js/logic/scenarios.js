@@ -143,8 +143,17 @@ const Scenarios = (() => {
     test: (a, b, v) => a[m] != null && b[m] != null && (op === 'above' ? a[m] <= v && b[m] > v : a[m] >= v && b[m] < v) });
   /** Buttons: a wall switch that reports presses (z2m “action”) — one key per channel */
   const hasButtons = (d) => !!d && Array.isArray(d.events) && (!d.features || d.features.includes('events'));
-  const PRESS = [['single', 'Once', 'press once', 'pressed once'], ['double', 'Twice', 'press twice', 'pressed twice'], ['hold', 'Hold', 'hold', 'held']];
+  // every press kind a button can send: [key, short label, —, “is …” words, row words]
+  const PRESS = [['single', 'Once', 'press once', 'pressed once', 'pressed once'], ['double', 'Twice', 'press twice', 'pressed twice', 'pressed twice'],
+    ['triple', '3 times', 'press 3 times', 'pressed 3 times', 'pressed 3 times'], ['hold', 'Hold', 'hold', 'held', 'pressed and held'],
+    ['shake', 'Shake', 'shake', 'shaken', 'shaken'], ['rotr', 'Turn right', 'turn right', 'turned right', 'turned right'], ['rotl', 'Turn left', 'turn left', 'turned left', 'turned left']];
   const pressWord = (v) => (PRESS.find((p) => p[0] === v) || PRESS[0])[3];
+  const pressPhrase = (v) => (PRESS.find((p) => p[0] === v) || PRESS[0])[4];
+  /** a device's buttons: a remote names them itself (Devices.remote.keys); a wall switch has one per channel */
+  const keysOf = (d) => (!d ? [] : Devices[d.type] && Devices[d.type].keys ? Devices[d.type].keys(d) : tilesOf(d).map((t) => t.name));
+  /** the presses one button can send (a remote says; a wall switch: once, twice, hold) */
+  const pressesOf = (d) => (d && Devices[d.type] && Devices[d.type].presses ? Devices[d.type].presses(d) : ['single', 'double', 'hold']).map((k) => PRESS.find((p) => p[0] === k)).filter(Boolean);
+  const isRemote = (d) => !!(d && Devices[d.type] && Devices[d.type].keys);
   const PRESS_EV = { k: 'press', s: (v) => `button is ${pressWord(v)}`, test: (a, b, v) => !!b.pt && b.pt !== a.pt && b.pa === v };
   /** Capabilities of one device channel, with the on/off family filled in from its words. */
   function cap(d) {
@@ -169,8 +178,9 @@ const Scenarios = (() => {
       const c = cap(d); if (!c[role].length && !((role === 'ev' || role === 'st') && c.metrics.length) && !(role === 'ev' && c.buttons)) continue;
       const tiles = tilesOf(d);
       const what = c.metrics.length ? cap1(listJoin(c.metrics.map((m) => METRIC[m].label.toLowerCase()))) : '';   // "Temperature and humidity"
-      if (role === 'ev' && c.buttons && tiles.length > 1) {   // a wall switch with keys: ONE entry, the key is picked inside
-        out.push({ id: d.id, ch: 0, name: d.name.replace(/ [rs]$/, ''), sub: `${tiles.length} buttons`, room: Store.roomName(d.roomId), icon: DeviceAPI(d).icon(0), offline: d.online === false, dev: true }); continue;
+      const nk = keysOf(d).length - (isRemote(d) && Devices[d.type].PRESETS.find((p) => p.id === d.preset && p.both) ? 1 : 0);
+      if (role === 'ev' && c.buttons && (nk > 1 || isRemote(d))) {   // a switch / remote with keys: ONE entry, the key is picked inside
+        out.push({ id: d.id, ch: 0, name: d.name.replace(/ [rs]$/, ''), sub: nk > 1 ? `${nk} buttons` : 'Button', room: Store.roomName(d.roomId), icon: DeviceAPI(d).icon(0), offline: d.online === false, dev: true }); continue;
       }
       const chs = !CAP[d.type] && tiles.length > 1 ? tiles : [tiles[0] || { ch: 0 }];
       chs.forEach((t) => out.push({ id: d.id, ch: t.ch || 0, name: chs.length > 1 ? t.name : d.name, sub: chs.length > 1 ? d.name.replace(/ [rs]$/, '') : what, room: Store.roomName(d.roomId), icon: t.icon || DeviceAPI(d).icon(0), offline: d.online === false }));
@@ -192,14 +202,18 @@ const Scenarios = (() => {
   function sunText(t) { const o = +t.off || 0; return o === 0 ? `at ${t.ev}` : `${Math.abs(o)} min ${o < 0 ? 'before' : 'after'} ${t.ev}`; }
   function evOf(t) { if (t.m && METRIC[t.m]) return measured(t.m, t.ev); if (t.ev === 'press') return PRESS_EV; const d = dev(t.id); return findIn(cap(d).ev, t.ev); }
   /** the key of a wall switch, as people see it: "Right (Extractor fan)" */
-  function keyName(id, ch) { const d = dev(id); if (!d) return 'a button'; const n = tilesOf(d).length; const pos = n === 2 ? ['Left', 'Right'][ch] : n === 3 ? ['Left', 'Middle', 'Right'][ch] : `Button ${ch + 1}`; return `${pos} (${nameOf(id, ch)})`; }
+  function keyName(id, ch) { const d = dev(id); if (!d) return 'a button'; if (isRemote(d)) return Devices[d.type].noun(d, ch); const n = tilesOf(d).length; const pos = n === 2 ? ['Left', 'Right'][ch] : n === 3 ? ['Left', 'Middle', 'Right'][ch] : `Button ${ch + 1}`; return `${pos} (${nameOf(id, ch)})`; }
   function triggerText(t) {
     if (t.k === 'time') return `at ${t.at} ${daysText(t.days)}`;
     if (t.k === 'sun') return sunText(t);
     if (t.k === 'leave') return 'when everyone leaves home';
     if (t.k === 'arrive') return 'when someone comes home';
     if (t.k === 'dev' && t.m && METRIC[t.m]) return `when ${METRIC[t.m].noun} at ${devName(t.id)} ${OPS[t.ev][1]} ${valText(t.m, t.v)}`;
-    if (t.k === 'dev' && t.ev === 'press') return `when the ${keyName(t.id, t.ch || 0)} button on ${devName(t.id)} is ${pressWord(t.v)}`;
+    if (t.k === 'dev' && t.ev === 'press') {
+      const d = dev(t.id);
+      if (isRemote(d)) { const one = keysOf(d).length < 2, k = keyName(t.id, t.ch || 0); return one ? `when ${devName(t.id)} is ${pressWord(t.v)}` : `when ${/\d/.test(k) || /^Both/.test(k) ? k.replace(/^Both/, 'both') : 'the ' + k} on ${devName(t.id)} ${/^Both/.test(k) ? 'are' : 'is'} ${pressWord(t.v)}`; }
+      return `when the ${keyName(t.id, t.ch || 0)} button on ${devName(t.id)} is ${pressWord(t.v)}`;
+    }
     if (t.k === 'dev') { const e = evOf(t); const s = e ? (typeof e.s === 'function' ? e.s(t.v) : e.s) : 'changes'; return `when ${nameOf(t.id, t.ch)} ${s}`; }
     return '';
   }
@@ -521,7 +535,7 @@ const Scenarios = (() => {
   const keyOf = (d, ch) => d.id + ':' + ch;
   function snapshot() {
     const m = {};
-    for (const d of S().devices) { if (d.type === 'hub') continue; const n = Math.max(1, tilesOf(d).length); for (let ch = 0; ch < n; ch++) m[keyOf(d, ch)] = sig(d, ch); }
+    for (const d of S().devices) { if (d.type === 'hub') continue; const n = Math.max(1, tilesOf(d).length, isRemote(d) ? keysOf(d).length : 0); for (let ch = 0; ch < n; ch++) m[keyOf(d, ch)] = sig(d, ch); }
     return m;
   }
   function autos() { return (S().scenarios || []).filter((s) => !s.manual && s.on !== false); }
@@ -651,7 +665,7 @@ const Scenarios = (() => {
 
   /** scenarios a key press already starts (the Buttons page and the press picker say so) */
   const pressUsers = (id, ch, v, except) => list().filter((s) => s.id !== except && !s.manual && s.when.some((t) => t.k === 'dev' && t.ev === 'press' && t.id === id && (t.ch || 0) === ch && t.v === v));
-  return { METRIC, OPS, PRESS, metricsOf, valText, hasButtons, keyName, devName, pressWord, pressUsers, closeWhenText, closeText, armClose, tilesOf,
+  return { keysOf, pressesOf, pressPhrase, isRemote, METRIC, OPS, PRESS, metricsOf, valText, hasButtons, keyName, devName, pressWord, pressUsers, closeWhenText, closeText, armClose, tilesOf,
     SUN, DAY, ALL, CAP, cap, pickable, sig, nameOf, iconOf, evOf, findIn,
     backWord, triggerText, condText, actionText, sentence, summary, daysText, list, get, upsert, remove, ideas, builtIn, fire, runScene, isRunning, tapScene, ringHTML, statusText, isBusy, tileHTML, ic, EMOJI, homeOf, ALL_OFF, presence, warnings, next, start, condOk, whyNot };
 })();

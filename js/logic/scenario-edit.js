@@ -20,8 +20,9 @@
     isNew = true;
     const k = P('new'), manual = k === 'tap' ? true : k === 'auto' ? false : null;   // "+" leaves it open: How it starts comes first
     s = { name: 'New scenario', icon: manual ? 'tab-scenarios' : 'clock', manual, on: true, when: [], only: [], do: [] };
-    const pr = /^([\w-]+):(\d+):(single|double|hold)$/.exec(P('press') || '');   // from the Buttons page: this key, this press
-    if (pr) { s.manual = false; s.icon = 'hand-stop'; s.when = [{ k: 'dev', id: pr[1], ch: +pr[2], ev: 'press', v: pr[3] }]; s.name = `${keyPos(pr[1], +pr[2])} button · ${pressLabel(pr[3])}`; }
+    const pr = /^([\w-]+):(\d+):(\w+)$/.exec(P('press') || '');   // from the Buttons page / a remote's page: this key, this press
+    if (pr) { s.manual = false; s.icon = 'hand-stop'; s.when = [{ k: 'dev', id: pr[1], ch: +pr[2], ev: 'press', v: pr[3] }]; const rd = Store.device(pr[1]);
+      s.name = SC.isRemote(rd) ? `${SC.keysOf(rd).length > 1 ? SC.keyName(pr[1], +pr[2]) : rd.name} · ${pressLabel(pr[3])}` : `${keyPos(pr[1], +pr[2])} button · ${pressLabel(pr[3])}`; }
   }
   s = Object.assign({ when: [], only: [], do: [], on: true, log: [] }, s);
   if (isNew) { s.id = Store.uid('s'); s.log = []; }
@@ -34,7 +35,11 @@
   /** [title, sub] of a trigger / condition / close-when row — the device goes in the sub line, so the title says what happens */
   function trigRow(t) {
     if (t.k === 'dev' && t.m) return [`${M(t.m).label} ${SC.OPS[t.ev][1]} ${SC.valText(t.m, t.v)}`, SC.devName(t.id)];
-    if (t.k === 'dev' && t.ev === 'press') return [`${keyPos(t.id, t.ch || 0)} button pressed ${pressLabel(t.v) === 'hold' ? 'and held' : pressLabel(t.v)}`.replace('The button', 'Button'), `${SC.devName(t.id)} · ${SC.nameOf(t.id, t.ch || 0)}`];
+    if (t.k === 'dev' && t.ev === 'press') {
+      const d = Store.device(t.id);
+      if (SC.isRemote(d)) return [SC.keysOf(d).length > 1 ? `${SC.keyName(t.id, t.ch || 0)} ${SC.pressPhrase(t.v)}` : cap1(SC.pressPhrase(t.v)), SC.devName(t.id)];
+      return [`${keyPos(t.id, t.ch || 0)} button ${SC.pressPhrase(t.v)}`.replace('The button', 'Button'), `${SC.devName(t.id)} · ${SC.nameOf(t.id, t.ch || 0)}`];
+    }
     if (t.k === 'after') return [cap1(SC.closeWhenText(t)), ''];
     return [cap1(SC.triggerText(t).replace(/^when /, '')), ''];
   }
@@ -170,7 +175,7 @@
   function blank(role, d, ch, key) {
     const c = SC.cap(d);
     if (key.startsWith('m:')) { const m = key.slice(2); return role === 'cond' ? { k: 'value', id: d.id, ch: 0, m, op: 'above', v: M(m).up } : { k: 'dev', id: d.id, ch: 0, m, ev: 'above', v: M(m).up }; }
-    if (key === 'press') return { k: 'dev', id: d.id, ch: ch || 0, ev: 'press', v: 'single' };
+    if (key === 'press') return { k: 'dev', id: d.id, ch: ch || 0, ev: 'press', v: SC.pressesOf(d)[0][0] };
     if (role === 'cond') return { k: 'state', id: d.id, ch, is: c.st[0].k };
     const e = c.ev[0]; return Object.assign({ k: 'dev', id: d.id, ch, ev: e.k }, e.num ? { v: e.num.def } : {});
   }
@@ -179,8 +184,11 @@
     const d = Store.device(id), parts = partsOf(d, role), list = role === 'cond' ? SC.cap(d).st : SC.cap(d).ev;
     const x1 = x0 || blank(role, d, ch, parts[0].key);
     const opKey = role === 'cond' ? 'op' : 'ev', title = SC.devName(id);
-    const keys = SC.tilesOf(d), multi = keys.length > 1 && SC.cap(d).buttons;
-    const plate = (cur) => `<div class="lg-plate" role="radiogroup" aria-label="Which button" style="--n:${keys.length}">${keys.map((t, k) => `<button class="lg-key" role="radio" aria-checked="${k === cur}" data-action="lg-key" data-ch="${k}" aria-label="${esc(keyPos(id, k))} button — ${esc(t.name)}"><i class="lg-led"></i><span>${esc(t.name)}</span></button>`).join('')}</div>`;
+    const keys = SC.keysOf(d), multi = keys.length > 1 && SC.cap(d).buttons, remote = SC.isRemote(d);
+    // a remote is drawn the way it looks (Devices.remote.drawing); a wall switch as its plate of keys
+    const plate = (cur) => (remote ? `<div class="lg-remote">${Devices[d.type].drawing(d, cur, 'lg-key', true)}</div>` : `<div class="lg-plate" role="radiogroup" aria-label="Which button" style="--n:${keys.length}">${keys.map((t, k) => `<button class="lg-key" role="radio" aria-checked="${k === cur}" data-action="lg-key" data-ch="${k}" aria-label="${esc(keyPos(id, k))} button — ${esc(t)}"><i class="lg-led"></i><span>${esc(t)}</span></button>`).join('')}</div>`);
+    const pressPick = (cur) => { const o = SC.pressesOf(d).map((p) => [p[0], p[1]]);
+      return o.length > 3 ? `<div class="chips lg-chips" role="radiogroup">${o.map(([v, l]) => `<button class="chip" data-action="lg-press" data-v="${v}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>` : seg('lg-press', cur, o, 'lg-press'); };
     const say = () => {
       const x = sh.x, t = role === 'cond' ? SC.condText(x).replace(/^only if /, '') : SC.triggerText(x).replace(/^when /, '');
       return `<p class="lg-say">${role === 'cond' ? 'Runs only if' : role === 'cwhen' ? 'Puts things back when' : 'Starts when'} ${esc(t)}.</p>`;
@@ -197,7 +205,7 @@
       }
       if (part === 'press') {
         const used = SC.pressUsers(id, x.ch || 0, x.v, s.id);
-        return `${multi ? plate(x.ch || 0) : ''}${seg('lg-press', x.v, SC.PRESS.map((p) => [p[0], p[1]]), 'lg-press')}${say()}
+        return `${multi ? plate(x.ch || 0) : ''}${pressPick(x.v)}${say()}
           ${used.length ? `<div class="banner lg-used">${icon('round-info')}<div>This press already starts “${esc(used[0].name)}”. Both will run.</div></div>` : ''}`;
       }
       // on / off-like events: a switch's keys get the drawing + a two-way choice; other devices a short list
@@ -382,7 +390,7 @@
     ['Scenarios', ['tab-scenarios', 'moon-fill', 'sun', 'sunrise', 'sunset', 'tab-home', 'lock', 'notification-bell', 'clock', 'power', 'shield-check', 'temperature', 'hand-stop', 'my-location']],
     ['Devices', ['dev-bulb', 'dev-lamp', 'dev-curtains', 'dev-door-02', 'dev-tv-1', 'dev-washing', 'dev-radiator', 'dev-drop', 'dev-motion', 'dev-fan', 'dev-ac', 'dev-kettle']],
   ];
-  function leave() { UI.go(s.sys ? 'index.html' : P('from') === 'buttons' && P('dev') ? `buttons.html?id=${P('dev')}` : 'scenarios.html'); }
+  function leave() { UI.go(s.sys ? 'index.html' : P('from') === 'buttons' && P('dev') ? `buttons.html?id=${P('dev')}` : P('from') === 'device' && P('dev') ? `device.html?id=${P('dev')}` : 'scenarios.html'); }
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   UI.on({
     cancel: () => (dirty ? UI.confirm({ title: 'Discard changes?', text: 'What you changed in this scenario will be lost.', ok: 'Discard', onOk: leave }) : leave()),

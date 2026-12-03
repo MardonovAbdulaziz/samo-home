@@ -2381,6 +2381,52 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 .scn-card > .chev { align-self: center; color: var(--label-tertiary); }
 @media (prefers-reduced-motion: reduce) { .lg-start-card, .lg-plate .lg-key { transition: none; } }
 
+/* ---------- Remote button (js/devices/remote.js): the remote drawn the way it looks ----------
+   one body (fills/quaternary + hairline), keys in fills/tertiary; the chosen key = primary-soft + 2 px primary ring
+   (only when there is more than one); the key just pressed flashes white and the status LED lights blue. */
+.rm-hero { display: flex; flex-direction: column; align-items: center; margin-top: 8px; }
+.rm-remote { position: relative; display: grid; gap: 4px; padding: 22px 8px 8px; background: var(--fill-quaternary); box-shadow: inset 0 0 0 1px var(--fill-tertiary); }
+.rm-remote .rm-key { position: relative; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 6px 14px; border-radius: 22px;
+  background: var(--fill-tertiary); color: var(--label-secondary); font: var(--body-sm); text-align: center; overflow: hidden;
+  transition: background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), color 160ms var(--ease-out), transform 120ms var(--ease-out); }
+.rm-remote .rm-key span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
+.rm-remote .rm-key:active { transform: scale(0.96); }
+.rm-remote:not(.rm-one) .rm-key[aria-checked="true"] { background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--primary); color: var(--label-primary); }
+.rm-remote .rm-key.lit::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(255, 255, 255, 0.28); animation: rm-flash 1100ms cubic-bezier(.32, .72, 0, 1) forwards; }
+@keyframes rm-flash { from { opacity: 1; } to { opacity: 0; } }
+.rm-led { position: absolute; top: 8px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--label-quaternary); transition: background-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out); }
+.rm-led.on { background: var(--primary); box-shadow: 0 0 8px 1px var(--primary); }
+/* shapes */
+.rm-grid { width: 208px; height: 222px; border-radius: 36px; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.rm-row { width: min(260px, calc(var(--n) * 76px + 16px)); height: 222px; border-radius: 36px; grid-template-columns: repeat(var(--n), 1fr); }
+.rm-grid .rm-key, .rm-row .rm-key { border-radius: 26px; }
+.rm-round, .rm-sos { width: 176px; height: 176px; padding: 16px; border-radius: 50%; }
+.rm-round .rm-key, .rm-sos .rm-key { border-radius: 50%; padding: 0; align-items: center; }
+.rm-round .rm-led, .rm-sos .rm-led { top: 6px; }
+.rm-sos .rm-key { background: var(--red); color: #fff; font: 700 28px/1 var(--font); letter-spacing: 1px; }
+.rm-knob { width: 176px; height: 176px; padding: 26px; border-radius: 50%; overflow: visible; }
+.rm-knob .rm-key { border-radius: 50%; padding: 0; box-shadow: inset 0 0 0 1px var(--fill-tertiary), 0 6px 16px rgba(0, 0, 0, 0.25); }
+.rm-knob .rm-led { top: 10px; }
+.rm-turn { position: absolute; top: 50%; width: 24px; height: 24px; margin-top: -12px; color: var(--label-tertiary); }
+.rm-turn .icon { width: 24px; height: 24px; }
+.rm-turn.l { left: -40px; transform: scaleX(-1); } .rm-turn.r { right: -40px; }
+.rm-hue { width: 116px; height: 248px; border-radius: 28px; grid-template-rows: 1.25fr 1fr 1fr 1.25fr; }
+.rm-hue .rm-key { border-radius: 14px; align-items: center; padding: 0 4px; }
+.rm-hue .rm-key:first-of-type { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+.rm-hue .rm-key:last-of-type { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+.rm-both { margin-top: 12px; }
+/* smaller, inside the trigger sheet */
+.lg-remote { display: flex; flex-direction: column; align-items: center; margin: 0 var(--screen-pad) 16px; }
+.rm-small.rm-grid { width: 164px; height: 172px; } .rm-small.rm-row { height: 172px; }
+.rm-small.rm-round, .rm-small.rm-sos, .rm-small.rm-knob { width: 136px; height: 136px; }
+.rm-small.rm-knob { padding: 20px; }
+.rm-small.rm-hue { width: 96px; height: 200px; }
+.sheet-body > .lg-chips { margin: 0 var(--screen-pad); justify-content: center; }
+/* Scenarios › Buttons card, small picture of round / 2×2 remotes */
+.lg-plate-mini.is-round { border-radius: 50%; padding: 5px; } .lg-plate-mini.is-round .lg-key { border-radius: 50%; }
+.lg-plate-mini.is-grid { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+@media (prefers-reduced-motion: reduce) { .rm-remote .rm-key, .rm-led { transition: none; } .rm-remote .rm-key.lit::after { animation: none; opacity: 0; } }
+
 </style>
 </head>
 <body>
@@ -2423,7 +2469,7 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 
 </script>
 <script>
-window.SAMO_EDITION = { id: "logic", v: 1, types: ["light", "relay", "plug", "curtain", "contact", "motion", "climate"], seed: () => {
+window.SAMO_EDITION = { id: "logic", v: 2, types: ["light", "relay", "plug", "curtain", "contact", "motion", "climate", "remote"], seed: () => {
       const rooms = [{ id: 'r-living', name: 'Living Room' }, { id: 'r-kitchen', name: 'Kitchen' }, { id: 'r-bedroom', name: 'Bedroom' }];
       const L = Devices.light, R = Devices.relay, P = Devices.plug, C = Devices.curtain;
       const lamp = L.create('hue', { name: 'Living room light', roomId: 'r-living' });
@@ -2437,7 +2483,13 @@ window.SAMO_EDITION = { id: "logic", v: 1, types: ["light", "relay", "plug", "cu
       const sw = R.create('touch3', { name: 'Kitchen switch', roomId: 'r-kitchen', channelNames: ['Main lights', 'Under-cabinet', 'Extractor fan'] });
       const sensor = Devices.climate.create('aqara', { name: 'Bedroom sensor', roomId: 'r-bedroom' }); Devices.climate.applyDefaults(sensor);
       const fan = P.create('sonoff', { name: 'Fan', roomId: 'r-bedroom' });
-      const devs = [lamp, desk, curtain, tv, door, motion, hall, sw, sensor, fan];
+      // remote buttons, one of each shape people meet most (catalog: 1 button 277, 4 buttons 64, knobs 43, SOS)
+      const RM = Devices.remote;
+      const remote = RM.create('tuya4', { name: 'Living room remote', roomId: 'r-living' });
+      const mini = RM.create('aqaramini', { name: 'Bedside button', roomId: 'r-bedroom' });
+      const knob = RM.create('knob', { name: 'Kitchen knob', roomId: 'r-kitchen' }); knob.battery = 64;
+      const sos = RM.create('sos', { name: 'SOS button', roomId: 'r-bedroom' });
+      const devs = [lamp, desk, curtain, tv, door, motion, hall, sw, sensor, fan, remote, mini, knob, sos];
       [[tv, 'TV'], [hall, 'Hall light'], [fan, 'Fan'], [sw, 'Kitchen switch']].forEach(([d, n]) => { d.name = n; if (d.channels.length === 1) d.channels[0].name = n; });
       devs.forEach((d) => { d.isNew = false; });
       const hub = { id: 'd-hub', type: 'hub', name: 'T-HUB 320', roomId: 'r-living', model: 'T-HUB 320', manufacturer: 'Uztelecom', protocol: 'Ethernet (LAN)', online: true, showOnHome: false };
@@ -2456,6 +2508,10 @@ window.SAMO_EDITION = { id: "logic", v: 1, types: ["light", "relay", "plug", "cu
           close: { when: { k: 'after', min: 5 }, do: [{ k: 'dev', id: hall.id, ch: 0, to: 'off' }] } },
         { id: 's-btn', name: 'Right button · twice', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
           when: [{ k: 'dev', id: sw.id, ch: 2, ev: 'press', v: 'double' }], do: [{ k: 'run', sid: 's-movie' }] },
+        { id: 's-rm1', name: 'Button 1 · press once', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
+          when: [{ k: 'dev', id: by('Living room remote').id, ch: 0, ev: 'press', v: 'single' }], do: [{ k: 'run', sid: 's-movie' }] },
+        { id: 's-rm4', name: 'Everything off', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
+          when: [{ k: 'dev', id: by('Living room remote').id, ch: 3, ev: 'press', v: 'hold' }], do: [{ k: 'dev', id: lamp.id, ch: 0, to: 'off' }, { k: 'dev', id: desk.id, ch: 0, to: 'off' }, { k: 'dev', id: tv.id, ch: 0, to: 'off' }] },
       ];
     } };
 /* ===== js/icons.js ===== */
@@ -10885,6 +10941,232 @@ Devices.ir = (() => {
 })();
 
 ;
+/* ===== js/devices/remote.js ===== */
+/* ==========================================================================
+   Remote button — device interface (source: Device_Catalog.html → “Remote Button”, 409 zigbee2mqtt devices:
+   Button Scene Switch 219 · Remote 145 · Knob Dimmer Remote 43 · Panic SOS Button 2).
+   What the catalog says these devices are: a battery thing that only SENDS presses (z2m `action`, 407 of 409) —
+   no state of its own. 277 have one button, then 4 (64), 2 (25), 3 (14); presses are mostly single / double / hold,
+   some add triple, shake (cube) or turning (knob). Settings that exist: click_mode (fast | multi), operation_mode
+   (event = to the hub | command = straight to paired lights), rotation sensitivity, identify; battery (311),
+   battery_low, tamper / sos on panic buttons.
+   So the device page is about the buttons: the remote drawn the way it looks (round puck, row, 2×2, rocker, knob,
+   Hue dimmer, SOS), the key you tap is the one listed under it, and each of its presses says what it does —
+   “Nothing”, a scene, or a scenario (VARIANT “logic”: uses Scenarios.pressUsers; loaded only by that edition).
+   ========================================================================== */
+Devices.remote = (() => {
+  const { esc, has, when } = Kit;
+  const S = (d, k) => d.settings[k];
+
+  /* press kinds, in the words people use (z2m: single, double, triple, hold/long, shake, rotate_right/left) */
+  const KIND = { single: 'Press once', double: 'Press twice', triple: 'Press 3 times', hold: 'Hold', shake: 'Shake', rotr: 'Turn right', rotl: 'Turn left' };
+  const F = {
+    events: { name: 'Button presses', grp: 'Device page', short: 'Every press is sent to the hub' },
+    battery: { name: 'Battery', grp: 'Device page', short: 'Coin cell, about 2 years' },
+    sos: { name: 'SOS alarm', grp: 'Device page', short: 'A press raises an alarm' },
+    tamper: { name: 'Tamper', grp: 'Device page', short: 'Cover opened or pulled off the wall' },
+    keyNames: { name: 'Button names', grp: 'General', app: true, short: 'Call each button what it does', row: (d) => (keys(d).length > 1 ? Kit.row('rm-names', 'n', 'Button names', '') : '') },
+    clickMode: { name: 'Button response', grp: 'Setup', type: 'choice', def: 'multi', short: 'Fast, or more kinds of press',
+      opts: [['fast', 'Fast', 'Only a single press — sent at once'], ['multi', 'Once, twice and hold', 'Waits a moment to tell them apart']] },
+    operationMode: { name: 'What a press does', grp: 'Setup', type: 'choice', def: 'event', short: 'Scenarios, or lights paired with it',
+      opts: [['event', 'Runs your scenarios', 'Every press goes to the hub'], ['command', 'Controls paired lights directly', 'Works without the hub — only the lights it is paired with']] },
+    sensitivity: { name: 'Turning sensitivity', grp: 'Setup', type: 'choice', def: 'medium', short: 'How far to turn for one step',
+      opts: [['low', 'Low', 'Turn more for a change'], ['medium', 'Medium'], ['high', 'High', 'A small turn is enough']] },
+    sosAlert: { name: 'SOS alert', grp: 'Notifications', type: 'fields', app: true, def: { on: true, all: true }, short: 'Who hears it when someone presses SOS',
+      fields: [{ id: 'on', kind: 'tog', label: 'Alert when pressed', noSum: true }, { id: 'all', kind: 'tog', label: 'Urgent alert to everyone', hint: 'Rings even on silent phones' }] },
+    lowBattery: { name: 'Battery low', grp: 'Notifications', type: 'toggle', def: true, app: true, short: 'Tell me before it stops working' },
+    identify: { name: 'Find this device', grp: 'Device', type: 'action', short: 'Blinks its light', done: 'It blinks for 10 seconds' },
+    history: { name: 'Press history', grp: 'Log', app: true, short: 'Every press, with the time' },
+  };
+  const GROUPS = ['Device page', 'General', 'Setup', 'Notifications', 'Device', 'Log'];
+  const BASE = ['events', 'battery', 'history', 'lowBattery'];
+  /* real models from the catalog; shape = how it is drawn, keys = its buttons, press = what each button sends */
+  const PRESETS = [
+    { id: 'tuya4', name: 'Tuya wireless switch, 4 buttons', model: 'TS0044', manufacturer: 'Tuya', shape: 'grid', keys: ['Button 1', 'Button 2', 'Button 3', 'Button 4'], press: ['single', 'double', 'hold'], feats: [...BASE, 'keyNames'] },
+    { id: 'tuya3', name: 'Tuya wireless switch, 3 buttons', model: 'TS0043', manufacturer: 'Tuya', shape: 'row', keys: ['Button 1', 'Button 2', 'Button 3'], press: ['single', 'double', 'hold'], feats: [...BASE, 'keyNames'] },
+    { id: 'tuya2', name: 'Tuya wireless switch, 2 buttons', model: 'TS0042', manufacturer: 'Tuya', shape: 'row', keys: ['Button 1', 'Button 2'], press: ['single', 'double', 'hold'], feats: [...BASE, 'keyNames'] },
+    { id: 'tuya1', name: 'Tuya wireless switch, 1 button', model: 'TS0041', manufacturer: 'Tuya', shape: 'round', keys: ['Button'], press: ['single', 'double', 'hold'], feats: BASE.slice() },
+    { id: 'aqaramini', name: 'Aqara wireless mini switch', model: 'WXKG11LM', manufacturer: 'Aqara', shape: 'round', keys: ['Button'], press: ['single', 'double', 'triple', 'hold'], feats: [...BASE, 'identify'] },
+    { id: 'aqarah1', name: 'Aqara wireless remote switch H1, double rocker', model: 'WXKG15LM', manufacturer: 'Aqara', shape: 'row', both: true, keys: ['Left', 'Right', 'Both'], press: ['single', 'double', 'triple', 'hold'], feats: [...BASE, 'keyNames', 'clickMode', 'operationMode', 'identify'] },
+    { id: 'sonoff', name: 'SONOFF wireless button', model: 'SNZB-01P', manufacturer: 'SONOFF', shape: 'round', keys: ['Button'], press: ['single', 'double', 'hold'], feats: BASE.slice() },
+    { id: 'knob', name: 'Aqara smart rotary knob H1', model: 'ZNXNKG02LM', manufacturer: 'Aqara', shape: 'knob', keys: ['Knob'], press: ['single', 'double', 'hold', 'rotr', 'rotl'], feats: [...BASE, 'operationMode', 'sensitivity'] },
+    { id: 'hue', name: 'Philips Hue dimmer switch', model: '324131092621', manufacturer: 'Philips', shape: 'hue', keys: ['On', 'Brighter', 'Dimmer', 'Off'], press: ['single', 'hold'], feats: [...BASE, 'keyNames'] },
+    { id: 'sos', name: 'Feibit SOS button', model: 'SEB01ZB', manufacturer: 'Feibit', shape: 'sos', keys: ['SOS'], press: ['single'], feats: [...BASE, 'sos', 'sosAlert', 'tamper'] },
+    { id: 'all', name: 'All features (design)', model: 'every feature on', manufacturer: 'Samo', shape: 'grid', keys: ['Button 1', 'Button 2', 'Button 3', 'Button 4'], press: ['single', 'double', 'triple', 'hold'], feats: Object.keys(F) },
+  ];
+  const P = (d) => PRESETS.find((p) => p.id === d.preset) || PRESETS[0];
+  /** the buttons' names (the user can rename them: “Movie”, “Lights off”) */
+  const keys = (d) => P(d).keys.map((k, i) => ((d.keyNames || [])[i] || k));
+  /** what one button can send — “Fast” leaves only a single press (and turning, on a knob) */
+  const presses = (d) => { const L = P(d).press; return has(d, 'clickMode') && S(d, 'clickMode') === 'fast' ? L.filter((k) => k === 'single' || k === 'rotr' || k === 'rotl') : L.slice(); };
+  /** “Button 2”, “the Left button”, “Both buttons”, “the knob” — for sentences */
+  const noun = (d, ch) => { const n = keys(d)[ch] || 'Button'; return P(d).both && ch === keys(d).length - 1 ? 'Both buttons' : /button|knob|sos/i.test(n) ? n : `${n} button`; };
+
+  function create(presetId, opts = {}) {
+    const p = PRESETS.find((x) => x.id === presetId) || PRESETS[0], now = Date.now();
+    const d = Kit.base('remote', p, Object.assign({ name: p.shape === 'sos' ? 'SOS button' : p.shape === 'knob' ? 'Knob' : 'Remote' }, opts), {
+      battery: 86, keyNames: null, events: [], st: { lastSeen: now - 3600000, alarmAt: 0, tamper: false },
+    });
+    Kit.applyDefaults(F, d);
+    return d;
+  }
+  const applyDefaults = (d) => { Kit.applyDefaults(F, d); if (!Array.isArray(d.events)) d.events = []; };
+
+  /** A press on the real remote. Returns words for the test panel. */
+  function press(d, ch, kind) {
+    if (!d.online) return 'Out of reach — the hub didn’t hear it';
+    if (!presses(d).includes(kind)) kind = 'single';
+    const now = Date.now();
+    d.events.unshift({ action: kind, ch, t: now }); d.events.length = Math.min(d.events.length, 30);
+    d.st.lastSeen = now; Kit.logEv(d, 'press', { ch, kind });
+    if (has(d, 'sos')) {
+      d.st.alarmAt = now; Kit.logEv(d, 'sos');
+      const a = S(d, 'sosAlert'); if (!a || a.on) Kit.push(`${d.name}: SOS`, `${Kit.room(d)} · someone needs help`, 'danger');
+    }
+    if (has(d, 'operationMode') && S(d, 'operationMode') === 'command') return `${noun(d, ch)} · ${KIND[kind].toLowerCase()} → sent straight to its paired lights`;
+    return `${noun(d, ch)} · ${KIND[kind].toLowerCase()}`;
+  }
+  const last = (d) => (d.events || [])[0];
+  const lit = (d, ch) => { const e = last(d); return !!e && e.ch === ch && Date.now() - e.t < 1200; };
+  const recent = (d) => { const e = last(d); return !!e && Date.now() - e.t < 6000; };
+  function tick(d) {
+    let ch = recent(d);
+    if (d.st.alarmAt && Date.now() - d.st.alarmAt > 120000) { d.st.alarmAt = 0; ch = true; }
+    if (has(d, 'battery') && has(d, 'lowBattery') && S(d, 'lowBattery') && d.battery <= 20 && !d.st.lowTold) { d.st.lowTold = true; Kit.push(`${d.name}: battery low`, `${d.battery} % — change it soon`, 'warn'); ch = true; }
+    return ch;
+  }
+
+  /* ---------- Text ---------- */
+  const PAST = { single: 'Pressed once', double: 'Pressed twice', triple: 'Pressed 3 times', hold: 'Held', shake: 'Shaken', rotr: 'Turned right', rotl: 'Turned left' };
+  function word(d) {
+    if (!d.online) return 'Unknown';
+    if (has(d, 'sos')) return d.st.alarmAt ? 'SOS!' : 'Calm';
+    return recent(d) ? PAST[last(d).action] : 'Ready';
+  }
+  function subText(d) {
+    const e = last(d);
+    if (!d.online) return `Last heard ${when(d.st.lastSeen)}`;
+    if (has(d, 'sos') && d.st.alarmAt) return `Pressed ${when(d.st.alarmAt)} · ${Kit.room(d)}`;
+    if (!e) return 'No presses yet — press a button to try it';
+    return `Last: ${keys(d).length > 1 ? noun(d, e.ch) + ' · ' : ''}${PAST[e.action].toLowerCase()} · ${when(e.t)}`;
+  }
+  function tileStatus(d) {
+    if (!d.online) return { text: 'Offline', tone: 'danger' };
+    if (d.st.alarmAt) return { text: 'SOS!', tone: 'danger' };
+    if (d.st.tamper) return { text: 'Cover open', tone: 'warn' };
+    if (has(d, 'battery') && d.battery <= 20) return { text: 'Battery low', tone: 'warn' };
+    const e = last(d); return { text: recent(d) ? PAST[e.action] : e ? `Last press ${when(e.t)}` : 'Ready' };
+  }
+  const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: d.userIcon || 'dev-remote', on: false, status: s.text, tone: s.tone, alert: d.online && !!d.st.alarmAt, controllable: false, offline: !d.online }]; };
+
+  /* ---------- The remote, drawn (also used by the scenario builder and the Buttons page) ----------
+     sel = the chosen button (ring), act = the tap action; the button just pressed flashes and the LED lights. */
+  function drawing(d, sel = 0, act = 'rm-key', small = false) {
+    const p = P(d), K = keys(d), real = p.both ? K.slice(0, -1) : K, on = recent(d) && Date.now() - last(d).t < 1200;
+    const key = (k, ch) => `<button class="rm-key ${lit(d, ch) ? 'lit' : ''}" role="radio" aria-checked="${ch === sel}" data-action="${act}" data-ch="${ch}" aria-label="${esc(k)}"><span>${esc(p.shape === 'sos' ? 'SOS' : p.shape === 'round' || p.shape === 'knob' ? '' : k)}</span></button>`;
+    const body = `<div class="rm-remote rm-${p.shape}${small ? ' rm-small' : ''}${real.length < 2 && !p.both ? ' rm-one' : ''}" style="--n:${real.length}" role="radiogroup" aria-label="Which button"><i class="rm-led ${on ? 'on' : ''}"></i>
+      ${p.shape === 'knob' ? `<i class="rm-turn l">${icon('refresh', 'icon')}</i><i class="rm-turn r">${icon('refresh', 'icon')}</i>` : ''}${real.map(key).join('')}</div>`;
+    const both = p.both ? `<button class="chip rm-both" data-action="${act}" data-ch="${K.length - 1}" aria-pressed="${sel === K.length - 1}">Both at once</button>` : '';
+    return `${body}${both}`;
+  }
+
+  /* ---------- Device page ---------- */
+  const selOf = {};   // the chosen button per remote (page state)
+  const PRESS_ROW = (k) => KIND[k];
+  function pressRows(d, ch) {
+    const SC = typeof Scenarios !== 'undefined' && Scenarios.pressUsers ? Scenarios : null;
+    const does = (x) => { const r = x.do.length === 1 && x.do[0].k === 'run' && SC.get(x.do[0].sid); return r ? r.name : x.name; };
+    return presses(d).map((k) => {
+      const u = SC ? SC.pressUsers(d.id, ch, k) : [];
+      return `<button class="cell" data-action="rm-press" data-v="${k}"><span class="cell-main cell-title">${PRESS_ROW(k)}</span>
+        <span class="cell-value ${u.length ? 'lg-set' : ''}">${esc(u.length ? does(u[0]) + (u.length > 1 ? ` +${u.length - 1}` : '') : 'Nothing')}</span>${icon('chevron-right', 'chev')}</button>`;
+    }).join('');
+  }
+  function page(d) {
+    const st = d.st, K = keys(d), sel = Math.min(K.length - 1, selOf[d.id] || 0);
+    let h = '';
+    if (!d.online) h += Kit.banner('ban-off', 'danger', 'bolt-crossed', `Offline · Not heard since ${when(st.lastSeen)} — the battery may be empty`);
+    if (st.tamper) h += Kit.banner('ban-tamper', 'danger', 'banner-error', 'Cover opened · Someone opened it or pulled it off the wall');
+    if (has(d, 'battery') && d.battery <= 20) h += Kit.banner('ban-batt', 'warn', 'battery', `Battery low · ${d.battery} %`);
+    if (has(d, 'operationMode') && S(d, 'operationMode') === 'command') h += Kit.banner('ban-cmd', 'info', 'round-info', 'Controls its paired lights directly · Scenarios don’t hear its presses');
+    h += `<div class="pad rm-hero" data-key="scene">${drawing(d, sel)}</div>`;
+    h += Kit.readout(word(d), d.online && st.alarmAt ? 'alarm' : 'closed', subText(d), '');
+    if (st.alarmAt) h += `<div class="pad sm-acts" data-key="acts"><button class="btn btn-opposite" data-action="rm-ok">${icon('check')}It’s fine</button></div>`;
+    h += `<div class="list-header" data-key="rm-h">${esc(K.length > 1 ? noun(d, sel) : 'When it is pressed')}</div><div class="list" data-key="rm-l">${pressRows(d, sel)}</div>
+      <div class="list-footer" data-key="rm-f">${K.length > 1 ? 'Tap a button on the picture to see what its presses do.' : 'A press can run a scene, or anything a scenario can do.'}</div>`;
+    h += Kit.cards([has(d, 'battery') && ['Battery', `${d.battery} %`, { wide: true, icon: 'battery', count: true }]]);
+    return h + '<div style="height:28px"></div>';
+  }
+  function live(d, root) { UI.setNum(root.querySelector('[data-live="sub"]'), subText(d)); }
+  /** an empty press: run one of your scenes, or build something else (that button and press filled in) */
+  function choose(d, ch, v, from) {
+    const SC = Scenarios, u = SC.pressUsers(d.id, ch, v);
+    if (u.length) { UI.go(`scenario.html?id=${u[0].id}&from=${from}&dev=${d.id}`); return; }
+    const scenes = SC.list().filter((x) => x.manual && !x.sys);
+    UI.sheet({ title: `${keys(d).length > 1 ? noun(d, ch) + ' · ' : ''}${KIND[v].toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()), render: () =>
+      (scenes.length ? UI.group('Run a scene', scenes.map((x) => `<button class="cell" data-action="rm-run" data-sid="${x.id}" data-v="${v}"><span class="cell-icon">${SC.ic(x.icon, 'icon')}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(x.name)}</span><span class="cell-sub" style="display:block">${esc(SC.summary(x))}</span></span></button>`).join('')) : '')
+      + UI.group('', `<button class="cell" data-action="rm-other" data-v="${v}"><span class="cell-icon">${icon('plus-small', 'icon')}</span><span class="cell-main cell-title">Something else…</span>${icon('chevron-right', 'chev')}</button>`) });
+    return { run: (sid) => { const sc = SC.get(sid); SC.upsert({ id: Store.uid('s'), name: `${keys(d).length > 1 ? noun(d, ch) : d.name} · ${KIND[v].toLowerCase()}`, icon: 'hand-stop', manual: false, on: true, when: [{ k: 'dev', id: d.id, ch, ev: 'press', v }], only: [], do: [{ k: 'run', sid }], log: [] }); UI.closeSheet(); UI.toast(`${KIND[v]} → ${sc.name}`); UI.haptic('success'); },
+      other: () => UI.go(`scenario.html?new=auto&press=${d.id}:${ch}:${v}&from=${from}&dev=${d.id}`) };
+  }
+  function bindPage(d, ctx) {
+    let pick = null, seen = (last(d) || {}).t;
+    // a press from the hub shows at once (the key flashes for ~1 s) — not on the next once-a-second tick
+    Store.subscribe(() => { const t = (last(d) || {}).t; if (t !== seen) { seen = t; ctx.render(); } });
+    UI.on({
+      'rm-key': ({ ch }) => { selOf[d.id] = +ch; ctx.render(); },
+      'rm-press': ({ v }) => { pick = choose(d, Math.min(keys(d).length - 1, selOf[d.id] || 0), v, 'device'); },
+      'rm-run': ({ sid }) => { pick.run(sid); ctx.render(); },
+      'rm-other': () => pick.other(),
+      'rm-ok': () => { d.st.alarmAt = 0; Kit.logEv(d, 'ok'); Store.save(); ctx.render(); },
+    });
+  }
+
+  /* ---------- Settings (the edit page) ---------- */
+  const settings = (d) => Kit.settingsHTML(F, GROUPS, d, { foot: { Setup: has(d, 'operationMode') && S(d, 'operationMode') === 'command' ? 'With “Controls paired lights directly”, presses don’t reach your scenarios.' : '' } });
+  const EV = { press: 'Pressed', sos: 'SOS pressed', ok: 'Marked as fine', tamper: 'Cover opened', offline: 'Stopped answering', battery: 'New battery' };
+  function bindSettings(d, ctx) {
+    Kit.bindSettings(F, d, ctx);
+    const EVd = Object.assign({}, EV, { press: (e) => `${keys(d).length > 1 ? noun(d, e.ch) + ' · ' : ''}${(PAST[e.kind] || 'Pressed').toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()) });
+    UI.on({
+      'rs-history': () => Kit.historySheet(d, EVd, 'Every press'),
+      'rm-names': () => {
+        const s = UI.sheet({ title: 'Button names', render: () => `<div class="list">${keys(d).map((k, i) => `<button class="cell" data-action="rm-rename" data-ch="${i}"><span class="cell-main cell-title">${esc(k)}</span><span class="cell-value">${esc(P(d).keys[i] === k ? '' : P(d).keys[i])}</span>${icon('chevron-right', 'chev')}</button>`).join('')}</div>
+          <div class="list-footer">Call each button what it does — “Movie”, “Lights off”. The names show on the picture and in your scenarios.</div>` });
+        UI.on({ 'rm-rename': ({ ch }) => UI.prompt({ title: 'Button name', label: P(d).keys[+ch], value: keys(d)[+ch], onOk: (v) => {
+          d.keyNames = keys(d).slice(); d.keyNames[+ch] = (v || '').trim() || P(d).keys[+ch]; Store.save(); s.refresh(); ctx.render();
+        } }) });
+      },
+    });
+  }
+  const about = (d) => [['Buttons', String(P(d).both ? keys(d).length - 1 : keys(d).length)], ['Presses it sends', presses(d).map((k) => KIND[k].replace('Press ', '')).join(', ')]];
+
+  /* ---------- Prototype panel ---------- */
+  function protoPanel(d) {
+    return Kit.protoHead('Remote button prototype', 'Device_Catalog.html', PRESETS, d, 'Choose the real model and press its buttons.') + `
+      ${keys(d).map((k, ch) => `<h3>${esc(noun(d, ch))}</h3><div class="pp-row">${presses(d).map((v) => `<button class="pp-btn" data-action="pp-press" data-ch="${ch}" data-v="${v}">${KIND[v]}</button>`).join('')}</div>`).join('')}
+      <div class="pp-row">${Kit.ppBtn('pp-tamper', d.st.tamper ? '📍 Close the cover' : '🪛 Open the cover', has(d, 'tamper'))}${Kit.ppBtn('pp-batt', d.battery <= 20 ? '🔋 New battery' : '🔋 Battery low', has(d, 'battery'))}${Kit.ppBtn('pp-online', d.online ? '📴 Out of reach' : '📶 In reach again')}</div>` + Kit.protoFeatures(F, GROUPS, d);
+  }
+  function bindProto(d, ctx) {
+    Kit.bindProto(F, PRESETS, d, ctx, {
+      'pp-press': ({ ch, v }) => press(d, +ch, v),
+      'pp-tamper': () => { d.st.tamper = !d.st.tamper; if (d.st.tamper) { Kit.logEv(d, 'tamper'); Kit.push(`${d.name}: cover opened`, Kit.room(d), 'warn'); } },
+      'pp-batt': () => { if (d.battery <= 20) { d.battery = 100; d.st.lowTold = false; Kit.logEv(d, 'battery'); } else d.battery = 12; },
+      'pp-online': () => { d.online = !d.online; if (!d.online) Kit.logEv(d, 'offline'); else d.st.lastSeen = Date.now(); },
+    }, (dd) => { dd.keyNames = null; dd.events = []; selOf[dd.id] = 0; });
+  }
+
+  return {
+    label: 'Remote button', F, PRESETS, GROUPS, KIND, create, applyDefaults, defaultName: 'Remote',
+    icon: (d) => (d && d.userIcon) || 'dev-remote', describe: (p) => `${p.manufacturer} · ${p.shape === 'sos' ? 'SOS button' : p.shape === 'knob' ? 'rotary knob' : `${p.both ? p.keys.length - 1 : p.keys.length}-button remote`}`,
+    historyValue: (d) => (has(d, 'history') ? (last(d) ? when(last(d).t) : 'Nothing yet') : null),
+    keys, presses, noun, drawing, press, choose,
+    homeTiles, page, bindPage, live, settings, bindSettings, about, tick, busy: (d) => recent(d) || !!d.st.alarmAt,
+    protoPanel, bindProto,
+  };
+})();
+
+;
 /* ===== js/store.js ===== */
 /* Samo-home data store (localStorage). One source of truth for every page.
    Shape:
@@ -11199,8 +11481,17 @@ const Scenarios = (() => {
     test: (a, b, v) => a[m] != null && b[m] != null && (op === 'above' ? a[m] <= v && b[m] > v : a[m] >= v && b[m] < v) });
   /** Buttons: a wall switch that reports presses (z2m “action”) — one key per channel */
   const hasButtons = (d) => !!d && Array.isArray(d.events) && (!d.features || d.features.includes('events'));
-  const PRESS = [['single', 'Once', 'press once', 'pressed once'], ['double', 'Twice', 'press twice', 'pressed twice'], ['hold', 'Hold', 'hold', 'held']];
+  // every press kind a button can send: [key, short label, —, “is …” words, row words]
+  const PRESS = [['single', 'Once', 'press once', 'pressed once', 'pressed once'], ['double', 'Twice', 'press twice', 'pressed twice', 'pressed twice'],
+    ['triple', '3 times', 'press 3 times', 'pressed 3 times', 'pressed 3 times'], ['hold', 'Hold', 'hold', 'held', 'pressed and held'],
+    ['shake', 'Shake', 'shake', 'shaken', 'shaken'], ['rotr', 'Turn right', 'turn right', 'turned right', 'turned right'], ['rotl', 'Turn left', 'turn left', 'turned left', 'turned left']];
   const pressWord = (v) => (PRESS.find((p) => p[0] === v) || PRESS[0])[3];
+  const pressPhrase = (v) => (PRESS.find((p) => p[0] === v) || PRESS[0])[4];
+  /** a device's buttons: a remote names them itself (Devices.remote.keys); a wall switch has one per channel */
+  const keysOf = (d) => (!d ? [] : Devices[d.type] && Devices[d.type].keys ? Devices[d.type].keys(d) : tilesOf(d).map((t) => t.name));
+  /** the presses one button can send (a remote says; a wall switch: once, twice, hold) */
+  const pressesOf = (d) => (d && Devices[d.type] && Devices[d.type].presses ? Devices[d.type].presses(d) : ['single', 'double', 'hold']).map((k) => PRESS.find((p) => p[0] === k)).filter(Boolean);
+  const isRemote = (d) => !!(d && Devices[d.type] && Devices[d.type].keys);
   const PRESS_EV = { k: 'press', s: (v) => `button is ${pressWord(v)}`, test: (a, b, v) => !!b.pt && b.pt !== a.pt && b.pa === v };
   /** Capabilities of one device channel, with the on/off family filled in from its words. */
   function cap(d) {
@@ -11225,8 +11516,9 @@ const Scenarios = (() => {
       const c = cap(d); if (!c[role].length && !((role === 'ev' || role === 'st') && c.metrics.length) && !(role === 'ev' && c.buttons)) continue;
       const tiles = tilesOf(d);
       const what = c.metrics.length ? cap1(listJoin(c.metrics.map((m) => METRIC[m].label.toLowerCase()))) : '';   // "Temperature and humidity"
-      if (role === 'ev' && c.buttons && tiles.length > 1) {   // a wall switch with keys: ONE entry, the key is picked inside
-        out.push({ id: d.id, ch: 0, name: d.name.replace(/ [rs]$/, ''), sub: `${tiles.length} buttons`, room: Store.roomName(d.roomId), icon: DeviceAPI(d).icon(0), offline: d.online === false, dev: true }); continue;
+      const nk = keysOf(d).length - (isRemote(d) && Devices[d.type].PRESETS.find((p) => p.id === d.preset && p.both) ? 1 : 0);
+      if (role === 'ev' && c.buttons && (nk > 1 || isRemote(d))) {   // a switch / remote with keys: ONE entry, the key is picked inside
+        out.push({ id: d.id, ch: 0, name: d.name.replace(/ [rs]$/, ''), sub: nk > 1 ? `${nk} buttons` : 'Button', room: Store.roomName(d.roomId), icon: DeviceAPI(d).icon(0), offline: d.online === false, dev: true }); continue;
       }
       const chs = !CAP[d.type] && tiles.length > 1 ? tiles : [tiles[0] || { ch: 0 }];
       chs.forEach((t) => out.push({ id: d.id, ch: t.ch || 0, name: chs.length > 1 ? t.name : d.name, sub: chs.length > 1 ? d.name.replace(/ [rs]$/, '') : what, room: Store.roomName(d.roomId), icon: t.icon || DeviceAPI(d).icon(0), offline: d.online === false }));
@@ -11248,14 +11540,18 @@ const Scenarios = (() => {
   function sunText(t) { const o = +t.off || 0; return o === 0 ? `at ${t.ev}` : `${Math.abs(o)} min ${o < 0 ? 'before' : 'after'} ${t.ev}`; }
   function evOf(t) { if (t.m && METRIC[t.m]) return measured(t.m, t.ev); if (t.ev === 'press') return PRESS_EV; const d = dev(t.id); return findIn(cap(d).ev, t.ev); }
   /** the key of a wall switch, as people see it: "Right (Extractor fan)" */
-  function keyName(id, ch) { const d = dev(id); if (!d) return 'a button'; const n = tilesOf(d).length; const pos = n === 2 ? ['Left', 'Right'][ch] : n === 3 ? ['Left', 'Middle', 'Right'][ch] : `Button ${ch + 1}`; return `${pos} (${nameOf(id, ch)})`; }
+  function keyName(id, ch) { const d = dev(id); if (!d) return 'a button'; if (isRemote(d)) return Devices[d.type].noun(d, ch); const n = tilesOf(d).length; const pos = n === 2 ? ['Left', 'Right'][ch] : n === 3 ? ['Left', 'Middle', 'Right'][ch] : `Button ${ch + 1}`; return `${pos} (${nameOf(id, ch)})`; }
   function triggerText(t) {
     if (t.k === 'time') return `at ${t.at} ${daysText(t.days)}`;
     if (t.k === 'sun') return sunText(t);
     if (t.k === 'leave') return 'when everyone leaves home';
     if (t.k === 'arrive') return 'when someone comes home';
     if (t.k === 'dev' && t.m && METRIC[t.m]) return `when ${METRIC[t.m].noun} at ${devName(t.id)} ${OPS[t.ev][1]} ${valText(t.m, t.v)}`;
-    if (t.k === 'dev' && t.ev === 'press') return `when the ${keyName(t.id, t.ch || 0)} button on ${devName(t.id)} is ${pressWord(t.v)}`;
+    if (t.k === 'dev' && t.ev === 'press') {
+      const d = dev(t.id);
+      if (isRemote(d)) { const one = keysOf(d).length < 2, k = keyName(t.id, t.ch || 0); return one ? `when ${devName(t.id)} is ${pressWord(t.v)}` : `when ${/\d/.test(k) || /^Both/.test(k) ? k.replace(/^Both/, 'both') : 'the ' + k} on ${devName(t.id)} ${/^Both/.test(k) ? 'are' : 'is'} ${pressWord(t.v)}`; }
+      return `when the ${keyName(t.id, t.ch || 0)} button on ${devName(t.id)} is ${pressWord(t.v)}`;
+    }
     if (t.k === 'dev') { const e = evOf(t); const s = e ? (typeof e.s === 'function' ? e.s(t.v) : e.s) : 'changes'; return `when ${nameOf(t.id, t.ch)} ${s}`; }
     return '';
   }
@@ -11577,7 +11873,7 @@ const Scenarios = (() => {
   const keyOf = (d, ch) => d.id + ':' + ch;
   function snapshot() {
     const m = {};
-    for (const d of S().devices) { if (d.type === 'hub') continue; const n = Math.max(1, tilesOf(d).length); for (let ch = 0; ch < n; ch++) m[keyOf(d, ch)] = sig(d, ch); }
+    for (const d of S().devices) { if (d.type === 'hub') continue; const n = Math.max(1, tilesOf(d).length, isRemote(d) ? keysOf(d).length : 0); for (let ch = 0; ch < n; ch++) m[keyOf(d, ch)] = sig(d, ch); }
     return m;
   }
   function autos() { return (S().scenarios || []).filter((s) => !s.manual && s.on !== false); }
@@ -11707,7 +12003,7 @@ const Scenarios = (() => {
 
   /** scenarios a key press already starts (the Buttons page and the press picker say so) */
   const pressUsers = (id, ch, v, except) => list().filter((s) => s.id !== except && !s.manual && s.when.some((t) => t.k === 'dev' && t.ev === 'press' && t.id === id && (t.ch || 0) === ch && t.v === v));
-  return { METRIC, OPS, PRESS, metricsOf, valText, hasButtons, keyName, devName, pressWord, pressUsers, closeWhenText, closeText, armClose, tilesOf,
+  return { keysOf, pressesOf, pressPhrase, isRemote, METRIC, OPS, PRESS, metricsOf, valText, hasButtons, keyName, devName, pressWord, pressUsers, closeWhenText, closeText, armClose, tilesOf,
     SUN, DAY, ALL, CAP, cap, pickable, sig, nameOf, iconOf, evOf, findIn,
     backWord, triggerText, condText, actionText, sentence, summary, daysText, list, get, upsert, remove, ideas, builtIn, fire, runScene, isRunning, tapScene, ringHTML, statusText, isBusy, tileHTML, ic, EMOJI, homeOf, ALL_OFF, presence, warnings, next, start, condOk, whyNot };
 })();
@@ -12709,11 +13005,12 @@ if (typeof Store !== 'undefined') Scenarios.start();
 
   /** a wall switch: its keys drawn small, and how many of its presses do something */
   function buttonCard(d) {
-    const keys = Scenarios.tilesOf(d), total = keys.length * Scenarios.PRESS.length;
-    const set = keys.reduce((n, t, ch) => n + Scenarios.PRESS.filter((p) => Scenarios.pressUsers(d.id, ch, p[0]).length).length, 0);
+    const keys = Scenarios.keysOf(d), pr = Scenarios.pressesOf(d), total = keys.length * pr.length, remote = Scenarios.isRemote(d);
+    const set = keys.reduce((n, t, ch) => n + pr.filter((p) => Scenarios.pressUsers(d.id, ch, p[0]).length).length, 0);
+    const drawn = remote ? Devices[d.type].PRESETS.find((p) => p.id === d.preset) : null, nk = drawn && drawn.both ? keys.length - 1 : keys.length;
     return `<div class="scn-card" data-key="sb-${d.id}"><button class="scn-card-main" data-action="buttons" data-id="${d.id}">
-        <span class="lg-plate lg-plate-mini" style="--n:${keys.length}" aria-hidden="true">${keys.map(() => '<i class="lg-key"></i>').join('')}</span>
-        <span class="scn-txt"><b>${esc(d.name.replace(/ [rs]$/, ''))}</b><span class="scn-sent">${keys.length} buttons · ${set ? `${set} of ${total} presses do something` : 'Choose what each press does'}</span></span>
+        <span class="lg-plate lg-plate-mini ${drawn && /round|knob|sos/.test(drawn.shape) ? 'is-round' : ''} ${drawn && drawn.shape === 'grid' ? 'is-grid' : ''}" style="--n:${drawn && drawn.shape === 'grid' ? 2 : nk}" aria-hidden="true">${Array.from({ length: nk }, () => '<i class="lg-key"></i>').join('')}</span>
+        <span class="scn-txt"><b>${esc(d.name.replace(/ [rs]$/, ''))}</b><span class="scn-sent">${nk > 1 ? `${nk} buttons · ` : ''}${set ? `${set} of ${total} presses do something` : 'Choose what each press does'}</span></span>
       </button>${icon('chevron-right', 'chev')}</div>`;
   }
   function render() {
@@ -12737,7 +13034,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
     const sw = Store.state.devices.filter((d) => Scenarios.hasButtons(d));
     return `<div class="pp-title">Scenarios prototype</div>
       <p class="pp-note">Not part of the app. Sensor events (door opens, motion, leak…) are on each device page’s test panel — automations run there too. Sunrise ${Scenarios.SUN.sunrise} · sunset ${Scenarios.SUN.sunset} (Tashkent).</p>
-      ${sw.map((d) => Scenarios.tilesOf(d).map((t, ch) => `<div class="pp-group">${esc(d.name)} · ${esc(t.name)}</div><div class="pp-row">${Scenarios.PRESS.map((p) => `<button class="pp-btn" data-action="pp-press" data-id="${d.id}" data-ch="${ch}" data-v="${p[0]}">${p[1]}</button>`).join('')}</div>`).join('')).join('')}`;
+      ${sw.map((d) => Scenarios.keysOf(d).map((t, ch) => `<div class="pp-group">${esc(d.name)} · ${esc(t)}</div><div class="pp-row">${Scenarios.pressesOf(d).map((p) => `<button class="pp-btn" data-action="pp-press" data-id="${d.id}" data-ch="${ch}" data-v="${p[0]}">${p[1]}</button>`).join('')}</div>`).join('')).join('')}`;
   }
 
   // Tab bar (same as home)
@@ -12754,8 +13051,8 @@ if (typeof Store !== 'undefined') Scenarios.start();
     'scn-open': ({ id }) => UI.go(`scenario.html?id=${id}`),
     new: () => UI.go('scenario.html?new=1'),
     plus: () => UI.go('scenario.html?new=1'),   // doc: tap + — How it starts is the builder's first step
-    buttons: ({ id }) => UI.go(`buttons.html?id=${id}`),
-    'pp-press': ({ id, ch, v }) => { const d = Store.device(id); d.events.unshift({ action: v, ch: +ch, t: Date.now() }); d.events.length = Math.min(d.events.length, 20); Store.save(); UI.toast(`${d.channels[+ch].name}: ${v}`); },
+    buttons: ({ id }) => UI.go(Scenarios.isRemote(Store.device(id)) ? `device.html?id=${id}` : `buttons.html?id=${id}`),   // a remote's own page IS its buttons page
+    'pp-press': ({ id, ch, v }) => { const d = Store.device(id); if (Devices[d.type].press) { UI.toast(Devices[d.type].press(d, +ch, v)); Store.save(); return; } d.events.unshift({ action: v, ch: +ch, t: Date.now() }); d.events.length = Math.min(d.events.length, 20); Store.save(); UI.toast(`${d.channels[+ch].name}: ${v}`); },
     toggle: ({ id }) => { const s = Scenarios.get(id); if (!s) return; s.on = s.on === false; Store.save(); render(); UI.toast(s.on ? `${s.name} is on` : `${s.name} is paused`); },
     soon: () => UI.toast('Coming soon'),
   });
@@ -12790,8 +13087,9 @@ if (typeof Store !== 'undefined') Scenarios.start();
     isNew = true;
     const k = P('new'), manual = k === 'tap' ? true : k === 'auto' ? false : null;   // "+" leaves it open: How it starts comes first
     s = { name: 'New scenario', icon: manual ? 'tab-scenarios' : 'clock', manual, on: true, when: [], only: [], do: [] };
-    const pr = /^([\w-]+):(\d+):(single|double|hold)$/.exec(P('press') || '');   // from the Buttons page: this key, this press
-    if (pr) { s.manual = false; s.icon = 'hand-stop'; s.when = [{ k: 'dev', id: pr[1], ch: +pr[2], ev: 'press', v: pr[3] }]; s.name = `${keyPos(pr[1], +pr[2])} button · ${pressLabel(pr[3])}`; }
+    const pr = /^([\w-]+):(\d+):(\w+)$/.exec(P('press') || '');   // from the Buttons page / a remote's page: this key, this press
+    if (pr) { s.manual = false; s.icon = 'hand-stop'; s.when = [{ k: 'dev', id: pr[1], ch: +pr[2], ev: 'press', v: pr[3] }]; const rd = Store.device(pr[1]);
+      s.name = SC.isRemote(rd) ? `${SC.keysOf(rd).length > 1 ? SC.keyName(pr[1], +pr[2]) : rd.name} · ${pressLabel(pr[3])}` : `${keyPos(pr[1], +pr[2])} button · ${pressLabel(pr[3])}`; }
   }
   s = Object.assign({ when: [], only: [], do: [], on: true, log: [] }, s);
   if (isNew) { s.id = Store.uid('s'); s.log = []; }
@@ -12804,7 +13102,11 @@ if (typeof Store !== 'undefined') Scenarios.start();
   /** [title, sub] of a trigger / condition / close-when row — the device goes in the sub line, so the title says what happens */
   function trigRow(t) {
     if (t.k === 'dev' && t.m) return [`${M(t.m).label} ${SC.OPS[t.ev][1]} ${SC.valText(t.m, t.v)}`, SC.devName(t.id)];
-    if (t.k === 'dev' && t.ev === 'press') return [`${keyPos(t.id, t.ch || 0)} button pressed ${pressLabel(t.v) === 'hold' ? 'and held' : pressLabel(t.v)}`.replace('The button', 'Button'), `${SC.devName(t.id)} · ${SC.nameOf(t.id, t.ch || 0)}`];
+    if (t.k === 'dev' && t.ev === 'press') {
+      const d = Store.device(t.id);
+      if (SC.isRemote(d)) return [SC.keysOf(d).length > 1 ? `${SC.keyName(t.id, t.ch || 0)} ${SC.pressPhrase(t.v)}` : cap1(SC.pressPhrase(t.v)), SC.devName(t.id)];
+      return [`${keyPos(t.id, t.ch || 0)} button ${SC.pressPhrase(t.v)}`.replace('The button', 'Button'), `${SC.devName(t.id)} · ${SC.nameOf(t.id, t.ch || 0)}`];
+    }
     if (t.k === 'after') return [cap1(SC.closeWhenText(t)), ''];
     return [cap1(SC.triggerText(t).replace(/^when /, '')), ''];
   }
@@ -12940,7 +13242,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
   function blank(role, d, ch, key) {
     const c = SC.cap(d);
     if (key.startsWith('m:')) { const m = key.slice(2); return role === 'cond' ? { k: 'value', id: d.id, ch: 0, m, op: 'above', v: M(m).up } : { k: 'dev', id: d.id, ch: 0, m, ev: 'above', v: M(m).up }; }
-    if (key === 'press') return { k: 'dev', id: d.id, ch: ch || 0, ev: 'press', v: 'single' };
+    if (key === 'press') return { k: 'dev', id: d.id, ch: ch || 0, ev: 'press', v: SC.pressesOf(d)[0][0] };
     if (role === 'cond') return { k: 'state', id: d.id, ch, is: c.st[0].k };
     const e = c.ev[0]; return Object.assign({ k: 'dev', id: d.id, ch, ev: e.k }, e.num ? { v: e.num.def } : {});
   }
@@ -12949,8 +13251,11 @@ if (typeof Store !== 'undefined') Scenarios.start();
     const d = Store.device(id), parts = partsOf(d, role), list = role === 'cond' ? SC.cap(d).st : SC.cap(d).ev;
     const x1 = x0 || blank(role, d, ch, parts[0].key);
     const opKey = role === 'cond' ? 'op' : 'ev', title = SC.devName(id);
-    const keys = SC.tilesOf(d), multi = keys.length > 1 && SC.cap(d).buttons;
-    const plate = (cur) => `<div class="lg-plate" role="radiogroup" aria-label="Which button" style="--n:${keys.length}">${keys.map((t, k) => `<button class="lg-key" role="radio" aria-checked="${k === cur}" data-action="lg-key" data-ch="${k}" aria-label="${esc(keyPos(id, k))} button — ${esc(t.name)}"><i class="lg-led"></i><span>${esc(t.name)}</span></button>`).join('')}</div>`;
+    const keys = SC.keysOf(d), multi = keys.length > 1 && SC.cap(d).buttons, remote = SC.isRemote(d);
+    // a remote is drawn the way it looks (Devices.remote.drawing); a wall switch as its plate of keys
+    const plate = (cur) => (remote ? `<div class="lg-remote">${Devices[d.type].drawing(d, cur, 'lg-key', true)}</div>` : `<div class="lg-plate" role="radiogroup" aria-label="Which button" style="--n:${keys.length}">${keys.map((t, k) => `<button class="lg-key" role="radio" aria-checked="${k === cur}" data-action="lg-key" data-ch="${k}" aria-label="${esc(keyPos(id, k))} button — ${esc(t)}"><i class="lg-led"></i><span>${esc(t)}</span></button>`).join('')}</div>`);
+    const pressPick = (cur) => { const o = SC.pressesOf(d).map((p) => [p[0], p[1]]);
+      return o.length > 3 ? `<div class="chips lg-chips" role="radiogroup">${o.map(([v, l]) => `<button class="chip" data-action="lg-press" data-v="${v}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>` : seg('lg-press', cur, o, 'lg-press'); };
     const say = () => {
       const x = sh.x, t = role === 'cond' ? SC.condText(x).replace(/^only if /, '') : SC.triggerText(x).replace(/^when /, '');
       return `<p class="lg-say">${role === 'cond' ? 'Runs only if' : role === 'cwhen' ? 'Puts things back when' : 'Starts when'} ${esc(t)}.</p>`;
@@ -12967,7 +13272,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
       }
       if (part === 'press') {
         const used = SC.pressUsers(id, x.ch || 0, x.v, s.id);
-        return `${multi ? plate(x.ch || 0) : ''}${seg('lg-press', x.v, SC.PRESS.map((p) => [p[0], p[1]]), 'lg-press')}${say()}
+        return `${multi ? plate(x.ch || 0) : ''}${pressPick(x.v)}${say()}
           ${used.length ? `<div class="banner lg-used">${icon('round-info')}<div>This press already starts “${esc(used[0].name)}”. Both will run.</div></div>` : ''}`;
       }
       // on / off-like events: a switch's keys get the drawing + a two-way choice; other devices a short list
@@ -13152,7 +13457,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
     ['Scenarios', ['tab-scenarios', 'moon-fill', 'sun', 'sunrise', 'sunset', 'tab-home', 'lock', 'notification-bell', 'clock', 'power', 'shield-check', 'temperature', 'hand-stop', 'my-location']],
     ['Devices', ['dev-bulb', 'dev-lamp', 'dev-curtains', 'dev-door-02', 'dev-tv-1', 'dev-washing', 'dev-radiator', 'dev-drop', 'dev-motion', 'dev-fan', 'dev-ac', 'dev-kettle']],
   ];
-  function leave() { UI.go(s.sys ? 'index.html' : P('from') === 'buttons' && P('dev') ? `buttons.html?id=${P('dev')}` : 'scenarios.html'); }
+  function leave() { UI.go(s.sys ? 'index.html' : P('from') === 'buttons' && P('dev') ? `buttons.html?id=${P('dev')}` : P('from') === 'device' && P('dev') ? `device.html?id=${P('dev')}` : 'scenarios.html'); }
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   UI.on({
     cancel: () => (dirty ? UI.confirm({ title: 'Discard changes?', text: 'What you changed in this scenario will be lost.', ok: 'Discard', onOk: leave }) : leave()),
@@ -13293,6 +13598,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
   const esc = UI.esc, SC = Scenarios;
   const d = Store.device(UI.param('id'));
   if (!d || !SC.hasButtons(d)) { UI.go('scenarios.html'); return; }
+  if (SC.isRemote(d)) { UI.go(`device.html?id=${d.id}`); return; }   // a remote's own page lists its buttons
   const keys = SC.tilesOf(d), n = keys.length;
   let key = Math.min(n - 1, +(UI.param('key') || 0));
   const pos = (ch) => (n === 2 ? ['Left', 'Right'][ch] : n === 3 ? ['Left', 'Middle', 'Right'][ch] : n > 3 ? `Button ${ch + 1}` : '');
@@ -13305,10 +13611,10 @@ if (typeof Store !== 'undefined') Scenarios.start();
     const name = keys[key].name;
     let h = UI.toolbar({ title: d.name.replace(/ [rs]$/, ''), back: 'scenarios.html', plain: true });
     h += `<div class="pad" data-key="plate" style="margin-top:20px"><div class="lg-plate lg-plate-big" role="radiogroup" aria-label="Which button" style="--n:${n}">
-        ${keys.map((t, ch) => { const used = SC.PRESS.filter((p) => SC.pressUsers(d.id, ch, p[0]).length).length;
+        ${keys.map((t, ch) => { const used = SC.pressesOf(d).filter((p) => SC.pressUsers(d.id, ch, p[0]).length).length;
           return `<button class="lg-key" role="radio" aria-checked="${ch === key}" data-action="key" data-ch="${ch}" aria-label="${esc(pos(ch))} button — ${esc(t.name)}"><i class="lg-led"></i><span>${esc(t.name)}</span>${used ? `<em aria-label="${used} set"></em>` : ''}</button>`; }).join('')}
       </div><p class="lg-plate-note">Tap a button on the switch</p></div>`;
-    h += `<div class="list-header" data-key="h">${esc(n > 1 ? `${pos(key)} button · ${name}` : name)}</div><div class="list" data-key="l">${SC.PRESS.map((p) => {
+    h += `<div class="list-header" data-key="h">${esc(n > 1 ? `${pos(key)} button · ${name}` : name)}</div><div class="list" data-key="l">${SC.pressesOf(d).map((p) => {
       const u = SC.pressUsers(d.id, key, p[0]);
       const sub = p[0] === 'single' && !decoupled(key) ? `Also switches ${name}` : '';
       return `<button class="cell" data-action="press" data-v="${p[0]}"><span class="cell-main"><span class="cell-title" style="display:block">${pressTitle(p)}</span>${sub ? `<span class="cell-sub" style="display:block">${esc(sub)}</span>` : ''}</span>

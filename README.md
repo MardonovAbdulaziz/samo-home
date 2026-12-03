@@ -28,7 +28,7 @@ Open in a browser (best at phone width, or on a phone). Every viewer keeps their
 | Energy meters | https://mardonovabdulaziz.github.io/samo-home/dist/samo-home-meters.html |
 | IR remotes | https://mardonovabdulaziz.github.io/samo-home/dist/samo-home-ir.html |
 | Variant · Home tiles: − °C + on thermostats, brightness slider on lights | https://mardonovabdulaziz.github.io/samo-home/dist/samo-home-steppers.html |
-| Variant · Scenario builder (Concept Logic Builder v2): How it starts → Trigger + Only if → Then do + Close the loop; one metric at a time; drawn wall switch + Buttons page | https://mardonovabdulaziz.github.io/samo-home/dist/samo-home-logic.html |
+| Variant · Scenario builder (Concept Logic Builder v2): How it starts → Trigger + Only if → Then do + Close the loop; one metric at a time; drawn wall switch + Buttons page; remote buttons (device page + settings) | https://mardonovabdulaziz.github.io/samo-home/dist/samo-home-logic.html |
 | Light page directly | https://mardonovabdulaziz.github.io/samo-home/device.html?id=d-light |
 | Curtain page directly | https://mardonovabdulaziz.github.io/samo-home/device.html?id=d-curtain |
 | Contact sensor page directly | https://mardonovabdulaziz.github.io/samo-home/device.html?id=d-contact |
