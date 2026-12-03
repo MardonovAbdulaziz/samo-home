@@ -74,7 +74,7 @@
     const x = chOf(el); if (!x) return;
     const from = x.c.br, x0 = e.clientX, y0 = e.clientY, t0 = performance.now(), id = e.pointerId;
     let mode = e.pointerType === 'mouse' ? 'drag' : 'wait', band = Math.floor(from / 10);
-    const at = (ev) => { const r = el.getBoundingClientRect(); return clamp(Math.round(((ev.clientX - r.left - 18) / (r.width - 36)) * 100)); };   // the handle travels 18 px … width − 18 px (the fill is a pill)
+    const at = (ev) => { const r = el.getBoundingClientRect(); return clamp(Math.round(((ev.clientX - r.left - 16) / (r.width - 32)) * 100)); };   // the handle travels 16 px … width − 16 px (the fill is a pill)
     const tick = (v) => { const b = Math.floor(v / 10); if (b !== band) { band = b; UI.haptic(v <= 1 || v >= 100 ? 'light' : 'selection'); } };
     const start = () => { mode = 'drag'; el.classList.add('dragging'); try { el.setPointerCapture(id); } catch (err) { /* ignore */ } };
     if (mode === 'drag') { e.preventDefault(); start(); const v = at(e); show(el, v, x); tick(v); }   // mouse: no scroll to wait for — a click jumps, a drag follows

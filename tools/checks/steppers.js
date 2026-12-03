@@ -28,15 +28,15 @@ const SHOTS = process.env.SHOTS || '';
   t = await tile('Kitchen radiator');
   ok('thermostat off → row closed (in the DOM, 0 px high)', t.has && !t.open && t.sh === 0, JSON.stringify(t));
   const h0 = t.sh; await tap('Kitchen radiator', '.tile-power'); await sl(600); t = await tile('Kitchen radiator');
-  ok('turn it on → row opens (46 px)', t.open && t.sh === 46 && t.val === '21.5 °C', JSON.stringify(t));
+  ok('turn it on → row opens (42 px)', t.open && t.sh === 42 && t.val === '21.5 °C', JSON.stringify(t));
   await shot('home-kitchen-on');
   await tap('Kitchen radiator', '.tile-power'); await sl(600); t = await tile('Kitchen radiator');
   ok('turn it off → row closes again', !t.open && t.sh === 0, JSON.stringify(t));
 
   // lights: a brightness slider, not − / +
   const br = (n) => ev((nm) => { const d = Store.state.devices.find((x) => x.type === 'light' && x.channels.some((c, i) => (x.channels.length > 1 ? c.name : x.name) === nm)); const c = d.channels.find((c) => (d.channels.length > 1 ? c.name : d.name) === nm); return { br: c.on ? c.br : 0, saved: JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('samo-home:')))).devices.find((x) => x.id === d.id).channels.find((q) => q.name === c.name).br }; }, n);
-  const box = (n) => ev((nm) => { const t = [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === nm); const r = t.querySelector('.tile-slider').getBoundingClientRect(); return { x: r.left + 18, y: r.top, w: r.width - 36, h: r.height }; }, n);   // the handle's track
-  const sinfo = (n) => ev((nm) => { const t = [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === nm); const s = t.querySelector('.tile-slider'); return s && { now: s.getAttribute('aria-valuenow'), fill: Math.round((s.querySelector('.tsl-fill').getBoundingClientRect().width - 36) / (s.getBoundingClientRect().width - 36) * 100), steppers: t.querySelectorAll('.ts-btn').length }; }, n);
+  const box = (n) => ev((nm) => { const t = [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === nm); const r = t.querySelector('.tile-slider').getBoundingClientRect(); return { x: r.left + 16, y: r.top, w: r.width - 32, h: r.height }; }, n);   // the handle's track
+  const sinfo = (n) => ev((nm) => { const t = [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === nm); const s = t.querySelector('.tile-slider'); return s && { now: s.getAttribute('aria-valuenow'), fill: Math.round((s.querySelector('.tsl-fill').getBoundingClientRect().width - 32) / (s.getBoundingClientRect().width - 32) * 100), steppers: t.querySelectorAll('.ts-btn').length }; }, n);
   t = await tile('Living room lamp');
   let si = await sinfo('Living room lamp');
   ok('dimmable light on → a slider (no − / +), fill 70 %, status “On · 70%”', t.open && si && si.now === '70' && Math.abs(si.fill - 70) <= 1 && !si.steppers && t.status === 'On · 70%', JSON.stringify([t, si]));
@@ -55,7 +55,7 @@ const SHOTS = process.env.SHOTS || '';
     const tp = await b.newPage(); await tp.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
     tp.on('pageerror', (e) => errs.push(e.message));
     await tp.goto(F + '#/index.html'); await tp.reload(); await sl(700);
-    const B = (n) => tp.evaluate((nm) => { const t = [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === nm); const r = t.querySelector('.tile-slider').getBoundingClientRect(); return { x: r.left + 18, y: r.top, w: r.width - 36, h: r.height }; }, n);
+    const B = (n) => tp.evaluate((nm) => { const t = [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === nm); const r = t.querySelector('.tile-slider').getBoundingClientRect(); return { x: r.left + 16, y: r.top, w: r.width - 32, h: r.height }; }, n);
     const BR = (n) => tp.evaluate((nm) => Store.state.devices.find((x) => x.name === nm).channels[0].br, n);
     let q = await B('Living room lamp'); const before = await BR('Living room lamp');
     // a vertical swipe that starts on the slider = scroll, brightness untouched
