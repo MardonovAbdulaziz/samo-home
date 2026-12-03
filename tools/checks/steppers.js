@@ -14,7 +14,7 @@ const SHOTS = process.env.SHOTS || '';
   const go = async (route) => { await pg.goto(F + '#/' + route); await pg.reload(); await sl(700); };
   await pg.goto(F); await ev(() => { localStorage.clear(); window.name = ''; }); await go('index.html');
   const tile = (name) => ev((n) => { const t = [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === n); if (!t) return null;
-    return { open: t.classList.contains('step-open'), has: !!t.querySelector('.tile-step'), val: (t.querySelector('.ts-val') || {}).textContent, status: t.querySelector('.tile-status').textContent.trim(), h: Math.round(t.getBoundingClientRect().height), sh: Math.round((t.querySelector('.tile-step') || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height), on: t.classList.contains('on'), dim: !!t.querySelector('.tile-step.is-off') }; }, name);
+    return { open: t.classList.contains('step-open'), has: !!t.querySelector('.tile-step'), val: (t.querySelector('.ts-val') || {}).textContent, status: t.querySelector('.tile-status').textContent.trim(), h: Math.round(t.getBoundingClientRect().height), sh: Math.round((t.querySelector('.tile-step') || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height), on: t.classList.contains('on'), dim: !!t.querySelector('.tile-step.is-off'), hid: t.classList.contains('row-hidden'), vis: getComputedStyle(t.querySelector('.tile-step') || t).visibility, ny: Math.round(t.querySelector('.tile-status').getBoundingClientRect().bottom - t.getBoundingClientRect().bottom) }; }, name);
   const tap = (name, sel) => ev(([n, s]) => [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === n).querySelector(s).click(), [name, sel]);
   await shot('home');
 
@@ -91,19 +91,18 @@ const SHOTS = process.env.SHOTS || '';
   si = await sinfo('Kitchen light');
   ok('light at 100 % → full fill', si.now === '100' && si.fill >= 99, JSON.stringify(si));
   t = await tile('Bedside lamp');
-  si = await sinfo('Bedside lamp');
-  ok('light off → empty slider track (32 px), same place', t.has && !t.open && t.dim && t.sh === 42 && t.status === 'Off' && si.now === '0', JSON.stringify([t, si]));
-  const hb = t.h; await ev(() => [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === 'Bedside lamp').scrollIntoView({ block: 'center' })); await sl(200); bx = await box('Bedside lamp');
-  await pg.mouse.click(bx.x + bx.w * 0.5, bx.y + bx.h / 2); await sl(500); t = await tile('Bedside lamp'); b1 = await br('Bedside lamp');
-  ok('a click on an off light’s slider turns it on at 50 %, same height', t.on && !t.dim && Math.abs(b1.br - 50) <= 2 && b1.saved === b1.br && t.h === hb && (await ev(() => window.__ROUTE.page)) === 'index.html', JSON.stringify([hb, t, b1]));
-  await tap('Bedside lamp', '.tile-power'); await sl(500); t = await tile('Bedside lamp');
-  ok('turn the light off → same height, empty track', !t.on && t.dim && t.h === hb && t.status === 'Off', JSON.stringify([hb, t]));
+  ok('light off → no slider (hidden, inert), text moved down to the bottom', t.has && t.hid && t.vis === 'hidden' && t.status === 'Off' && t.ny >= -24 && (await ev(() => [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === 'Bedside lamp').querySelector('.tile-step').inert)), JSON.stringify(t));
+  const hb = t.h;
+  await tap('Bedside lamp', '.tile-power'); await sl(600); t = await tile('Bedside lamp');
+  ok('turn the light on → slider shows, same height', t.on && !t.hid && t.vis === 'visible' && t.h === hb && /^On · \d+%$/.test(t.status), JSON.stringify([hb, t]));
+  await tap('Bedside lamp', '.tile-power'); await sl(600); t = await tile('Bedside lamp');
+  ok('turn it off → slider hidden again, same height', !t.on && t.hid && t.h === hb, JSON.stringify([hb, t]));
   t = await tile('Hall light');
   ok('plain relay light → no row', t && !t.has, JSON.stringify(t));
   t = await tile('Curtain');
   ok('curtain → no row', t && !t.has, JSON.stringify(t));
   const closedFocus = await ev(() => [...document.querySelectorAll('.tile-step[inert] .ts-btn, .tile-step[inert] .tile-slider')].every((x) => x.tabIndex === -1));
-  ok('off thermostat rows are not focusable', closedFocus);
+  ok('hidden / off rows are not focusable', closedFocus);
   await shot('home-after');
 
   // device page, settings, room

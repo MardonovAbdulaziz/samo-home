@@ -2,9 +2,9 @@
    Variant "steppers" (dist/samo-home-steppers.html) — a control row under the name on Home tiles, like the
    Home Assistant tiles. Loaded only by tools/bundle.py --edition steppers; the main build never sees it.
    The row is always there, on or off (user, 2026-12-03: “big tiles must not change height when turned off”), so
-   switching a device never shifts the grid. Off = the row is dimmed: the thermostat's − / + are disabled (turn it on
-   to change it, as on its page); the light's slider is an empty track you can still slide — it turns the light on
-   at that brightness (HA). Offline = dimmed and inert.
+   switching a device never shifts the grid. Off: the thermostat's row is dimmed and − / + are disabled (turn it on
+   to change it, as on its page); the light's slider is hidden and the name + status slide down into its place
+   (user: “off — no slider, move the text down”). Offline = the same, inert.
    - Thermostat (js/devices/thermostat.js): − 21.5 °C +. A set temperature is an exact number in 0.5 °C steps,
      so it gets buttons.  homeTiles() returns  step: { open, value, down, up, what }.
    - Dimmable light: a brightness SLIDER (user, 2026-12-03: “lamps need a slider, not plus / minus”). Brightness is
@@ -44,8 +44,8 @@
   homeTileHTML = function (d, t) {
     let h = base(d, t);
     const s = t.step, sl = t.slider; if (!s && !sl) return h;
-    const live = !t.offline && !!(s ? s.open : sl.live), lit = live && !!(s || sl).open, name = UI.esc(t.name), off = live ? '' : ' tabindex="-1"';
-    h = h.replace('class="tile ', `class="tile has-step${lit ? ' step-open' : ''} `);
+    const live = !t.offline && !!(s || sl).open, lit = live, name = UI.esc(t.name), off = live ? '' : ' tabindex="-1"';
+    h = h.replace('class="tile ', `class="tile has-step${lit ? ' step-open' : ''}${sl && !lit ? ' row-hidden' : ''} `);
     const row = s ? rowWrap(live, lit, `<div class="tile-step-bar">
       <button class="ts-btn" data-action="tile-cmd" data-id="${d.id}" data-ch="${t.ch}" data-c="down" aria-label="Lower ${s.what} of ${name}"${s.down && live ? '' : ' aria-disabled="true"'}${off}>${icon('minus', 'icon', TS_IC)}</button>
       <span class="ts-val" data-num>${UI.esc(s.value)}</span>

@@ -1,7 +1,7 @@
 /* Variant "steppers" — the − value + row / brightness slider on Home tiles (js/variant-steppers.js). Only in
    dist/samo-home-steppers.html. The row lives inside the tile under the status line and is ALWAYS shown, on or off,
-   so a tile keeps one height and switching a device never shifts the grid (user, 2026-12-03). Off = .is-off: the
-   value and − / + go label/tertiary, the slider's fill is gone (an empty track). Colours = the tile's own power
+   so a tile keeps one height and switching a device never shifts the grid (user, 2026-12-03). Off: the thermostat's
+   value and − / + go label/tertiary (.is-off); the light's slider hides and its text slides down (.row-hidden). Colours = the tile's own power
    button: fills/tertiary on a dark tile, grey 16 % on a white ON tile. */
 .tile-step-bar { display: flex; align-items: center; height: 32px; margin-top: 10px; border-radius: var(--radius-pill); background: var(--fill-tertiary); }
 .tile.on .tile-step-bar { background: rgba(120, 120, 128, 0.16); }
@@ -22,9 +22,13 @@
 .tile.on .tile-slider { background: rgba(120, 120, 128, 0.16); }
 .tile-slider .tsl-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(32px + var(--v, .5) * (100% - 32px)); background: var(--yellow); border-radius: var(--radius-pill); }   /* a pill even at 1 % (32 px circle) — same shape as the stepper bar and the power button */
 .tile-slider .tsl-fill::after { content: ''; position: absolute; right: 14px; top: 50%; width: 4px; height: 14px; margin-top: -7px; border-radius: 2px; background: rgba(255, 255, 255, 0.92); box-shadow: 0 0 2px rgba(0, 0, 0, 0.12); transition: transform 160ms var(--ease-out); }
-/* off: an empty track (the fill shrinks to nothing — a tap then grows it from the left edge) */
-.tile-step.is-off .tsl-fill { width: 0; }
-.tile-step.is-off .tsl-fill::after { opacity: 0; }
+/* light off / offline: no slider — the name + status slide down into its place (the tile keeps its height: 10 margin + 32 bar) */
+.tile.row-hidden .tile-step { opacity: 0; visibility: hidden; }
+.tile.has-step .tile-step { transition: opacity 200ms var(--ease-out), visibility 0s linear 200ms; }
+.tile.has-step:not(.row-hidden) .tile-step { transition: opacity 240ms var(--ease-out) 80ms, visibility 0s; }
+.tile.has-step .tile-name, .tile.has-step .tile-status { transition: transform 320ms var(--ease-out); }
+.tile.row-hidden .tile-name, .tile.row-hidden .tile-status { transform: translateY(42px); }
+@media (prefers-reduced-motion: reduce) { .tile.has-step .tile-step, .tile.has-step .tile-name, .tile.has-step .tile-status { transition: none; } }
 .tile-slider.dragging .tsl-fill::after { transform: scaleY(1.25); }
 .tile-slider.jump .tsl-fill { transition: width 240ms var(--ease-out); }
 .tile-slider:focus-visible { box-shadow: 0 0 0 3px var(--primary); }
