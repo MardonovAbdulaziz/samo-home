@@ -1,0 +1,511 @@
+/* VARIANT "logic" — scenario editor (fork of js/pages/scenario-edit.js; the main editor is untouched).
+   Concept Logic Builder v2: one rule, three layers, each step shows up only once the one before it is done:
+     1 How it starts   — I tap it | Automatically (the only place a scene vs an automation is decided)
+     2 Trigger         — any one starts it (OR)         · Only if — all must hold (AND), else skipped + logged why
+     3 Then do         — the devices                    · Close the loop — put things back later (optional)
+   Two pickers that used to be long lists (user, 2026-12-03):
+   · a sensor that measures several things (temperature AND humidity): tabs pick ONE metric, then a two-way
+     segmented (Rises above | Drops below), then the value on the big − 27.0 °C + — never four mixed rows;
+   · a 3-key wall switch: one entry, a drawing of the switch to tap the key, then Once | Twice | Hold — not
+     “Right · 1 click, Right · 2 clicks, …” nine rows. */
+(() => {
+  UI.mount({ variant: 'elevated' });
+  const esc = UI.esc, P = UI.param, SC = Scenarios;
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+  let s, isNew = false, dirty = false;
+  if (P('id')) { const o = SC.get(P('id')); if (!o) { UI.go('scenarios.html'); return; } s = clone(o); }
+  else {
+    isNew = true;
+    const k = P('new'), manual = k === 'tap' ? true : k === 'auto' ? false : null;   // "+" leaves it open: How it starts comes first
+    s = { name: 'New scenario', icon: manual ? 'tab-scenarios' : 'clock', manual, on: true, when: [], only: [], do: [] };
+    const pr = /^([\w-]+):(\d+):(single|double|hold)$/.exec(P('press') || '');   // from the Buttons page: this key, this press
+    if (pr) { s.manual = false; s.icon = 'hand-stop'; s.when = [{ k: 'dev', id: pr[1], ch: +pr[2], ev: 'press', v: pr[3] }]; s.name = `${keyPos(pr[1], +pr[2])} button · ${pressLabel(pr[3])}`; }
+  }
+  s = Object.assign({ when: [], only: [], do: [], on: true, log: [] }, s);
+  if (isNew) { s.id = Store.uid('s'); s.log = []; }
+  const touch = () => { dirty = true; render(); };
+
+  /* ---------- words ---------- */
+  function keyPos(id, ch) { const d = Store.device(id), n = d ? SC.tilesOf(d).length : 1; return n === 2 ? ['Left', 'Right'][ch] : n === 3 ? ['Left', 'Middle', 'Right'][ch] : n > 3 ? `Button ${ch + 1}` : 'The'; }
+  function pressLabel(v) { return (SC.PRESS.find((p) => p[0] === v) || SC.PRESS[0])[1].toLowerCase(); }
+  const M = (m) => SC.METRIC[m];
+  /** [title, sub] of a trigger / condition / close-when row — the device goes in the sub line, so the title says what happens */
+  function trigRow(t) {
+    if (t.k === 'dev' && t.m) return [`${M(t.m).label} ${SC.OPS[t.ev][1]} ${SC.valText(t.m, t.v)}`, SC.devName(t.id)];
+    if (t.k === 'dev' && t.ev === 'press') return [`${keyPos(t.id, t.ch || 0)} button pressed ${pressLabel(t.v) === 'hold' ? 'and held' : pressLabel(t.v)}`.replace('The button', 'Button'), `${SC.devName(t.id)} · ${SC.nameOf(t.id, t.ch || 0)}`];
+    if (t.k === 'after') return [cap1(SC.closeWhenText(t)), ''];
+    return [cap1(SC.triggerText(t).replace(/^when /, '')), ''];
+  }
+  function condRow(c) {
+    if (c.k === 'value') return [`${M(c.m).label} ${SC.OPS[c.op][3]} ${SC.valText(c.m, c.v)}`, SC.devName(c.id)];
+    return [cap1(SC.condText(c).replace(/^only (if )?/, (m, f) => (f ? 'if ' : ''))), ''];
+  }
+
+  /* ---------- rows ---------- */
+  const tIcon = (t) => (t.k === 'time' ? 'clock' : t.k === 'after' ? 'hourglass' : t.k === 'sun' ? (t.ev === 'sunrise' ? 'sunrise' : 'sunset') : t.k === 'dev' ? (t.ev === 'press' ? 'hand-stop' : SC.iconOf(t.id, t.ch)) : 'my-location');
+  const cIcon = (c) => (c.k === 'days' ? 'clock' : SC.iconOf(c.id, c.ch));
+  const aIcon = (a) => (a.k === 'dev' ? SC.iconOf(a.id, a.ch) : a.k === 'notify' ? 'notification-bell' : 'tab-scenarios');
+  const row = (act, i, ic, text, sub = '') => `<button class="cell scn-row" data-action="${act}" data-i="${i}">
+      <span class="cell-icon">${icon(ic, 'icon')}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(text)}</span>${sub ? `<span class="cell-sub" style="display:block">${esc(sub)}</span>` : ''}</span>${icon('chevron-right', 'chev')}</button>`;
+  const addRow = (act, text) => `<button class="cell scn-add-row" data-action="${act}"><span class="cell-icon"><span class="scn-plus">${icon('plus-small', 'icon')}</span></span><span class="cell-main cell-title">${esc(text)}</span></button>`;
+  const actSub = (a) => (a.k === 'notify' ? `“${a.text}”` : '');
+  const head = (key, title, note = '') => `<div class="list-header scn-lh lg-step" data-key="h-${key}">${esc(title)}${note ? `<span class="lg-opt">${esc(note)}</span>` : ''}</div>`;
+  const foot = (key, text) => `<div class="list-footer" data-key="f-${key}">${esc(text)}</div>`;
+  const ownDevs = () => { const seen = new Set(); return s.do.filter((a) => a.k === 'dev' && !seen.has(a.id + ':' + (a.ch || 0)) && seen.add(a.id + ':' + (a.ch || 0))); };
+
+  function render() {
+    const kind = s.manual == null ? null : s.manual ? 'tap' : 'auto', warn = kind ? SC.warnings(s) : [];
+    let h = UI.toolbar({ title: isNew ? 'New scenario' : 'Edit scenario', back: '', plain: true }).replace('<span class="spacer"></span>', `<button class="icon-btn" data-action="cancel" aria-label="Back">${icon('back')}</button>`);
+    h += `<div style="height:12px"></div><div class="edit-avatar" style="margin:0 auto 24px"><div class="ring">${SC.ic(s.icon, 'icon', 'style="width:48px;height:48px"')}</div>
+        <button class="pen" data-action="pick-icon" aria-label="Change icon">${icon('pen', 'icon', 'style="width:20px;height:20px"')}</button></div>
+      <div class="field static" role="button" tabindex="0" data-action="rename"><span class="field-label">Scenario Name</span><div class="t-lg">${esc(s.name)}</div></div>`;
+    // 1 · How it starts
+    const card = (k, ic, t, sub) => `<button class="lg-start-card" role="radio" aria-checked="${kind === k}" data-action="start" data-v="${k}">${icon(ic, 'icon')}<b>${t}</b><span>${sub}</span></button>`;
+    h += head('start', 'How it starts') + `<div class="lg-start" role="radiogroup" aria-label="How it starts" data-key="start">
+        ${card('tap', 'hand-stop', 'I tap it', 'On Home, or by voice')}${card('auto', 'clock', 'Automatically', 'At a time, or when a device notices something')}</div>`;
+    if (!kind) h += foot('start', 'Choose one — the next step shows up after it.');
+    // 2 · Trigger + Only if
+    if (kind === 'auto') {
+      h += head('when', 'Trigger') + `<div class="list" data-key="l-when">${s.when.map((t, i) => row('trig', i, tIcon(t), ...trigRow(t))).join('')}${addRow('trig-add', 'Add a trigger')}</div>`
+        + (s.when.length > 1 ? foot('when', 'Any one of these starts it.') : '');
+      if (s.when.length) h += head('only', 'Only if', 'optional') + `<div class="list" data-key="l-only">${s.only.map((c, i) => row('cond', i, cIcon(c), ...condRow(c))).join('')}${addRow('cond-add', 'Add a condition')}</div>`
+        + foot('only', s.only.length > 1 ? 'All of these must be true — otherwise it doesn’t run, and its history says why.' : 'Checked the moment it starts. If it isn’t true, it doesn’t run.');
+    }
+    // 3 · Then do + Close the loop
+    if (kind === 'tap' || (kind === 'auto' && s.when.length)) {
+      h += head('do', 'Then do') + `<div class="list" data-key="l-do">${s.do.map((a, i) => row('act', i, aIcon(a), cap1(SC.actionText(a)), actSub(a))).join('')}${addRow('act-add', 'Add an action')}</div>`;
+      const nx = SC.next(s);
+      if (nx.length) h += `<div class="scn-next" data-key="next">${icon('arrow-fork', 'icon')}<span>When this runs, it also starts ${nx.map((x) => `<b>${esc(x.name)}</b>`).join(', ')}.</span></div>`;
+    }
+    if (ownDevs().length) {
+      const c = s.close;
+      h += head('close', 'Close the loop', 'optional');
+      if (c && c.when) {
+        const left = ownDevs().filter((a) => !c.do.some((x) => x.id === a.id && (x.ch || 0) === (a.ch || 0)));
+        h += `<div class="list" data-key="l-close">${row('cl-when', 0, tIcon(c.when), ...trigRow(c.when))}${c.do.map((a, i) => row('cdo', i, aIcon(a), cap1(SC.actionText(a)))).join('')}${left.length ? addRow('cdo-add', 'Add what goes back') : ''}</div>`
+          + foot('close', c.do.length ? 'Runs once after each run, then waits for the next one.' : 'Now choose what goes back — only this scenario’s own devices.');
+      } else h += `<div class="list" data-key="l-close">${addRow('close-add', 'Add a closing step')}</div>` + foot('close', 'Put things back later — after a while, at a time, or when the device changes back.');
+    }
+    if (kind) h += settingsCard();
+    if (warn.length) h += `<div class="pad" data-key="warn" style="margin-top:20px">${warn.map((w) => `<div class="banner warn" style="margin-top:8px">${icon('round-info')}<div>${esc(w)}</div></div>`).join('')}</div>`;
+    if (kind) h += `<div class="pad scn-foot" data-key="foot"><button class="btn btn-glass btn-block" data-action="try" ${s.do.length ? '' : 'disabled'}>Try it now</button></div>`;
+    if (!isNew && !s.sys) h += `<div class="pad" data-key="del" style="margin-top:24px"><button class="btn btn-danger btn-block" data-action="delete">Delete scenario</button></div>`;
+    h += '<div style="height:24px"></div>';
+    UI.patch(UI.screen, h);
+    const showSave = (isNew && kind) || dirty;
+    UI.screen.classList.toggle('with-footer', !!showSave);
+    let f = UI.phone.querySelector('.footer-cta');
+    if (!f) { f = document.createElement('div'); f.className = 'footer-cta scn-save'; UI.phone.appendChild(f); }
+    f.classList.toggle('shown', !!showSave);
+    UI.patch(f, `<button class="btn btn-primary btn-block" data-action="save" ${showSave ? '' : 'tabindex="-1"'}>${isNew ? 'Add scenario' : 'Save'}</button>`);
+  }
+  function settingsCard() {
+    const rows = [];
+    if (!s.manual) rows.push(`<button class="cell" data-action="on-toggle"><span class="cell-main cell-title">Turned on</span><span class="switch" role="switch" aria-checked="${s.on !== false}"></span></button>`);
+    if (s.manual && !s.sys) rows.push(`<button class="cell" data-action="home-toggle"><span class="cell-main cell-title">Show on Home Screen</span><span class="switch" role="switch" aria-checked="${s.home !== false}"></span></button>`);
+    if (!isNew) { const l = (s.log || [])[0]; rows.push(`<button class="cell" data-action="history"><span class="cell-main cell-title">Event History</span><span class="cell-value">${l ? esc(when(l.at)) : 'Nothing yet'}</span>${icon('chevron-right', 'chev')}</button>`); }
+    return rows.length ? `<div class="list" style="margin-top:32px" data-key="settings">${rows.join('')}</div>` : '';
+  }
+  function openHistory() {
+    UI.sheet({ title: 'Event History', render: () => {
+      const L = (s.log || []).slice(0, 30);
+      const rows = L.map((l) => `<div class="cell"><span class="cell-main"><span class="cell-title" style="display:block">${esc(l.ok ? (l.cause === 'Tapped' ? 'Ran' : l.cause ? (/^Back/.test(l.cause) ? l.cause : `Ran · ${l.cause}`) : 'Ran') : (l.text || 'Didn’t finish'))}</span>${!l.ok || (l.text && l.ok) ? `<span class="cell-sub" style="display:block">${esc(l.ok ? l.text : l.cause || '')}</span>` : ''}</span><span class="cell-value">${esc(when(l.at))}</span></div>`).join('');
+      return UI.group('', rows || '<div class="cell"><span class="cell-main cell-sub">Nothing yet</span></div>') + '<div class="list-footer">Kept by our server — the last 20 runs.</div>';
+    } });
+  }
+  function when(t) { const d = new Date(t), hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; return new Date().toDateString() === d.toDateString() ? `Today ${hm}` : `${d.getDate()} ${d.toLocaleString('en', { month: 'short' })} ${hm}`; }
+
+  /* ---------- sheet helpers ---------- */
+  const choice = (act, ic, title, sub, data = '') => `<button class="cell" data-action="${act}" ${data}><span class="cell-icon">${icon(ic, 'icon')}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(title)}</span>${sub ? `<span class="cell-sub" style="display:block">${esc(sub)}</span>` : ''}</span>${icon('chevron-right', 'chev')}</button>`;
+  const done = (act, removable) => `<div class="scn-sheet-foot">${removable ? `<button class="btn btn-danger" data-action="${act}-remove">Remove</button>` : ''}<button class="btn btn-primary" data-action="${act}-done">Done</button></div>`;
+  const devRows = (L, act) => {
+    if (!L.length) return '<div class="pad scn-none">No devices for this yet.</div>';
+    const rooms = [...new Set(L.map((x) => x.room))];
+    return rooms.map((r) => UI.group(r, L.filter((x) => x.room === r).map((x) => `<button class="cell" data-action="${act}" data-id="${x.id}" data-ch="${x.ch}"><span class="cell-icon">${icon(x.icon, 'icon')}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(x.name)}${x.offline ? ' <span class="cell-tag">Offline</span>' : ''}</span>${x.sub ? `<span class="cell-sub" style="display:block">${esc(x.sub)}</span>` : ''}</span>${icon('chevron-right', 'chev')}</button>`).join(''))).join('');
+  };
+  const deviceList = (role, act) => devRows(SC.pickable(role), act);
+  const seg = (act, cur, opts, cls = '') => `<div class="segmented ${cls}">${opts.map(([v, l]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-action="${act}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${esc(l)}</button>`).join('')}</div>`;
+  const clockWheels = (at, kh, km) => { const [hh, mm] = at.split(':').map(Number); return `<div class="tw tw-clock">${UI.wheelHTML(kh, 23, hh, '', true)}<span class="tw-colon">:</span>${UI.wheelHTML(km, 59, mm, '', true)}</div>`; };
+  const bindClock = (el, x, field, kh, km) => UI.bindWheels(el, (k) => +x[field].split(':')[k === kh ? 0 : 1], (k, v) => { const p = x[field].split(':'); p[k === kh ? 0 : 1] = String(v).padStart(2, '0'); x[field] = p.join(':'); });
+  const DAYNAME = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const repKind = (days) => ({ 1234567: 'all', 12345: 'wd', 67: 'we' }[[...days].sort().join('')] || 'custom');
+  const repWord = (days) => ({ all: 'Every day', wd: 'Weekdays', we: 'Weekends' }[repKind(days)] || days.map((d) => DAYNAME[d].slice(0, 3)).join(', '));
+  const repeatCard = (x, title = 'Repeat') => `<div class="list-header">${title}</div><div class="list"><div class="cell scn-days" role="group" aria-label="${title}">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<button class="scn-day" data-action="rep-day" data-d="${d}" aria-pressed="${x.days.includes(d)}" aria-label="${DAYNAME[d]}">${DAYNAME[d][0]}</button>`).join('')}</div></div>
+    <div class="list-footer" data-out="rep">${repWord(x.days)}</div>`;
+  let sh = null;   // the open sheet's draft: { kind, i, x }
+  const reopen = () => sh && sh.open && sh.open();
+
+  /* ---------- Trigger ---------- */
+  function trigChooser() {
+    UI.sheet({ title: 'Add a trigger', render: () => UI.group('',
+      choice('t-time', 'clock', 'At a time', 'e.g. 07:30 on weekdays') +
+      choice('t-sun', 'sunrise', 'At sunrise or sunset', 'Moves with the seasons by itself')) + deviceList('ev', 't-dev-pick') });
+  }
+  function timeSheet(kind, i, x, title) {
+    sh = { kind, i, x, open: () => UI.sheet({ title, render: () => `<div class="pad">${clockWheels(x.at, 'h', 'm')}</div>${repeatCard(x)}`, footer: done(kind, i != null), onMount: (el) => bindClock(el, x, 'at', 'h', 'm') }) };
+    reopen();
+  }
+  function trigTime(i) { timeSheet('trig', i, i != null ? clone(s.when[i]) : { k: 'time', at: '07:30', days: [1, 2, 3, 4, 5] }, 'At a time'); }
+  function trigSun(i) {
+    const t = i != null ? clone(s.when[i]) : { k: 'sun', ev: 'sunset', off: 0 };
+    sh = { kind: 'trig', i, x: t, open: () => UI.sheet({ title: 'Sunrise or sunset', render: () => `<div class="list">${Kit.radio('sun-ev', t.ev, [['sunrise', 'Sunrise', `Today ${SC.SUN.sunrise}`], ['sunset', 'Sunset', `Today ${SC.SUN.sunset}`]])}</div>
+        <div class="list" style="margin-top:16px"><div class="cell"><span class="cell-main cell-title">${t.off ? `${Math.abs(t.off)} min ${t.off < 0 ? 'before' : 'after'}` : 'Exactly at it'}</span>${Kit.stepper('sun-off', 'off', t.off ? `${t.off > 0 ? '+' : '−'}${Math.abs(t.off)}` : '0', t.off <= -60, t.off >= 60)}</div></div>`, footer: done('trig', i != null) }) };
+    reopen();
+  }
+
+  /* ---------- One device: what it reports — the same sheet for Trigger, Only if and Close the loop ----------
+     parts = the tabs: one per measured value (Temperature | Humidity), Button press, and its on/off-like events.
+     Each part asks at most two short questions on one screen. */
+  const OPPOSITE = { open: 'close', close: 'open', openFor: 'close', motion: 'clear', clear: 'motion', someone: 'empty', empty: 'someone', on: 'off', off: 'on', lock: 'unlock', unlock: 'lock', running: 'finished', finished: 'running', bad: 'good', good: 'bad' };
+  const GAP_BACK = { t: 2, h: 10, kw: 1 };
+  function partsOf(d, role) {
+    const c = SC.cap(d), out = c.metrics.map((m) => ({ key: 'm:' + m, label: M(m).label }));
+    if (role !== 'cond' && c.buttons) out.push({ key: 'press', label: 'Button press' });
+    if ((role === 'cond' ? c.st : c.ev).length) out.push({ key: 'ev', label: c.buttons ? 'Light on / off' : c.metrics.length ? 'Other' : 'Event' });
+    return out;
+  }
+  const partOf = (x) => (x.m ? 'm:' + x.m : x.ev === 'press' ? 'press' : 'ev');
+  function blank(role, d, ch, key) {
+    const c = SC.cap(d);
+    if (key.startsWith('m:')) { const m = key.slice(2); return role === 'cond' ? { k: 'value', id: d.id, ch: 0, m, op: 'above', v: M(m).up } : { k: 'dev', id: d.id, ch: 0, m, ev: 'above', v: M(m).up }; }
+    if (key === 'press') return { k: 'dev', id: d.id, ch: ch || 0, ev: 'press', v: 'single' };
+    if (role === 'cond') return { k: 'state', id: d.id, ch, is: c.st[0].k };
+    const e = c.ev[0]; return Object.assign({ k: 'dev', id: d.id, ch, ev: e.k }, e.num ? { v: e.num.def } : {});
+  }
+  /** role: 'trig' | 'cond' | 'cwhen'; x = an existing draft (edit) or null (new) */
+  function devSheet(role, id, ch, i, x0) {
+    const d = Store.device(id), parts = partsOf(d, role), list = role === 'cond' ? SC.cap(d).st : SC.cap(d).ev;
+    const x1 = x0 || blank(role, d, ch, parts[0].key);
+    const opKey = role === 'cond' ? 'op' : 'ev', title = SC.devName(id);
+    const keys = SC.tilesOf(d), multi = keys.length > 1 && SC.cap(d).buttons;
+    const plate = (cur) => `<div class="lg-plate" role="radiogroup" aria-label="Which button" style="--n:${keys.length}">${keys.map((t, k) => `<button class="lg-key" role="radio" aria-checked="${k === cur}" data-action="lg-key" data-ch="${k}" aria-label="${esc(keyPos(id, k))} button — ${esc(t.name)}"><i class="lg-led"></i><span>${esc(t.name)}</span></button>`).join('')}</div>`;
+    const say = () => {
+      const x = sh.x, t = role === 'cond' ? SC.condText(x).replace(/^only if /, '') : SC.triggerText(x).replace(/^when /, '');
+      return `<p class="lg-say">${role === 'cond' ? 'Runs only if' : role === 'cwhen' ? 'Puts things back when' : 'Starts when'} ${esc(t)}.</p>`;
+    };
+    function body() {
+      const x = sh.x, part = partOf(x);
+      if (part.startsWith('m:')) {
+        const m = x.m, mm = M(m), now = SC.sig(d, 0)[m], op = x[opKey], ops = role === 'cond' ? [['above', 'Is above'], ['below', 'Is below']] : [['above', 'Rises above'], ['below', 'Drops below']];
+        return `${seg('lg-op', op, ops, 'lg-op')}
+          <div class="ir-ac on lg-measure"><div class="ir-ac-top" style="margin-bottom:0">
+            <button class="ir-step" data-action="lg-v" data-d="-1" ${x.v <= mm.min ? 'disabled' : ''} aria-label="Less">−</button>
+            <div class="ir-temp"><b data-num>${esc(SC.valText(m, x.v))}</b><span>${now != null ? `Now ${esc(SC.valText(m, now))}` : 'No reading yet'}</span></div>
+            <button class="ir-step" data-action="lg-v" data-d="1" ${x.v >= mm.max ? 'disabled' : ''} aria-label="More">+</button></div></div>${say()}`;
+      }
+      if (part === 'press') {
+        const used = SC.pressUsers(id, x.ch || 0, x.v, s.id);
+        return `${multi ? plate(x.ch || 0) : ''}${seg('lg-press', x.v, SC.PRESS.map((p) => [p[0], p[1]]), 'lg-press')}${say()}
+          ${used.length ? `<div class="banner lg-used">${icon('round-info')}<div>This press already starts “${esc(used[0].name)}”. Both will run.</div></div>` : ''}`;
+      }
+      // on / off-like events: a switch's keys get the drawing + a two-way choice; other devices a short list
+      const k = role === 'cond' ? 'is' : 'ev', cur = x[k], e = SC.findIn(list, cur);
+      if (multi && list.length <= 3) return `${plate(x.ch || 0)}${seg('lg-ev', cur, list.map((o) => [o.k, o.label]), 'lg-press')}${say()}`;
+      return `<div class="list">${Kit.radio('lg-ev', cur, list.map((o) => [o.k, o.label + (o.num ? '…' : ''), '']))}</div>
+        ${e && e.num ? `<div class="list" style="margin-top:16px"><div class="cell"><span class="cell-main"><span class="cell-title" style="display:block">${esc(e.label)}</span>${e.num.hint ? `<span class="cell-sub" style="display:block">${esc(e.num.hint)}</span>` : ''}</span>${Kit.stepper('ev-v', 'v', `${x.v} ${e.num.unit}`, x.v <= e.num.min, x.v >= e.num.max)}</div></div>` : ''}${say()}`;
+    }
+    const kind = role;
+    sh = { kind, i, x: x1, d, role, list, opKey, open: () => UI.sheet({ title,
+      tabs: parts.length > 1 ? () => seg('lg-part', partOf(sh.x), parts.map((p) => [p.key, p.label]), 'lg-tabs') : undefined,
+      render: body, footer: () => done(kind, i != null) }) };
+    reopen();
+  }
+  function openTrig(i) { const t = s.when[i]; if (t.k === 'time') trigTime(i); else if (t.k === 'sun') trigSun(i); else devSheet('trig', t.id, t.ch || 0, i, clone(t)); }
+
+  /* ---------- Only if ---------- */
+  function condChooser() {
+    UI.sheet({ title: 'Add a condition', render: () => UI.group('', choice('c-days', 'clock', 'Days of the week', 'e.g. only on weekdays')) + deviceList('st', 'c-dev-pick') });
+  }
+  function condDays(i) {
+    const c = i != null ? clone(s.only[i]) : { k: 'days', days: [1, 2, 3, 4, 5] };
+    sh = { kind: 'cond', i, x: c, open: () => UI.sheet({ title: 'Days of the week', render: () => repeatCard(c, 'Only on').replace('<div class="list-header">Only on</div>', ''), footer: done('cond', i != null) }) };
+    reopen();
+  }
+  function openCond(i) { const c = s.only[i]; if (c.k === 'days') condDays(i); else devSheet('cond', c.id, c.ch || 0, i, clone(c)); }
+
+  /* ---------- Then do ---------- */
+  function actChooser() {
+    // a scene can't run another scene (doc: “A scene can’t run another scene”) — only an automation can
+    const scenes = s.manual ? [] : SC.list().filter((x) => x.manual && x.id !== s.id && !x.sys);
+    UI.sheet({ title: 'Add an action', render: () => UI.group('',
+      choice('a-notify', 'notification-bell', 'Send a notification', 'To your phone or the whole family') +
+      (scenes.length ? choice('a-run', 'tab-scenarios', 'Run a scene', scenes.map((x) => x.name).slice(0, 3).join(', ')) : '')) + deviceList('act', 'a-dev-pick') });
+  }
+  const BACKS = [30, 60, 300, 900, 1800, 3600];
+  const backLabel = (m) => SC.backWord(m);
+  const hsHex = (h, sat) => { const l = 0.5, a = (sat / 100) * Math.min(l, 1 - l); const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`; };
+  const hexHS = (hex) => { const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || ''); if (!m) return { h: 0, s: 0 }; const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x, 16) / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = !d ? 0 : mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; const l = (mx + mn) / 2; const sat = !d ? 0 : d / (1 - Math.abs(2 * l - 1)); return { h, s: Math.min(100, sat * 100) }; };
+  const swHex = (n) => ((Devices.light.SWATCH.find((x) => x.n === n) || {}).hex || n);
+  const kColour = (k, k0, k1) => { const t = (k - k0) / (k1 - k0 || 1); const warm = [255, 179, 102], cool = [214, 232, 255]; return `rgb(${warm.map((w, j) => Math.round(w + (cool[j] - w) * t)).join(',')})`; };
+
+  /** Device action. target 'act' = Then do; 'cdo' = Close the loop (no “turn off by itself” there — it IS the putting back). */
+  function actDeviceDo(id, ch, i, target = 'act', preset) {
+    const d = Store.device(id), acts = SC.cap(d).act;
+    const lc = d.type === 'light' ? Devices.light.sceneCaps(d) : null;
+    const L = target === 'cdo' ? s.close.do : s.do;
+    const a = i != null ? clone(L[i]) : Object.assign({ k: 'dev', id, ch, to: acts[0].k }, preset || {});
+    if (a.col && !/^#/.test(a.col) && a.col !== 'white') a.col = swHex(a.col);
+    if (a.col === 'white') { delete a.col; a.mode = 'ct'; }
+    const ui = { open: '' };
+    const isSet = () => a.set !== false && !!(a.br || a.col || a.mode || a.fx);
+    const valueRow = (key, title, value) => `<button class="cell scn-disclose" data-action="do-sub" data-v="${key}"><span class="cell-main cell-title">${esc(title)}</span><span class="cell-value" data-out="${key}">${esc(value)}</span>${icon('chevron-right', 'chev')}</button>`;
+    function lightCard() {
+      const on = isSet(), mode = a.mode === 'ct' || !lc.color ? 'ct' : 'hs';
+      const hs = hexHS(a.col || '#ff2563');
+      // doc: “Turn on → first pick Keep last setting or Customize” — keeping it never wipes what someone set by hand
+      let h = seg('do-keep', on ? 'set' : 'keep', [['keep', 'Keep last setting'], ['set', 'Customize']], 'lg-keep');
+      if (!on) return h + '<div class="list-footer">Comes on the way it was last time — nothing someone set by hand is lost.</div>';
+      let body = '';
+      if (lc.br) { const br = a.br || 80; body += `<div class="cell slider-row scn-slider"><span class="scn-slider-head"><span class="cell-title">Brightness</span><span class="cell-value" data-out="br">${br} %</span></span><input class="range" type="range" min="1" max="100" value="${br}" data-r="br" style="--v:${(br - 1) / 99}" aria-label="Brightness"></div>`; }
+      let look = lc.color && lc.ct ? `<div class="segmented"><button class="${mode === 'hs' ? 'on' : ''}" data-action="do-mode" data-v="hs">Colour</button><button class="${mode === 'ct' ? 'on' : ''}" data-action="do-mode" data-v="ct">White</button></div>` : '';
+      if (mode === 'hs' && lc.color) {
+        const R = 0.5 * Math.min(1, hs.s / 100), ang = (hs.h - 90) * Math.PI / 180;
+        look += `<div class="scn-wheel" data-wheel role="slider" aria-label="Colour" tabindex="0"><i class="scn-knob" style="left:${50 + R * 100 * Math.cos(ang)}%;top:${50 + R * 100 * Math.sin(ang)}%;background:${a.col || '#ff2563'}"></i></div>
+          <div class="scn-dots">${Devices.light.SWATCH.filter((x) => x.n !== 'white').map((x) => `<button class="scn-dot" data-action="do-col" data-v="${x.hex}" role="radio" aria-checked="${(a.col || '').toLowerCase() === x.hex}" aria-label="${x.n}" style="--dot:${x.hex}"></button>`).join('')}</div>`;
+      } else if (lc.ct) {
+        const [k0, k1] = lc.k, k = a.kel || 2700;
+        look += `<div class="scn-tone"><span class="scn-slider-head"><span class="cell-title">Tone</span><span class="cell-value" data-out="kel">${k} K</span></span><input class="range scn-ct" type="range" min="${k0}" max="${k1}" step="100" value="${k}" data-r="kel" style="--v:${(k - k0) / (k1 - k0)};--warm:${kColour(k0, k0, k1)};--cool:${kColour(k1, k0, k1)};--cur:${kColour(k, k0, k1)}" aria-label="White tone"></div>`;
+      }
+      if (look) body += `<div class="cell scn-look">${look}</div>`;
+      if (lc.fx.length) body += valueRow('fx', 'Effect', a.fx ? (lc.fx.find((x) => x[0] === a.fx) || [])[1] : 'None');
+      return h + `<div class="list" style="margin-top:12px">${body}</div>`;
+    }
+    sh = { kind: target, i, x: a, open: () => UI.sheet({ title: SC.nameOf(id, ch), render: () => {
+      const cur = SC.findIn(acts, a.to) || {};
+      const blocked = acts.filter((x) => x.manualOnly && !s.manual);
+      const shown = acts.filter((x) => !(x.manualOnly && !s.manual));
+      let h = shown.length <= 3 && !shown.some((x) => x.pos) ? seg('do-pick', a.to, shown.map((x) => [x.k, x.label]), 'lg-press') : `<div class="list">${Kit.radio('do-pick', a.to, shown.map((x) => [x.k, x.label, '']))}</div>`;
+      if (blocked.length) h += `<div class="list-footer">${esc(blocked.map((x) => x.label).join(', '))} is only for “I tap it” — a door should never open on its own.</div>`;
+      if (cur.light && lc && (lc.br || lc.color || lc.ct || lc.fx.length)) h += `<div class="scn-gap"></div>` + lightCard();
+      if (cur.pos) h += `<div class="scn-gap"></div><div class="list"><div class="cell"><span class="cell-main cell-title">Open</span>${Kit.stepper('do-pos', 'pos', `${a.pos} %`, a.pos <= 0, a.pos >= 100)}</div></div>`;
+      if (cur.back && target === 'act') h += `<div class="scn-gap"></div><div class="list">${Kit.sw('do-back-on', 'b', cur.label === 'Open' ? 'Close by itself' : 'Turn off by itself', '', !!a.back)}${UI.collapse(!!a.back, valueRow('back', 'After', a.back ? backLabel(a.back) : ''))}</div>`;
+      return h;
+    }, footer: () => done(target, i != null), onMount: (el) => bindLook(el, a) }) };
+    sh.ui = ui; sh.fxList = lc ? [['', 'None'], ...lc.fx] : []; sh.backTitle = (SC.findIn(acts, a.to) || {}).label === 'Open' ? 'Close after' : 'Turn off after';
+    reopen();
+  }
+  function bindLook(el, a) {
+    el.querySelectorAll('input[data-r]').forEach((r) => r.addEventListener('input', () => {
+      const k = r.dataset.r, v = +r.value; a[k] = v;
+      const out = el.querySelector(`[data-out="${k}"]`); if (out) out.textContent = k === 'kel' ? `${v} K` : `${v} %`;
+      r.style.setProperty('--v', (v - +r.min) / (+r.max - +r.min));
+      if (k === 'kel') r.style.setProperty('--cur', kColour(v, +r.min, +r.max));
+    }));
+    const wh = el.querySelector('.scn-wheel[data-wheel]'); if (!wh) return;
+    const knob = wh.querySelector('.scn-knob');
+    const pick = (e) => {
+      const b = wh.getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2;
+      const r = Math.min(1, Math.hypot(x, y) / (b.width / 2)), h = (Math.atan2(y, x) * 180 / Math.PI + 90 + 360) % 360;
+      a.col = hsHex(h, Math.max(8, r * 100)); a.mode = 'hs';
+      knob.style.left = `${50 + 50 * r * Math.sin(h * Math.PI / 180)}%`; knob.style.top = `${50 - 50 * r * Math.cos(h * Math.PI / 180)}%`; knob.style.background = a.col;
+      el.querySelectorAll('.scn-dot').forEach((dd) => dd.setAttribute('aria-checked', 'false'));
+    };
+    wh.addEventListener('pointerdown', (e) => { wh.setPointerCapture(e.pointerId); wh.classList.add('dragging'); pick(e); });
+    wh.addEventListener('pointermove', (e) => { if (wh.hasPointerCapture(e.pointerId)) pick(e); });
+    wh.addEventListener('pointerup', () => wh.classList.remove('dragging'));
+  }
+  function actNotify(i) {
+    const a = i != null ? clone(s.do[i]) : { k: 'notify', text: s.manual ? `${s.name} is done` : '', critical: false };
+    sh = { kind: 'act', i, x: a, open: () => UI.sheet({ title: 'Send a notification', render: () => `<label class="field"><span class="field-label">Message</span><input data-f="text" value="${esc(a.text)}" maxlength="80" placeholder="e.g. The front door is open" autocomplete="off"></label>
+      <div class="list" style="margin-top:16px">${Kit.sw('nt-crit', 'c', 'Urgent alert to everyone', 'Rings even on silent phones — for leaks, smoke, break-ins', a.critical)}</div>`, footer: done('act', i != null), onMount: (el) => { const inp = el.querySelector('[data-f="text"]'); inp.addEventListener('input', () => { a.text = inp.value; }); } }) };
+    reopen();
+  }
+  function actRun(i) {
+    const scenes = SC.list().filter((x) => x.manual && x.id !== s.id && !x.sys);
+    const a = i != null ? clone(s.do[i]) : { k: 'run', sid: (scenes[0] || {}).id };
+    sh = { kind: 'act', i, x: a, open: () => UI.sheet({ title: 'Run a scene', render: () => `<div class="list">${Kit.radio('run-pick', a.sid, scenes.map((x) => [x.id, x.name, `${x.do.length} actions`]))}</div>`, footer: done('act', i != null) }) };
+    reopen();
+  }
+  function openAct(i) { const a = s.do[i]; if (a.k === 'dev') actDeviceDo(a.id, a.ch, i); else if (a.k === 'notify') actNotify(i); else actRun(i); }
+
+  /* ---------- Close the loop: first WHEN, then WHAT goes back (only this scenario's own devices) ---------- */
+  function closeAdd() {
+    const devTrigs = s.manual ? [] : s.when.filter((t, k, L) => t.k === 'dev' && L.findIndex((q) => q.k === 'dev' && q.id === t.id) === k);
+    const example = (t) => {
+      if (t.m) return `e.g. ${M(t.m).noun} ${t.ev === 'above' ? 'drops below' : 'rises above'} ${SC.valText(t.m, Math.max(M(t.m).min, Math.min(M(t.m).max, t.v + (t.ev === 'above' ? -1 : 1) * GAP_BACK[t.m])))}`;
+      if (t.ev === 'press') return 'e.g. the same button is pressed again';
+      const o = SC.findIn(SC.cap(Store.device(t.id)).ev, OPPOSITE[t.ev]); return o ? `e.g. ${SC.nameOf(t.id, t.ch)} ${typeof o.s === 'function' ? o.s(5) : o.s}` : '';
+    };
+    UI.sheet({ title: 'Close the loop', render: () => UI.group('When does it go back?',
+      devTrigs.map((t) => choice('cl-dev', SC.iconOf(t.id, t.ch), `When ${SC.devName(t.id)} changes back`, example(t), `data-id="${t.id}" data-ch="${t.ch || 0}"`)).join('') +
+      choice('cl-time', 'clock', 'At a time', 'e.g. on at 07:00 → off at 09:00') +
+      choice('cl-after', 'hourglass', 'After a while', 'e.g. motion → light on → off 5 min later')) + '<div class="list-footer">Next you choose what goes back — only devices this scenario changes.</div>' });
+  }
+  function closeDev(id) {
+    const t = s.when.find((q) => q.k === 'dev' && q.id === id), x = clone(t);
+    if (x.m) { x.ev = x.ev === 'above' ? 'below' : 'above'; x.v = Math.max(M(x.m).min, Math.min(M(x.m).max, x.v + (x.ev === 'below' ? -1 : 1) * GAP_BACK[x.m])); }
+    else if (x.ev !== 'press') { const o = OPPOSITE[x.ev]; if (o && SC.findIn(SC.cap(Store.device(id)).ev, o)) x.ev = o; delete x.v; const e = SC.evOf(x); if (e && e.num) x.v = e.num.def; }
+    devSheet('cwhen', id, x.ch || 0, null, x);
+  }
+  function closeTime(i) { timeSheet('cwhen', i, i != null ? clone(s.close.when) : { k: 'time', at: '09:00', days: (s.when.find((t) => t.k === 'time') || {}).days ? [...s.when.find((t) => t.k === 'time').days] : [1, 2, 3, 4, 5, 6, 7] }, 'Go back at'); }
+  const AFTERS = [1, 5, 15, 30, 60, 120];
+  function closeAfter(i) {
+    const x = i != null ? clone(s.close.when) : { k: 'after', min: 5 };
+    sh = { kind: 'cwhen', i, x, open: () => UI.sheet({ title: 'Go back after', render: () => `<div class="pad scn-after"><div class="tw">${UI.wheelHTML('ah', 23, Math.floor(x.min / 60), 'h')}${UI.wheelHTML('am', 59, Math.round(x.min % 60), 'min')}</div>
+        <div class="chips scn-after-chips">${AFTERS.map((b) => `<button class="chip" data-action="cl-after-v" data-v="${b}" aria-pressed="${b === x.min}">${SC.backWord(b)}</button>`).join('')}</div></div>
+        <div class="list-footer">Counts again from every run — while there is motion, the light stays on.</div>`, footer: done('cwhen', i != null),
+      onMount: (el) => UI.bindWheels(el.querySelector('.scn-after'), (k) => (k === 'ah' ? Math.floor(x.min / 60) : Math.round(x.min % 60)), (k, v) => {
+        const hh = k === 'ah' ? v : Math.floor(x.min / 60), mm = k === 'am' ? v : Math.round(x.min % 60); x.min = Math.max(1, hh * 60 + mm);
+        el.querySelectorAll('.scn-after-chips .chip').forEach((c) => c.setAttribute('aria-pressed', String(+c.dataset.v === x.min)));
+      }) }) };
+    reopen();
+  }
+  function openCloseWhen() { const w = s.close.when; if (w.k === 'time') closeTime('w'); else if (w.k === 'after') closeAfter('w'); else devSheet('cwhen', w.id, w.ch || 0, 'w', clone(w)); }
+  function closeDevList() {
+    const L = ownDevs().filter((a) => !s.close.do.some((x) => x.id === a.id && (x.ch || 0) === (a.ch || 0)));
+    UI.sheet({ title: 'What goes back?', render: () => UI.group('This scenario’s devices', L.map((a) => choice('cdo-pick', SC.iconOf(a.id, a.ch), SC.nameOf(a.id, a.ch), `Now it does: ${SC.actionText(a)}`, `data-id="${a.id}" data-ch="${a.ch || 0}"`)).join('')) });
+  }
+  const backTo = (a) => (a.to === 'on' ? { to: 'off' } : a.to === 'off' ? { to: 'on' } : a.to === 'pos' ? { to: 'off' } : a.to === 'lock' ? { to: 'lock' } : {});
+
+  const listOf = (kind) => (kind === 'trig' ? s.when : kind === 'cond' ? s.only : kind === 'cdo' ? s.close.do : s.do);
+  function commit(kind) {
+    if (kind === 'cwhen') {
+      const first = !s.close; if (first) s.close = { when: sh.x, do: [] }; else s.close.when = sh.x;
+      sh = null; UI.closeSheet(); touch();
+      if (!s.close.do.length) setTimeout(closeDevList, 380);   // the second half of the step: what goes back
+      return;
+    }
+    const L = listOf(kind);
+    if (sh.i != null) L[sh.i] = sh.x; else L.push(sh.x);
+    sh = null; UI.closeSheet(); touch();
+  }
+  function removeItem(kind) {
+    if (kind === 'cwhen') delete s.close; else listOf(kind).splice(sh.i, 1);
+    if (kind === 'act' && s.close) s.close.do = s.close.do.filter((x) => s.do.some((a) => a.k === 'dev' && a.id === x.id && (a.ch || 0) === (x.ch || 0)));
+    sh = null; UI.closeSheet(); touch();
+  }
+
+  /* ---------- actions ---------- */
+  const SCN_ICONS = [
+    ['Scenarios', ['tab-scenarios', 'moon-fill', 'sun', 'sunrise', 'sunset', 'tab-home', 'lock', 'notification-bell', 'clock', 'power', 'shield-check', 'temperature', 'hand-stop', 'my-location']],
+    ['Devices', ['dev-bulb', 'dev-lamp', 'dev-curtains', 'dev-door-02', 'dev-tv-1', 'dev-washing', 'dev-radiator', 'dev-drop', 'dev-motion', 'dev-fan', 'dev-ac', 'dev-kettle']],
+  ];
+  function leave() { UI.go(s.sys ? 'index.html' : P('from') === 'buttons' && P('dev') ? `buttons.html?id=${P('dev')}` : 'scenarios.html'); }
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  UI.on({
+    cancel: () => (dirty ? UI.confirm({ title: 'Discard changes?', text: 'What you changed in this scenario will be lost.', ok: 'Discard', onOk: leave }) : leave()),
+    save: () => {
+      if (s.manual == null) { UI.toast('Choose how it starts'); return; }
+      if (!s.manual && !s.when.length) { UI.toast('Add a trigger'); return; }
+      if (!s.do.length) { UI.toast('Add at least one action'); return; }
+      const out = clone(s);
+      if (out.manual) { out.when = []; out.only = []; }
+      if (out.close && !(out.close.do || []).length) delete out.close;
+      if (out.sys) out.follow = false;
+      const noUnlock = (a) => !(a.k === 'dev' && a.to === 'unlock' && !out.manual);
+      out.do = out.do.filter(noUnlock); if (out.close) out.close.do = out.close.do.filter(noUnlock);
+      SC.upsert(out);
+      SafeStorage.session.setItem('samo-flash', isNew ? `“${out.name}” added` : 'Saved');
+      leave();
+    },
+    delete: () => UI.confirm({ title: `Delete “${s.name}”?`, text: 'The devices stay as they are. This can’t be undone.', onOk: () => { SC.remove(s.id); SafeStorage.session.setItem('samo-flash', 'Scenario deleted'); leave(); } }),
+    try: () => {
+      const saved = !isNew && !dirty && SC.get(s.id);
+      const r = SC.fire(saved || Object.assign(clone(s), { log: [] }), 'Try it now', { test: true });
+      if (saved) s.log = clone(saved.log);
+      render();
+      UI.toast(r.problems && r.problems.length ? r.problems[0] : r.note ? `Done · normally it would skip now: ${r.note}` : 'Done — check your devices');
+    },
+    rename: () => UI.prompt({ title: 'Name', label: 'Scenario name', value: s.name, onOk: (v) => { s.name = v; touch(); } }),
+    'pick-icon': () => {
+      let tab = (s.icon || '').startsWith('emoji:') ? 'emoji' : 'icons';
+      const emojiHTML = () => `<div class="ip-list">${SC.EMOJI.map(([g, list]) => `<section class="ip-group"><div class="ip-title">${esc(g)}</div><div class="ip-grid emoji-grid">${list.map((e) => `<button data-action="sc-icon" data-n="emoji:${e}" aria-pressed="${s.icon === 'emoji:' + e}" aria-label="${e}"><span class="emoji-ic">${e}</span></button>`).join('')}</div></section>`).join('')}</div>`;
+      const sheet = UI.sheet({ title: 'Select an icon',
+        tabs: () => `<div class="segmented"><button class="${tab === 'icons' ? 'on' : ''}" data-action="ip-tab" data-v="icons">Icons</button><button class="${tab === 'emoji' ? 'on' : ''}" data-action="ip-tab" data-v="emoji">Emoji</button></div>`,
+        render: () => (tab === 'icons' ? iconPickerHTML(SCN_ICONS, s.icon, 'sc-icon') : emojiHTML()), footer: ICON_DONE });
+      UI.on({ 'ip-tab': ({ v }) => { tab = v; sheet.refresh(); } });
+    },
+    'sc-icon': ({ n }) => { s.icon = n; dirty = true; UI.closeSheet(); render(); },
+    'home-toggle': () => { s.home = s.home === false; touch(); },
+    'on-toggle': () => { s.on = s.on === false; touch(); },
+    history: () => openHistory(),
+    start: ({ v }) => {
+      const m = v === 'tap'; if (m === s.manual) return;
+      s.manual = m; if (isNew && /^(tab-scenarios|clock)$/.test(s.icon)) s.icon = m ? 'tab-scenarios' : 'clock';
+      if (m) s.do = s.do.filter((a) => a.k !== 'run');   // a scene can't run a scene
+      touch();
+    },
+
+    'trig-add': trigChooser, trig: ({ i }) => openTrig(+i),
+    't-time': () => trigTime(), 't-sun': () => trigSun(),
+    't-dev-pick': ({ id, ch }) => devSheet('trig', id, +ch),
+    'sun-ev': ({ v }) => { sh.x.ev = v; reopen(); },
+    'sun-off': ({ d }) => { sh.x.off = Math.max(-60, Math.min(60, (+sh.x.off || 0) + 15 * +d)); reopen(); },
+    'trig-done': () => commit('trig'), 'trig-remove': () => removeItem('trig'),
+
+    // the device sheet (Trigger / Only if / Close the loop)
+    'lg-part': ({ v }) => { if (v === partOf(sh.x)) return; const ch = sh.x.ch || 0; sh.x = blank(sh.role, sh.d, ch, v); if (v === 'press' || v === 'ev') sh.x.ch = ch; reopen(); },
+    'lg-op': ({ v }) => {
+      const x = sh.x, mm = M(x.m); if (x[sh.opKey] === v) return; x[sh.opKey] = v;
+      if (x.v === mm.up && v === 'below') x.v = mm.down; else if (x.v === mm.down && v === 'above') x.v = mm.up;   // untouched value → the usual one for that way
+      reopen();
+    },
+    'lg-v': ({ d }) => { const x = sh.x, mm = M(x.m); x.v = Math.round(clamp(x.v + mm.step * +d, mm.min, mm.max) * 10) / 10; reopen(); },
+    'lg-key': ({ ch }) => { sh.x.ch = +ch; reopen(); },
+    'lg-press': ({ v }) => { sh.x.v = v; reopen(); },
+    'lg-ev': ({ v }) => {
+      const x = sh.x;
+      if (sh.role === 'cond') x.is = v;
+      else { x.ev = v; const e = SC.findIn(sh.list, v); if (e && e.num) x.v = x.v != null && x.v >= e.num.min && x.v <= e.num.max ? x.v : e.num.def; else delete x.v; }
+      reopen();
+    },
+    'ev-v': ({ d }) => { const n = SC.evOf(sh.x).num; sh.x.v = Math.round(clamp(sh.x.v + n.step * +d, n.min, n.max) * 10) / 10; reopen(); },
+
+    'cond-add': condChooser, cond: ({ i }) => openCond(+i),
+    'c-days': () => condDays(),
+    'c-dev-pick': ({ id, ch }) => devSheet('cond', id, +ch),
+    'cond-done': () => commit('cond'), 'cond-remove': () => removeItem('cond'),
+    'rep-day': ({ d }) => { const L = sh.x.days, n = +d, i = L.indexOf(n); if (i >= 0) { if (L.length > 1) L.splice(i, 1); } else L.push(n); L.sort(); reopen(); },
+
+    'act-add': actChooser, act: ({ i }) => openAct(+i),
+    'a-notify': () => actNotify(), 'a-run': () => actRun(),
+    'a-dev-pick': ({ id, ch }) => actDeviceDo(id, +ch),
+    'do-pick': ({ v }) => {
+      const x = sh.x; x.to = v; const c = SC.findIn(SC.cap(Store.device(x.id)).act, v) || {};
+      if (!c.back) delete x.back; if (!c.light) { ['br', 'col', 'mode', 'kel', 'fx', 'set'].forEach((f) => delete x[f]); } if (c.pos) { if (x.pos == null) x.pos = 10; } else delete x.pos;
+      reopen();
+    },
+    'do-keep': ({ v }) => { const x = sh.x; if (v === 'set') { x.set = true; if (!x.br) x.br = 80; if (!x.col && !x.mode) { x.mode = 'ct'; x.kel = 2700; } } else x.set = false; reopen(); },
+    'do-mode': ({ v }) => { const x = sh.x; x.mode = v; if (v === 'hs' && !x.col) x.col = '#ff2563'; if (v === 'ct' && !x.kel) x.kel = 2700; reopen(); },
+    'do-col': ({ v }) => { sh.x.col = v; sh.x.mode = 'hs'; reopen(); },
+    'do-sub': ({ v }) => {
+      if (v === 'fx') { UI.subSheet({ title: 'Effect', footer: '', render: () => `<div class="list">${Kit.radio('do-fx', sh.x.fx || '', sh.fxList.map(([k, l]) => [k, l, '']))}</div>` }); return; }
+      sh.backDraft = Math.round((sh.x.back || 5) * 60);
+      sh.sub = UI.subSheet({ title: sh.backTitle,
+        render: () => { const t = sh.backDraft; return `<div class="pad scn-after"><div class="tw">${UI.wheelHTML('ah', 23, Math.floor(t / 3600), 'h')}${UI.wheelHTML('am', 59, Math.floor((t % 3600) / 60), 'min')}${UI.wheelHTML('as', 59, t % 60, 's')}</div>
+          <div class="chips scn-after-chips">${BACKS.map((b) => `<button class="chip" data-action="do-back" data-v="${b}" aria-pressed="${b === t}">${backLabel(b / 60)}</button>`).join('')}</div></div>`; },
+        footer: () => `<button class="btn btn-primary btn-block" data-action="back-done" ${sh.backDraft ? '' : 'disabled'}>Done</button>`,
+        onMount: (el) => UI.bindWheels(el.querySelector('.scn-after'), (k) => { const t = sh.backDraft; return k === 'ah' ? Math.floor(t / 3600) : k === 'am' ? Math.floor((t % 3600) / 60) : t % 60; }, (k, val) => {
+          const t = sh.backDraft, h = k === 'ah' ? val : Math.floor(t / 3600), mm = k === 'am' ? val : Math.floor((t % 3600) / 60), ss = k === 'as' ? val : t % 60; sh.backDraft = h * 3600 + mm * 60 + ss;
+          el.querySelectorAll('.scn-after .chip').forEach((c) => c.setAttribute('aria-pressed', String(+c.dataset.v === sh.backDraft)));
+          const go = el.querySelector('[data-action="back-done"]'); if (go) go.disabled = !sh.backDraft;
+        }),
+        onClose: () => { sh.sub = null; } });
+    },
+    'do-fx': ({ v }) => { if (v) sh.x.fx = v; else delete sh.x.fx; UI.closeSubSheet(); reopen(); },
+    'do-pos': ({ d }) => { sh.x.pos = Math.max(0, Math.min(100, (sh.x.pos || 0) + 10 * +d)); reopen(); },
+    'do-back': ({ v }) => { sh.backDraft = +v; sh.sub && sh.sub.refresh(); },
+    'back-done': () => { if (sh.backDraft) sh.x.back = sh.backDraft / 60; UI.closeSubSheet(); reopen(); },
+    'do-back-on': () => { if (sh.x.back) delete sh.x.back; else sh.x.back = 5; reopen(); },
+    'nt-crit': () => { sh.x.critical = !sh.x.critical; reopen(); },
+    'run-pick': ({ v }) => { sh.x.sid = v; reopen(); },
+    'act-done': () => { if (sh.x.k === 'notify' && !String(sh.x.text || '').trim()) { UI.toast('Write the message'); return; } commit('act'); },
+    'act-remove': () => removeItem('act'),
+
+    'close-add': closeAdd,
+    'cl-dev': ({ id }) => closeDev(id),
+    'cl-time': () => closeTime(), 'cl-after': () => closeAfter(),
+    'cl-after-v': ({ v }) => { sh.x.min = +v; reopen(); },
+    'cl-when': () => openCloseWhen(),
+    'cwhen-done': () => commit('cwhen'), 'cwhen-remove': () => removeItem('cwhen'),
+    'cdo-add': closeDevList,
+    'cdo-pick': ({ id, ch }) => { const a = ownDevs().find((q) => q.id === id && (q.ch || 0) === +ch); actDeviceDo(id, +ch, null, 'cdo', backTo(a || {})); },
+    cdo: ({ i }) => { const a = s.close.do[+i]; actDeviceDo(a.id, a.ch || 0, +i, 'cdo'); },
+    'cdo-done': () => commit('cdo'), 'cdo-remove': () => removeItem('cdo'),
+  });
+
+  render();
+  Store.subscribe(() => { if (!UI.sheetOpen) render(); });
+})();

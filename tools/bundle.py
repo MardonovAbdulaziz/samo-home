@@ -19,6 +19,8 @@ Usage:  python3 tools/bundle.py                     → dist/samo-home.html
         python3 tools/bundle.py --edition lock|valve|gas|air|presence|vibration|meter|ir → one file per wave-2 device
         python3 tools/bundle.py --edition steppers  → dist/samo-home-steppers.html (VARIANT: − value + on Home tiles for thermostats
                                                       and dimmable lights; js/devices/thermostat.js + js/variant-steppers.js load only here)
+        python3 tools/bundle.py --edition logic     → dist/samo-home-logic.html (VARIANT: scenario builder from the Concept Logic Builder v2 —
+                                                      js/logic/* replace js/scenarios.js and the Scenarios pages, css/variant-logic.css)
         python3 tools/bundle.py --variant hig       → dist/samo-home-hig.html (all devices; Apple iOS 26 HIG + Liquid Glass controls,
                                                       css/variant-hig.css; home tiles and device cards untouched, main build untouched)
         python3 tools/bundle.py --variant glass     → dist/samo-home-glass.html (all devices; device-page surfaces in the
@@ -284,6 +286,53 @@ EDITIONS = {
     }''',
     },
 }
+EDITIONS['logic'] = {
+    # VARIANT (user, 2026-12-03): the Concept Logic Builder v2 (claude.ai artifact JSHAKX2KV3LkpBCM7NTpiW) as a scenario
+    # builder — How it starts → Trigger + Only if → Then do + Close the loop; one metric at a time for sensors that
+    # measure several things; a drawn wall switch + Once | Twice | Hold for button presses; a Buttons page per switch.
+    # Forks: js/logic/*.js replace js/scenarios.js and the Scenarios pages here only — the main build is untouched.
+    'out': 'samo-home-logic.html', 'title': 'Samo-home · Scenario builder (variant)', 'types': ['light', 'relay', 'plug', 'curtain', 'contact', 'motion', 'climate'],
+    'swap': {'js/scenarios.js': 'js/logic/scenarios.js'},
+    'pages': {'scenarios.html': 'js/logic/scenarios-page.js', 'scenario.html': 'js/logic/scenario-edit.js', 'buttons.html': 'js/logic/buttons.js'},
+    'css': ['css/variant-logic.css'],
+    'seed': r'''() => {
+      const rooms = [{ id: 'r-living', name: 'Living Room' }, { id: 'r-kitchen', name: 'Kitchen' }, { id: 'r-bedroom', name: 'Bedroom' }];
+      const L = Devices.light, R = Devices.relay, P = Devices.plug, C = Devices.curtain;
+      const lamp = L.create('hue', { name: 'Living room light', roomId: 'r-living' });
+      const desk = L.create('ikea', { name: 'Desk lamp', roomId: 'r-living' });
+      const curtain = C.create('aqb1', { name: 'Curtain', roomId: 'r-living' }); curtain.settings.openingStyle = 'left'; curtain.curtains.forEach((m) => { m.calibrated = true; m.q = 100; m.ctime = 8; });
+      const tv = P.create('tuya', { name: 'TV', roomId: 'r-living' });
+      const door = Devices.contact.create('aqara', { name: 'Front door', roomId: 'r-living' }); Devices.contact.applyDefaults(door);
+      const motion = Devices.motion.create('p1', { name: 'Hall motion', roomId: 'r-living' }); motion.settings.motionLight.on = false;
+      const hall = R.create('tuya1', { name: 'Hall light', roomId: 'r-living', channelNames: ['Hall light'] });
+      // the 3-key wall switch of the doc's example: one key per light / fan, presses once, twice or held
+      const sw = R.create('touch3', { name: 'Kitchen switch', roomId: 'r-kitchen', channelNames: ['Main lights', 'Under-cabinet', 'Extractor fan'] });
+      const sensor = Devices.climate.create('aqara', { name: 'Bedroom sensor', roomId: 'r-bedroom' }); Devices.climate.applyDefaults(sensor);
+      const fan = P.create('sonoff', { name: 'Fan', roomId: 'r-bedroom' });
+      const devs = [lamp, desk, curtain, tv, door, motion, hall, sw, sensor, fan];
+      [[tv, 'TV'], [hall, 'Hall light'], [fan, 'Fan'], [sw, 'Kitchen switch']].forEach(([d, n]) => { d.name = n; if (d.channels.length === 1) d.channels[0].name = n; });
+      devs.forEach((d) => { d.isNew = false; });
+      const hub = { id: 'd-hub', type: 'hub', name: 'T-HUB 320', roomId: 'r-living', model: 'T-HUB 320', manufacturer: 'Uztelecom', protocol: 'Ethernet (LAN)', online: true, showOnHome: false };
+      return { home: { name: 'My Home' }, rooms, devices: [hub, ...devs], notifications: 0 };
+    }''',
+    # a few examples of every layer: a scene, Close the loop by a sensor value and by a timer, a button press
+    'scenarios': r'''(st) => {
+      const by = (n) => st.devices.find((d) => d.name === n) || {};
+      const lamp = by('Living room light'), desk = by('Desk lamp'), curtain = by('Curtain'), tv = by('TV'), motion = by('Hall motion'), hall = by('Hall light'), sw = by('Kitchen switch'), sensor = by('Bedroom sensor'), fan = by('Fan');
+      return [
+        { id: 's-movie', name: 'Movie time', icon: 'dev-tv-1', manual: true, on: true, home: true, when: [], only: [], log: [],
+          do: [{ k: 'dev', id: curtain.id, ch: 0, to: 'pos', pos: 10 }, { k: 'dev', id: lamp.id, ch: 0, to: 'on', br: 20, col: '#ff2563', mode: 'hs' }, { k: 'dev', id: desk.id, ch: 0, to: 'off' }, { k: 'dev', id: tv.id, ch: 0, to: 'on' }] },
+        { id: 's-warm', name: 'Too warm', icon: 'temperature', manual: false, on: true, only: [], log: [],
+          when: [{ k: 'dev', id: sensor.id, ch: 0, m: 't', ev: 'above', v: 27 }], do: [{ k: 'dev', id: fan.id, ch: 0, to: 'on' }],
+          close: { when: { k: 'dev', id: sensor.id, ch: 0, m: 't', ev: 'below', v: 25 }, do: [{ k: 'dev', id: fan.id, ch: 0, to: 'off' }] } },
+        { id: 's-hall', name: 'Hall light', icon: 'dev-motion', manual: false, on: true, only: [], log: [],
+          when: [{ k: 'dev', id: motion.id, ch: 0, ev: 'motion' }], do: [{ k: 'dev', id: hall.id, ch: 0, to: 'on' }],
+          close: { when: { k: 'after', min: 5 }, do: [{ k: 'dev', id: hall.id, ch: 0, to: 'off' }] } },
+        { id: 's-btn', name: 'Right button · twice', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
+          when: [{ k: 'dev', id: sw.id, ch: 2, ev: 'press', v: 'double' }], do: [{ k: 'run', sid: 's-movie' }] },
+      ];
+    }''',
+}
 PAGES = {  # route → page script
     'index.html': 'js/pages/home.js',
     'device.html': 'js/pages/device.js',
@@ -376,12 +425,15 @@ def build(edition=None, variant=None):
     V = VARIANTS[variant] if variant else None
     out = (ROOT / 'dist' / E['out']) if E else (ROOT / 'dist' / V['out']) if V else OUT
     title = E['title'] if E else V['title'] if V else 'Samo-home · Prototype'
-    pre = (f"window.SAMO_EDITION = {{ id: {json.dumps(edition)}, v: {json.dumps(E.get('v', 1))}, types: {json.dumps(E['types'])}, seed: {E['seed']} }};") if E else ''
+    pre = (f"window.SAMO_EDITION = {{ id: {json.dumps(edition)}, v: {json.dumps(E.get('v', 1))}, types: {json.dumps(E['types'])}, seed: {E['seed']}{', scenarios: ' + E['scenarios'] if E.get('scenarios') else ''} }};") if E else ''
     if V: pre += V['pre']
     css = '\n'.join(inline_assets((ROOT / c).read_text(encoding='utf-8')) for c in CSS + ([V['css']] if V else []) + (E.get('css', []) if E else []))
     core_list = CORE[:CORE.index('js/store.js')] + (E.get('js', []) if E else []) + CORE[CORE.index('js/store.js'):]   # edition-only scripts load before the store (its seed uses them)
+    swap = E.get('swap', {}) if E else {}   # an edition can replace a core script with its own fork (main file untouched)
+    core_list = [swap.get(r, r) for r in core_list]
+    page_map = dict(PAGES, **(E.get('pages', {}) if E else {}))   # …and replace or add pages
     core = '\n;\n'.join(f'/* ===== {r} ===== */\n' + js(r) for r in core_list)
-    pages = ',\n'.join(f'{json.dumps(k)}: function () {{\n{js(v)}\n}}' for k, v in PAGES.items())
+    pages = ',\n'.join(f'{json.dumps(k)}: function () {{\n{js(v)}\n}}' for k, v in page_map.items())
     html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -395,7 +447,7 @@ def build(edition=None, variant=None):
 <body>
 <noscript>This prototype needs JavaScript.</noscript>
 <script>
-{ROUTER % json.dumps(list(PAGES))}
+{ROUTER % json.dumps(list(page_map))}
 </script>
 <script>
 {pre}
