@@ -1,7 +1,9 @@
 /* VARIANT "logic" — Buttons page (buttons.html?id=…): what each press of a wall switch does.
    User, 2026-12-03: giving actions to a 3-key switch became one long list — “Right · 1 click, Right · 2 clicks, …”.
-   Here the switch is drawn: tap the key you mean, and only ITS three presses are listed (Press once / twice / Hold),
-   each with what it does or “Nothing”. 3 keys × 3 presses never become one 9-row list.
+   Like Apple Home and IKEA Home smart: one card per button (“Left button · Main lights”), its presses inside
+   (Press once / twice / Hold) with what each does or “Nothing”. The button is said once, in the card's title, not
+   in every row — chunks of three instead of one 9-row list. (A drawn switch to tap was tried first; the user found
+   it strange, 2026-12-03.)
    An empty press opens a short choice: run one of your scenes, or build something else in the editor (that key and
    press already filled in). A press that does something opens its scenario. */
 (() => {
@@ -19,18 +21,13 @@
   /** what a press does, in the fewest words: the scene it runs, else the scenario's name */
   const does = (x) => { const r = x.do.length === 1 && x.do[0].k === 'run' && SC.get(x.do[0].sid); return r ? r.name : x.name; };
   function render() {
-    const name = keys[key].name;
     let h = UI.toolbar({ title: d.name.replace(/ [rs]$/, ''), back: 'scenarios.html', plain: true });
-    h += `<div class="pad" data-key="plate" style="margin-top:20px"><div class="lg-plate lg-plate-big" role="radiogroup" aria-label="Which button" style="--n:${n}">
-        ${keys.map((t, ch) => { const used = SC.pressesOf(d).filter((p) => SC.pressUsers(d.id, ch, p[0]).length).length;
-          return `<button class="lg-key" role="radio" aria-checked="${ch === key}" data-action="key" data-ch="${ch}" aria-label="${esc(pos(ch))} button — ${esc(t.name)}"><i class="lg-led"></i><span>${esc(t.name)}</span>${used ? `<em aria-label="${used} set"></em>` : ''}</button>`; }).join('')}
-      </div><p class="lg-plate-note">Tap a button on the switch</p></div>`;
-    h += `<div class="list-header" data-key="h">${esc(n > 1 ? `${pos(key)} button · ${name}` : name)}</div><div class="list" data-key="l">${SC.pressesOf(d).map((p) => {
-      const u = SC.pressUsers(d.id, key, p[0]);
-      const sub = p[0] === 'single' && !decoupled(key) ? `Also switches ${name}` : '';
-      return `<button class="cell" data-action="press" data-v="${p[0]}"><span class="cell-main"><span class="cell-title" style="display:block">${pressTitle(p)}</span>${sub ? `<span class="cell-sub" style="display:block">${esc(sub)}</span>` : ''}</span>
+    h += keys.map((t, ch) => `<div class="list-header" data-key="h${ch}">${esc(n > 1 ? `${pos(ch)} button · ${t.name}` : t.name)}</div><div class="list" data-key="l${ch}">${SC.pressesOf(d).map((p) => {
+      const u = SC.pressUsers(d.id, ch, p[0]);
+      const sub = p[0] === 'single' && !decoupled(ch) ? `Also switches ${t.name}` : '';
+      return `<button class="cell" data-action="press" data-ch="${ch}" data-v="${p[0]}"><span class="cell-main"><span class="cell-title" style="display:block">${pressTitle(p)}</span>${sub ? `<span class="cell-sub" style="display:block">${esc(sub)}</span>` : ''}</span>
         <span class="cell-value ${u.length ? 'lg-set' : ''}">${esc(u.length ? does(u[0]) + (u.length > 1 ? ` +${u.length - 1}` : '') : 'Nothing')}</span>${icon('chevron-right', 'chev')}</button>`;
-    }).join('')}</div><div class="list-footer" data-key="f">A press can run a scene, or anything a scenario can do.</div>`;
+    }).join('')}</div>`).join('') + '<div class="list-footer" data-key="f">A press can run a scene, or anything a scenario can do.</div><div style="height:24px"></div>';
     UI.patch(UI.screen, h);
   }
 
@@ -44,8 +41,7 @@
   }
 
   UI.on({
-    key: ({ ch }) => { key = +ch; render(); },
-    press: ({ v }) => choose(v),
+    press: ({ ch, v }) => { key = +ch; choose(v); },
     run: ({ sid, v }) => {
       const sc = SC.get(sid), p = SC.PRESS.find((x) => x[0] === v);
       SC.upsert({ id: Store.uid('s'), name: `${n > 1 ? pos(key) + ' button' : 'Button'} · ${p[1].toLowerCase()}`, icon: 'hand-stop', manual: false, on: true,

@@ -3,10 +3,10 @@
    The main js/scenarios.js is untouched; tools/bundle.py --edition logic swaps this file in.
    What is new here:
    · One rule, three layers: How it starts (I tap it / Automatically) → Trigger + Only if → Then do + Close the loop.
-   · Measured values are one metric at a time: { k:'dev', id, ch, ev:'above'|'below', m:'t'|'h'|'kw', v }
-     (the old list mixed “warmer / colder / more humid / drier” in one list — user: “temperature and humidity confuse”).
+   · Measured values are one metric at a time: { k:'dev', id, ch, ev:'above'|'below', m:'t'|'h'|'kw', v } — a sensor's
+     temperature and humidity are two rows in the pick list (Apple Home / Google Home / HA), never tabs or one mixed list.
    · Button presses on a wall switch: { k:'dev', id, ch, ev:'press', v:'single'|'double'|'hold' } — the switch is ONE
-     entry; the editor picks the key on a drawing of the switch and the press in a segmented control (no 9-row list).
+     row in the pick list; its sheet has one card per button with that button's presses (Apple Home / IKEA style).
    · Only if is back: { k:'days' } | { k:'state' } | { k:'value', id, ch, m, op:'above'|'below', v } (ALL must hold).
    · Close the loop: s.close = { when: {k:'after', min} | {k:'time', at, days} | {k:'dev', …trigger…}, do: [Action] }.
      A run arms it; it fires once, then waits for the next run. “After” restarts on every run (motion → light stays on).
@@ -171,19 +171,28 @@ const Scenarios = (() => {
     return { ev: c.ev || onoff.ev || [], st: c.st || onoff.st || [], act: c.act || onoff.act || [], metrics: metricsOf(d), buttons: hasButtons(d) };
   }
   /** Every device channel the user can pick for a role: 'ev' | 'st' | 'act'. */
+  /** Every pickable row for a role: 'ev' | 'st' | 'act'. Each row is ONE thing with ONE short question behind it
+      (user, 2026-12-03 — tabs inside the sheet were confusing; Apple Home / Google Home / Home Assistant list a
+      sensor's temperature and humidity as separate rows):
+      · part 'm:t' / 'm:h' / 'm:kw' — one measured value of a sensor (“Temperature · Bedroom sensor · now 23.4 °C”)
+      · part 'press' — the buttons of a wall switch or remote (one row; the sheet groups the presses per button)
+      · part 'ev'    — a channel's own events / states (opens, turns on, …) */
+  const METRIC_ICON = { t: 'temperature', h: 'dev-drop', kw: 'bolt' };
   function pickable(role) {
     const out = [];
     for (const d of S().devices) {
       if (d.type === 'hub') continue;
-      const c = cap(d); if (!c[role].length && !((role === 'ev' || role === 'st') && c.metrics.length) && !(role === 'ev' && c.buttons)) continue;
-      const tiles = tilesOf(d);
-      const what = c.metrics.length ? cap1(listJoin(c.metrics.map((m) => METRIC[m].label.toLowerCase()))) : '';   // "Temperature and humidity"
-      const nk = keysOf(d).length - (isRemote(d) && Devices[d.type].PRESETS.find((p) => p.id === d.preset && p.both) ? 1 : 0);
-      if (role === 'ev' && c.buttons && (nk > 1 || isRemote(d))) {   // a switch / remote with keys: ONE entry, the key is picked inside
-        out.push({ id: d.id, ch: 0, name: d.name.replace(/ [rs]$/, ''), sub: nk > 1 ? `${nk} buttons` : 'Button', room: Store.roomName(d.roomId), icon: DeviceAPI(d).icon(0), offline: d.online === false, dev: true }); continue;
+      const c = cap(d), room = Store.roomName(d.roomId), off = d.online === false, dn = d.name.replace(/ [rs]$/, '');
+      if (role === 'ev' || role === 'st') c.metrics.forEach((m) => { const now = sig(d, 0)[m];
+        out.push({ id: d.id, ch: 0, part: 'm:' + m, name: METRIC[m].label, sub: `${dn}${now != null ? ` · now ${valText(m, now)}` : ''}`, room, icon: METRIC_ICON[m], offline: off }); });
+      if (role === 'ev' && c.buttons) {
+        const nk = keysOf(d).length - (isRemote(d) && Devices[d.type].PRESETS.find((p) => p.id === d.preset && p.both) ? 1 : 0);
+        out.push({ id: d.id, ch: 0, part: 'press', name: isRemote(d) ? dn : `${dn} buttons`, sub: nk > 1 ? `${nk} buttons · press once, twice or hold` : 'Press once, twice or hold', room, icon: DeviceAPI(d).icon(0), offline: off });
       }
+      if (!c[role].length) continue;
+      const tiles = tilesOf(d);
       const chs = !CAP[d.type] && tiles.length > 1 ? tiles : [tiles[0] || { ch: 0 }];
-      chs.forEach((t) => out.push({ id: d.id, ch: t.ch || 0, name: chs.length > 1 ? t.name : d.name, sub: chs.length > 1 ? d.name.replace(/ [rs]$/, '') : what, room: Store.roomName(d.roomId), icon: t.icon || DeviceAPI(d).icon(0), offline: d.online === false }));
+      chs.forEach((t) => out.push({ id: d.id, ch: t.ch || 0, part: 'ev', name: chs.length > 1 ? t.name : d.name, sub: chs.length > 1 ? dn : '', room, icon: t.icon || DeviceAPI(d).icon(0), offline: off }));
     }
     return out;
   }

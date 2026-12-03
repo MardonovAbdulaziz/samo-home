@@ -39,54 +39,61 @@ const SHOTS = process.env.SHOTS || '';
   ok('create page: no “Turned on” switch (a new automation is simply on)', !(await has('[data-action="on-toggle"]')));
   ok('picking a card doesn’t move the new step: Trigger opens right under the cards', await ev(() => { const c = document.querySelector('.lg-start').getBoundingClientRect(), w = document.querySelector('[data-key="h-when"]').getBoundingClientRect(); return Math.abs(w.top - c.bottom) < 1; }));
 
-  // the sensor sheet: one metric at a time
+  // the sensor: temperature and humidity are two ROWS in the list (Apple Home / Google Home / HA) — no tabs in the sheet
   const sensor = await id('Bedroom sensor');
-  await click('[data-action="trig-add"]', 500); await click(`[data-action="t-dev-pick"][data-id="${sensor}"]`, 500);
-  const tabs = await ev(() => [...document.querySelectorAll('.sheet-tabs [data-action="lg-part"]')].map((x) => x.textContent).join('|'));
-  ok('sensor sheet: tabs Temperature | Humidity, no mixed four-row list', tabs === 'Temperature|Humidity' && !(await has('.sheet [role="radio"].option')), tabs);
-  ok('two ways only: Rises above | Drops below', (await ev(() => [...document.querySelectorAll('.sheet [data-action="lg-op"]')].map((x) => x.textContent).join('|'))) === 'Rises above|Drops below');
-  ok('value 27.0 °C with the reading now', /^27\.0\s°C$/.test(await txt('.sheet .ir-temp b')) && /^Now \d/.test(await txt('.sheet .ir-temp span')), await txt('.sheet .ir-temp'));
+  const wheel = () => txt('.sheet .tw-wheel span.on');
+  const wheelTo = (v) => ev((x) => { const w = document.querySelector('.sheet .tw-wheel'), row = w.children[1].offsetTop - w.children[0].offsetTop; w.scrollTop = Math.round(x / +w.dataset.step) * row; w.dispatchEvent(new Event('scroll')); }, v);
+  await click('[data-action="trig-add"]', 500);
+  ok('trigger list: Temperature and Humidity are separate rows with the reading now', (await has(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:t"]`)) && (await has(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:h"]`)) && /Bedroom sensor · now \d/.test(await txt(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:t"]`)));
+  await click(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:t"]`, 600);
+  ok('Temperature sheet: no tabs, no segmented controls', (await txt('.sheet-title')) === 'Temperature' && !(await has('.sheet .sheet-tabs .segmented')) && !(await has('.sheet .segmented')));
+  ok('Rises above / Drops below as a radio card', (await ev(() => [...document.querySelectorAll('.sheet .option[data-action="lg-op"]')].map((x) => x.textContent.trim()).join('|'))) === 'Rises above|Drops below');
+  ok('value on the Timer wheel (27), the reading now under it', (await wheel()) === '27' && /^Now \d/.test(await txt('.sheet .lg-now')), await wheel());
   await shot('temp');
-  await click('.sheet [data-action="lg-op"][data-v="below"]'); await click('.sheet [data-action="lg-v"][data-d="-1"]');
-  ok('Drops below → its own value (18 → 17.5)', /^17\.5\s°C$/.test(await txt('.sheet .ir-temp b')) && /drops below 17\.5/.test(await txt('.lg-say')), await txt('.lg-say'));
-  await click('.sheet-tabs [data-action="lg-part"][data-v="m:h"]');
-  ok('Humidity tab: % and its own value', /^70\s%$/.test(await txt('.sheet .ir-temp b')) && /humidity/.test(await txt('.lg-say')), await txt('.sheet .ir-temp b'));
+  await click('.sheet [data-action="lg-op"][data-v="below"]', 500);
+  ok('Drops below → its own value (18)', (await wheel()) === '18' && /drops below 18\.0/.test(await txt('.lg-say')), await txt('.lg-say'));
+  await wheelTo(17.5); await sl(200);
+  ok('turn the wheel → the sentence follows (17.5)', /drops below 17\.5/.test(await txt('.lg-say')), await txt('.lg-say'));
+  await ev(() => UI.closeSheet()); await sl(400);
+  await click('[data-action="trig-add"]', 500); await click(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:h"]`, 600);
+  ok('Humidity sheet: % on the wheel (70)', (await txt('.sheet-title')) === 'Humidity' && (await wheel()) === '70' && /humidity/.test(await txt('.lg-say')), await wheel());
   await shot('hum');
   await click('[data-action="trig-done"]', 500);
   ok('trigger saved as one metric', (await txt('[data-key="l-when"] .scn-row .cell-title')) === 'Humidity rises above 70 %' && (await txt('[data-key="l-when"] .scn-row .cell-sub')) === 'Bedroom sensor', await txt('[data-key="l-when"] .scn-row'));
   ok('now Only if and Then do show', (await has('[data-key="h-only"]')) && (await has('[data-key="h-do"]')));
 
-  // the wall switch: drawing + Once | Twice | Hold (not nine rows)
+  // the wall switch: one row for its buttons; the sheet = one card per button (Apple Home / IKEA), no drawing
   const sw = await id('Kitchen switch');
   await click('[data-action="trig-add"]', 500);
-  ok('the switch is ONE entry in the trigger list', (await count(`[data-action="t-dev-pick"][data-id="${sw}"]`)) === 1 && /3 buttons/.test(await txt(`[data-action="t-dev-pick"][data-id="${sw}"]`)));
-  await click(`[data-action="t-dev-pick"][data-id="${sw}"]`, 500);
-  ok('switch sheet: 3 keys drawn + 3 presses, no long list', (await count('.sheet .lg-plate .lg-key')) === 3 && (await count('.sheet [data-action="lg-press"]')) === 3 && !(await has('.sheet .option')));
-  await click('.sheet [data-action="lg-key"][data-ch="1"]'); await click('.sheet [data-action="lg-press"][data-v="hold"]');
-  ok('pick Middle + Hold', (await ev(() => document.querySelector('.sheet .lg-key[aria-checked="true"]').dataset.ch)) === '1' && /Middle \(Under-cabinet\) button on Kitchen switch is held/.test(await txt('.lg-say')), await txt('.lg-say'));
+  ok('the switch: one “buttons” row + its lights as their own rows', (await count(`[data-action="t-dev-pick"][data-id="${sw}"][data-part="press"]`)) === 1 && /3 buttons/.test(await txt(`[data-action="t-dev-pick"][data-id="${sw}"][data-part="press"]`)) && (await count(`[data-action="t-dev-pick"][data-id="${sw}"][data-part="ev"]`)) === 3);
+  await click(`[data-action="t-dev-pick"][data-id="${sw}"][data-part="press"]`, 600);
+  const cards = await ev(() => [...document.querySelectorAll('.sheet .list-header')].map((x) => x.textContent.trim()).join('|'));
+  ok('switch sheet: a card per button, 3 presses each, no drawing / tabs', cards === 'Left button · Main lights|Middle button · Under-cabinet|Right button · Extractor fan' && (await count('.sheet .option[data-action="lg-pv"]')) === 9 && !(await has('.sheet .lg-plate')) && !(await has('.sheet .segmented')), cards);
+  await click('.sheet [data-action="lg-pv"][data-v="1|hold"]');
+  ok('pick Middle · Hold', (await has('.sheet [data-action="lg-pv"][data-v="1|hold"][aria-checked="true"]')) && (await count('.sheet [data-action="lg-pv"][aria-checked="true"]')) === 1 && /Middle \(Under-cabinet\) button on Kitchen switch is held/.test(await txt('.lg-say')), await txt('.lg-say'));
   await shot('switch');
-  await click('.sheet-tabs [data-action="lg-part"][data-v="ev"]');
-  ok('Light on / off tab: same drawing, Turns on / Turns off as a radio list (not tabs)', (await count('.sheet .lg-plate .lg-key')) === 3 && (await ev(() => [...document.querySelectorAll('.sheet .option[data-action="lg-ev"]')].map((x) => x.textContent.trim()).join('|'))) === 'Turns on|Turns off' && !(await has('.sheet .segmented [data-action="lg-ev"]')));
-  await click('.sheet-tabs [data-action="lg-part"][data-v="press"]'); await click('.sheet [data-action="lg-key"][data-ch="1"]'); await click('.sheet [data-action="lg-press"][data-v="hold"]');
   await click('[data-action="trig-done"]', 500);
   const rows = await ev(() => [...document.querySelectorAll('[data-key="l-when"] .scn-row .cell-title')].map((x) => x.textContent.replace(/\s+/g, ' ')).join('|'));
   ok('press trigger row: “Middle button pressed and held”', rows === 'Humidity rises above 70 %|Middle button pressed and held', rows);
+  await click('[data-action="trig-add"]', 500); await click(`[data-action="t-dev-pick"][data-id="${sw}"][data-part="ev"][data-ch="0"]`, 600);
+  ok('a switch light: Turns on / Turns off as a radio list', (await ev(() => [...document.querySelectorAll('.sheet .option[data-action="lg-ev"]')].map((x) => x.textContent.trim()).join('|'))) === 'Turns on|Turns off' && (await txt('.sheet-title')) === 'Main lights');
+  await ev(() => UI.closeSheet()); await sl(400);
 
   // Only if: a measured value with Is above | Is below
-  await click('[data-action="cond-add"]', 500); await click(`[data-action="c-dev-pick"][data-id="${sensor}"]`, 500);
-  ok('Only if sheet: Is above | Is below', (await ev(() => [...document.querySelectorAll('.sheet [data-action="lg-op"]')].map((x) => x.textContent).join('|'))) === 'Is above|Is below' && /^Runs only if the temperature/.test(await txt('.lg-say')));
+  await click('[data-action="cond-add"]', 500); await click(`[data-action="c-dev-pick"][data-id="${sensor}"][data-part="m:t"]`, 500);
+  ok('Only if sheet: Is above / Is below (radio card)', (await ev(() => [...document.querySelectorAll('.sheet .option[data-action="lg-op"]')].map((x) => x.textContent.trim()).join('|'))) === 'Is above|Is below' && /^Runs only if the temperature/.test(await txt('.lg-say')));
   await click('[data-action="cond-done"]', 500);
 
   // Then do: light → Keep last setting | Customize; then Close the loop
   const hall = await id('Hall light'), lamp = await id('Living room light');
   await click('[data-action="act-add"]', 500); await click(`[data-action="a-dev-pick"][data-id="${lamp}"]`, 500);
-  ok('light action: Keep last setting | Customize', (await ev(() => [...document.querySelectorAll('.sheet [data-action="do-keep"]')].map((x) => x.textContent).join('|'))) === 'Keep last setting|Customize' && (await has('.sheet [data-action="do-keep"][data-v="keep"].on')));
+  ok('light action: the main editor’s switch “Set brightness and colour” (off = as it was last time)', (await has('.sheet [data-action="do-set"][aria-checked="false"]')) && /as it was last time/.test(await txt('.sheet [data-action="do-set"]')) && !(await has('.sheet [data-action="do-keep"]')));
   await click('[data-action="act-done"]', 500);
   ok('Close the loop appears once a device is in Then do', await has('[data-action="close-add"]'));
   await click('[data-action="close-add"]', 500);
   ok('closing step: back by the trigger device, at a time, after a while', (await has(`[data-action="cl-dev"][data-id="${sensor}"]`)) && (await has('[data-action="cl-time"]')) && (await has('[data-action="cl-after"]')));
   await click(`[data-action="cl-dev"][data-id="${sensor}"]`, 500);
-  ok('back by the sensor: the other way, a little lower (Drops below 60 %)', (await has('.sheet [data-action="lg-op"][data-v="below"].on')) && /^60\s%$/.test(await txt('.sheet .ir-temp b')) && /^Puts things back when/.test(await txt('.lg-say')), await txt('.sheet .ir-temp b'));
+  ok('back by the sensor: the other way, a little lower (Drops below 60 %)', (await has('.sheet .option[data-action="lg-op"][data-v="below"][aria-checked="true"]')) && (await wheel()) === '60' && /^Puts things back when/.test(await txt('.lg-say')), await wheel());
   await click('[data-action="cwhen-done"]', 900);
   ok('then: “What goes back?” lists only this scenario’s devices', (await txt('.sheet-title')) === 'What goes back?' && (await count('.sheet [data-action="cdo-pick"]')) === 1);
   await click('.sheet [data-action="cdo-pick"]', 500);
@@ -118,16 +125,15 @@ const SHOTS = process.env.SHOTS || '';
   const sk = await ev((i) => Scenarios.get(i).log[0], nw);
   ok('Only if not met → skipped, the history says why', sk && !sk.ok && /^Skipped — the temperature at Bedroom sensor is/.test(sk.text), JSON.stringify(sk));
 
-  // the Buttons page: one key at a time, three presses
+  // the Buttons page: a card per button, its presses inside (Apple Home / IKEA)
   await go(`buttons.html?id=${sw}`); await shot('buttons');
-  ok('Buttons page: the switch drawn, 3 rows for the chosen key', (await count('.lg-plate-big .lg-key')) === 3 && (await count('[data-action="press"]')) === 3 && (await txt('[data-key="h"]')) === 'Left button · Main lights');
-  await click('[data-action="key"][data-ch="2"]');
-  ok('Right key: “Press twice” → Movie time (what it does, not the rule’s name)', (await txt('[data-action="press"][data-v="double"] .cell-value')) === 'Movie time' && /Also switches Extractor fan/.test(await txt('[data-action="press"][data-v="single"]')));
-  await click('[data-action="key"][data-ch="0"]'); await click('[data-action="press"][data-v="hold"]', 500);
+  ok('Buttons page: 3 cards (one per button), 3 presses each, no drawing', (await count('.list-header[data-key^="h"]')) === 3 && (await count('[data-action="press"]')) === 9 && (await txt('[data-key="h0"]')) === 'Left button · Main lights' && !(await has('.lg-plate')));
+  ok('Right · Press twice → Movie time (what it does, not the rule’s name)', (await txt('[data-action="press"][data-ch="2"][data-v="double"] .cell-value')) === 'Movie time' && /Also switches Extractor fan/.test(await txt('[data-action="press"][data-ch="2"][data-v="single"]')));
+  await click('[data-action="press"][data-ch="0"][data-v="hold"]', 500);
   ok('an empty press: run a scene, or something else', (await has('.sheet [data-action="run"][data-sid="s-movie"]')) && (await has('.sheet [data-action="other"]')));
   await click('.sheet [data-action="run"][data-sid="s-movie"]', 500);
-  ok('Left · Hold → Movie time (saved as an automation)', (await txt('[data-action="press"][data-v="hold"] .cell-value')) === 'Movie time' && (await ev(() => Scenarios.pressUsers(Store.state.devices.find((d) => d.name === 'Kitchen switch').id, 0, 'hold').length)) === 1);
-  await click('[data-action="press"][data-v="double"]', 500);
+  ok('Left · Hold → Movie time (saved as an automation)', (await txt('[data-action="press"][data-ch="0"][data-v="hold"] .cell-value')) === 'Movie time' && (await ev(() => Scenarios.pressUsers(Store.state.devices.find((d) => d.name === 'Kitchen switch').id, 0, 'hold').length)) === 1);
+  await click('[data-action="press"][data-ch="0"][data-v="double"]', 500);
   await click('.sheet [data-action="other"]', 900);
   ok('Something else → the builder with that key and press filled in', (await ev(() => window.__ROUTE.page)) === 'scenario.html' && (await txt('[data-key="l-when"] .scn-row .cell-title')) === 'Left button pressed twice' && (await has('.lg-start-card[data-v="auto"][aria-checked="true"]')));
 
@@ -145,16 +151,15 @@ const SHOTS = process.env.SHOTS || '';
   const rid = (pr) => ev((x) => Store.state.devices.find((d) => d.type === 'remote' && d.preset === x).id, pr);
   const r4 = await rid('tuya4'), rk = await rid('knob'), rs = await rid('sos');
   await go(`device.html?id=${r4}`); await shot('remote');
-  ok('remote page: the 4-button remote drawn 2×2, Button 1 chosen, its 3 presses', (await count('.rm-grid .rm-key')) === 4 && (await txt('[data-key="rm-h"]')) === 'Button 1' && (await count('[data-action="rm-press"]')) === 3);
-  ok('…each press says what it does', (await txt('[data-action="rm-press"][data-v="single"] .cell-value')) === 'Movie time' && (await txt('[data-action="rm-press"][data-v="double"] .cell-value')) === 'Nothing');
-  await click('[data-action="rm-key"][data-ch="3"]');
-  ok('tap Button 4 on the picture → its presses (Hold → Everything off)', (await txt('[data-key="rm-h"]')) === 'Button 4' && (await txt('[data-action="rm-press"][data-v="hold"] .cell-value')) === 'Everything off' && (await has('.rm-key[data-ch="3"][aria-checked="true"]')));
+  const heads = await ev(() => [...document.querySelectorAll('.list-header[data-key^="rm-h"]')].map((x) => x.textContent.trim()).join('|'));
+  ok('remote page: the sensor mark, then a card per button (Button 1…4), 3 presses each, no drawing', (await has('.lk-mark')) && heads === 'Button 1|Button 2|Button 3|Button 4' && (await count('[data-action="rm-press"]')) === 12 && !(await has('.rm-remote')), heads);
+  ok('…each press says what it does', (await txt('[data-action="rm-press"][data-ch="0"][data-v="single"] .cell-value')) === 'Movie time' && (await txt('[data-action="rm-press"][data-ch="0"][data-v="double"] .cell-value')) === 'Nothing' && (await txt('[data-action="rm-press"][data-ch="3"][data-v="hold"] .cell-value')) === 'Everything off');
   await ev(() => { Store.state.devices.find((d) => d.name === 'TV').channels[0].on = false; Store.save(); }); await sl(300);
   await ev((i) => { Devices.remote.press(Store.device(i), 0, 'single'); Store.save(); }, r4); await sl(300);
-  const pr1 = await ev(() => ({ tv: Store.state.devices.find((d) => d.name === 'TV').channels[0].on, lit: !!document.querySelector('.rm-key.lit[data-ch="0"]'), led: !!document.querySelector('.rm-led.on'), word: document.querySelector('.ct-word').textContent }));
-  ok('press Button 1 once → Movie time runs; the key flashes, the LED lights, “Pressed once”', pr1.tv && pr1.lit && pr1.led && pr1.word === 'Pressed once', JSON.stringify(pr1));
+  const pr1 = await ev(() => ({ tv: Store.state.devices.find((d) => d.name === 'TV').channels[0].on, hit: !!document.querySelector('.rm-hit[data-ch="0"][data-v="single"]'), mark: !!document.querySelector('.lk-mark.is-on'), word: document.querySelector('.ct-word').textContent }));
+  ok('press Button 1 once → Movie time runs; its row lights up, the mark turns blue, “Pressed once”', pr1.tv && pr1.hit && pr1.mark && pr1.word === 'Pressed once', JSON.stringify(pr1));
   await go(`device.html?id=${rk}`);
-  ok('knob: drawn round, 5 kinds incl. Turn right / Turn left', (await has('.rm-knob')) && (await count('[data-action="rm-press"]')) === 5 && (await txt('[data-action="rm-press"][data-v="rotr"] .cell-title')) === 'Turn right');
+  ok('knob: one card, 5 kinds incl. Turn right / Turn left', (await txt('.list-header[data-key="rm-h0"]')) === 'When it is pressed' && (await count('[data-action="rm-press"]')) === 5 && (await txt('[data-action="rm-press"][data-v="rotr"] .cell-title')) === 'Turn right');
   await click('[data-action="rm-press"][data-v="rotr"]', 500);
   ok('an empty press → run a scene, or something else', (await has('.sheet [data-action="rm-run"][data-sid="s-movie"]')) && (await has('.sheet [data-action="rm-other"]')));
   await click('.sheet [data-action="rm-run"][data-sid="s-movie"]', 600);
@@ -164,7 +169,7 @@ const SHOTS = process.env.SHOTS || '';
   ok('turning the knob right runs it', await ev(() => Store.state.devices.find((d) => d.name === 'TV').channels[0].on));
   await go(`device.html?id=${rs}`);
   await ev((i) => { Devices.remote.press(Store.device(i), 0, 'single'); Store.save(); }, rs); await sl(500); await shot('sos');
-  ok('SOS: red button, “SOS!” in red, It’s fine', (await has('.rm-sos')) && (await txt('.ct-word')) === 'SOS!' && (await has('.ct-word.alarm')) && (await has('[data-action="rm-ok"]')));
+  ok('SOS: red mark, “SOS!” in red, It’s fine', (await has('.lk-mark.is-alarm')) && (await txt('.ct-word')) === 'SOS!' && (await has('.ct-word.alarm')) && (await has('[data-action="rm-ok"]')));
   await click('[data-action="rm-ok"]', 500);
   ok('It’s fine → Calm', (await txt('.ct-word')) === 'Calm');
   await go(`device-settings.html?id=${r4}`); await shot('remote-settings');
@@ -173,18 +178,18 @@ const SHOTS = process.env.SHOTS || '';
   ok('Button names sheet lists the 4 buttons', (await count('.sheet [data-action="rm-rename"]')) === 4);
   await go(`device-settings.html?id=${rk}`);
   ok('knob edit page: What a press does, Turning sensitivity', /What a press does/.test(await txt('body')) && /Turning sensitivity/.test(await txt('body')));
-  // a remote in the trigger sheet: its own drawing + its own presses
+  // a remote in the trigger sheet: a card per button, its own presses
   await go('scenario.html?new=auto');
   await click('[data-action="trig-add"]', 500);
-  ok('remotes are one entry each (“4 buttons”, “Button”)', /4 buttons/.test(await txt(`[data-action="t-dev-pick"][data-id="${r4}"]`)) && /Button/.test(await txt(`[data-action="t-dev-pick"][data-id="${rk}"]`)));
+  ok('remotes are one row each (“4 buttons”, “Press once, twice or hold”)', (await count(`[data-action="t-dev-pick"][data-id="${r4}"]`)) === 1 && /4 buttons/.test(await txt(`[data-action="t-dev-pick"][data-id="${r4}"]`)) && /Press once/.test(await txt(`[data-action="t-dev-pick"][data-id="${rk}"]`)));
   await click(`[data-action="t-dev-pick"][data-id="${r4}"]`, 500);
-  ok('trigger sheet: the remote drawn (4 keys) + Once | Twice | Hold', (await count('.sheet .rm-grid .rm-key')) === 4 && (await count('.sheet [data-action="lg-press"]')) === 3);
-  await click('.sheet [data-action="lg-key"][data-ch="2"]'); await click('.sheet [data-action="lg-press"][data-v="double"]');
+  ok('trigger sheet: 4 cards × Press once / twice / Hold', (await count('.sheet .list-header')) === 4 && (await count('.sheet [data-action="lg-pv"]')) === 12);
+  await click('.sheet [data-action="lg-pv"][data-v="2|double"]');
   ok('…Button 3 twice', /Button 3 on Living room remote is pressed twice/.test(await txt('.lg-say')), await txt('.lg-say')); await shot('remote-trigger');
   await click('[data-action="trig-done"]', 500);
   await click('[data-action="trig-add"]', 500); await click(`[data-action="t-dev-pick"][data-id="${rk}"]`, 500);
-  ok('knob: 5 kinds as chips, no drawing to pick (one button)', (await count('.sheet .lg-chips .chip')) === 5 && !(await has('.sheet .rm-remote')));
-  await click('.sheet [data-action="lg-press"][data-v="rotl"]');
+  ok('knob: one card, 5 kinds (no header — one button)', (await count('.sheet [data-action="lg-pv"]')) === 5 && !(await has('.sheet .list-header')));
+  await click('.sheet [data-action="lg-pv"][data-v="0|rotl"]');
   ok('…turned left', /Kitchen knob is turned left/.test(await txt('.lg-say')), await txt('.lg-say'));
   await click('[data-action="trig-done"]', 500);
   const rows2 = await ev(() => [...document.querySelectorAll('[data-key="l-when"] .scn-row .cell-title')].map((x) => x.textContent).join('|'));

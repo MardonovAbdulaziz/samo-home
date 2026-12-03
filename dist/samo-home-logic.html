@@ -2327,17 +2327,15 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 /* IR remote Edit sheet: the action rows sit in a card 16 below the name field (same gap as between two fields in the channel Edit) */
 .sheet .ir-edit-rows { margin-top: 16px; }
 
-/* VARIANT "logic" — Concept Logic Builder v2 (js/logic/*). Only in dist/samo-home-logic.html.
-   App tokens only (fills, labels, --primary / --primary-soft); a chosen thing = primary-soft + a 2 px primary ring,
-   like the icon picker. */
+/* VARIANT "logic" — Concept Logic Builder v2 (js/logic/*, js/devices/remote.js). Only in dist/samo-home-logic.html.
+   App tokens and the app's own controls only: radio cards, the Timer wheel, list cards, the sensor mark.
+   (Tabs inside sheets and drawn switches / remotes were tried and dropped — user, 2026-12-03: they looked strange.) */
 
 /* step headers: "Only if  optional" */
 .lg-step .lg-opt { margin-left: 6px; font: var(--body-sm); color: var(--label-tertiary); }
 
-/* 1 · How it starts — two cards side by side */
-.sheet-body > .segmented { width: auto; }
-.lg-start, .sheet-body > .lg-op, .sheet-body > .lg-press, .sheet-body > .lg-plate, .sheet-body > .lg-measure, .sheet-body > .lg-say, .sheet-body > .lg-used, .sheet-body > .lg-keep { margin-left: var(--screen-pad); margin-right: var(--screen-pad); }
-.lg-start { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* 1 · How it starts — two cards side by side; chosen = primary-soft + 2 px primary ring (the icon picker's rule) */
+.lg-start { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 var(--screen-pad); }
 .lg-start-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 112px; padding: 14px; border-radius: var(--radius-md);
   background: var(--fill-tertiary); text-align: left; color: var(--label-primary); transition: background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), transform 120ms var(--ease-out); }
 .lg-start-card .icon { width: 24px; height: 24px; color: var(--label-secondary); margin-bottom: 6px; }
@@ -2347,85 +2345,17 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 .lg-start-card[aria-checked="true"] { background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--primary); }
 .lg-start-card[aria-checked="true"] .icon { color: var(--primary); }
 
-/* the device sheet: tabs → two-way choice → − value + → the sentence */
-.sheet-tabs .lg-tabs { margin: 0; }
-.lg-op, .lg-press { margin-top: 0; }
-.lg-plate + .lg-press, .sheet-body > .lg-plate + .list { margin-top: 16px; }
-.lg-measure { margin-top: 28px; }
-.lg-measure .ir-temp b { font-size: 44px; line-height: 52px; letter-spacing: -0.5px; }
-.lg-measure .ir-temp span { display: block; margin-top: 2px; }
-.lg-say { margin: 24px 4px 0; text-align: center; font: var(--body-sm); color: var(--label-secondary); }
+/* the device sheet: a radio card, then the value on the Timer's wheel, "Now …" under it, the sentence last */
+.lg-wheel { margin-top: 16px; }
+.lg-now { text-align: center; padding-top: 4px; }
+.lg-say { margin: 20px calc(var(--screen-pad) + 4px) 0; text-align: center; font: var(--body-sm); color: var(--label-secondary); }
 .lg-used { margin-top: 12px; }
-.lg-keep { margin-top: 0; }
-
-/* a wall switch, drawn: one key per channel; tap the key you mean */
-.lg-plate { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 3px; padding: 6px; height: 136px; border-radius: 24px; background: var(--fill-quaternary);
-  box-shadow: inset 0 0 0 1px var(--fill-tertiary); }
-.lg-plate .lg-key { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 10px 6px 12px;
-  border-radius: 18px; background: var(--fill-tertiary); color: var(--label-secondary); font: var(--body-sm); text-align: center;
-  transition: background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), color 160ms var(--ease-out), transform 120ms var(--ease-out); }
-.lg-plate .lg-key span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
-.lg-plate .lg-key:active { transform: scale(0.96); }
-.lg-plate .lg-led { position: absolute; top: 14px; left: 50%; width: 18px; height: 4px; margin-left: -9px; border-radius: 2px; background: var(--label-tertiary); transition: background-color 160ms var(--ease-out); }
-.lg-plate .lg-key[aria-checked="true"] { background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--primary); color: var(--label-primary); }
-.lg-plate .lg-key[aria-checked="true"] .lg-led { background: var(--primary); }
-/* Buttons page: a key whose presses do something gets a small blue dot in its corner (the list says what) */
-.lg-plate .lg-key em { position: absolute; top: 12px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); font-size: 0; }
-.lg-plate-big { width: 264px; height: 264px; margin: 0 auto; padding: 8px; gap: 4px; border-radius: 32px; }
-.lg-plate-big .lg-key { border-radius: 24px; padding-bottom: 18px; }
-.lg-plate-big .lg-led { top: 22px; }
-.lg-plate-note { margin-top: 10px; text-align: center; font: var(--body-sm); color: var(--label-tertiary); }
-.lg-plate-mini { flex: none; width: 40px; height: 40px; padding: 3px; gap: 2px; border-radius: 11px; }
-.lg-plate-mini .lg-key { border-radius: 7px; padding: 0; }
 .cell-value.lg-set { color: var(--label-primary); }
-.scn-card > .chev { align-self: center; color: var(--label-tertiary); }
-@media (prefers-reduced-motion: reduce) { .lg-start-card, .lg-plate .lg-key { transition: none; } }
 
-/* ---------- Remote button (js/devices/remote.js): the remote drawn the way it looks ----------
-   one body (fills/quaternary + hairline), keys in fills/tertiary; the chosen key = primary-soft + 2 px primary ring
-   (only when there is more than one); the key just pressed flashes white and the status LED lights blue. */
-.rm-hero { display: flex; flex-direction: column; align-items: center; margin-top: 8px; }
-.rm-remote { position: relative; display: grid; gap: 4px; padding: 22px 8px 8px; background: var(--fill-quaternary); box-shadow: inset 0 0 0 1px var(--fill-tertiary); }
-.rm-remote .rm-key { position: relative; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 6px 14px; border-radius: 22px;
-  background: var(--fill-tertiary); color: var(--label-secondary); font: var(--body-sm); text-align: center; overflow: hidden;
-  transition: background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), color 160ms var(--ease-out), transform 120ms var(--ease-out); }
-.rm-remote .rm-key span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
-.rm-remote .rm-key:active { transform: scale(0.96); }
-.rm-remote:not(.rm-one) .rm-key[aria-checked="true"] { background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--primary); color: var(--label-primary); }
-.rm-remote .rm-key.lit::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(255, 255, 255, 0.28); animation: rm-flash 1100ms cubic-bezier(.32, .72, 0, 1) forwards; }
-@keyframes rm-flash { from { opacity: 1; } to { opacity: 0; } }
-.rm-led { position: absolute; top: 8px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--label-quaternary); transition: background-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out); }
-.rm-led.on { background: var(--primary); box-shadow: 0 0 8px 1px var(--primary); }
-/* shapes */
-.rm-grid { width: 208px; height: 222px; border-radius: 36px; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
-.rm-row { width: min(260px, calc(var(--n) * 76px + 16px)); height: 222px; border-radius: 36px; grid-template-columns: repeat(var(--n), 1fr); }
-.rm-grid .rm-key, .rm-row .rm-key { border-radius: 26px; }
-.rm-round, .rm-sos { width: 176px; height: 176px; padding: 16px; border-radius: 50%; }
-.rm-round .rm-key, .rm-sos .rm-key { border-radius: 50%; padding: 0; align-items: center; }
-.rm-round .rm-led, .rm-sos .rm-led { top: 6px; }
-.rm-sos .rm-key { background: var(--red); color: #fff; font: 700 28px/1 var(--font); letter-spacing: 1px; }
-.rm-knob { width: 176px; height: 176px; padding: 26px; border-radius: 50%; overflow: visible; }
-.rm-knob .rm-key { border-radius: 50%; padding: 0; box-shadow: inset 0 0 0 1px var(--fill-tertiary), 0 6px 16px rgba(0, 0, 0, 0.25); }
-.rm-knob .rm-led { top: 10px; }
-.rm-turn { position: absolute; top: 50%; width: 24px; height: 24px; margin-top: -12px; color: var(--label-tertiary); }
-.rm-turn .icon { width: 24px; height: 24px; }
-.rm-turn.l { left: -40px; transform: scaleX(-1); } .rm-turn.r { right: -40px; }
-.rm-hue { width: 116px; height: 248px; border-radius: 28px; grid-template-rows: 1.25fr 1fr 1fr 1.25fr; }
-.rm-hue .rm-key { border-radius: 14px; align-items: center; padding: 0 4px; }
-.rm-hue .rm-key:first-of-type { border-top-left-radius: 22px; border-top-right-radius: 22px; }
-.rm-hue .rm-key:last-of-type { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
-.rm-both { margin-top: 12px; }
-/* smaller, inside the trigger sheet */
-.lg-remote { display: flex; flex-direction: column; align-items: center; margin: 0 var(--screen-pad) 16px; }
-.rm-small.rm-grid { width: 164px; height: 172px; } .rm-small.rm-row { height: 172px; }
-.rm-small.rm-round, .rm-small.rm-sos, .rm-small.rm-knob { width: 136px; height: 136px; }
-.rm-small.rm-knob { padding: 20px; }
-.rm-small.rm-hue { width: 96px; height: 200px; }
-.sheet-body > .lg-chips { margin: 0 var(--screen-pad); justify-content: center; }
-/* Scenarios › Buttons card, small picture of round / 2×2 remotes */
-.lg-plate-mini.is-round { border-radius: 50%; padding: 5px; } .lg-plate-mini.is-round .lg-key { border-radius: 50%; }
-.lg-plate-mini.is-grid { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
-@media (prefers-reduced-motion: reduce) { .rm-remote .rm-key, .rm-led { transition: none; } .rm-remote .rm-key.lit::after { animation: none; opacity: 0; } }
+/* Remote button page: the press that just came in lights its row for a moment */
+.cell.rm-hit { animation: rm-hit 1500ms cubic-bezier(.32, .72, 0, 1); }
+@keyframes rm-hit { 0%, 30% { background-color: var(--primary-soft); } 100% { background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .lg-start-card { transition: none; } .cell.rm-hit { animation: none; } }
 
 </style>
 </head>
@@ -10950,9 +10880,11 @@ Devices.ir = (() => {
    some add triple, shake (cube) or turning (knob). Settings that exist: click_mode (fast | multi), operation_mode
    (event = to the hub | command = straight to paired lights), rotation sensitivity, identify; battery (311),
    battery_low, tamper / sos on panic buttons.
-   So the device page is about the buttons: the remote drawn the way it looks (round puck, row, 2×2, rocker, knob,
-   Hue dimmer, SOS), the key you tap is the one listed under it, and each of its presses says what it does —
-   “Nothing”, a scene, or a scenario (VARIANT “logic”: uses Scenarios.pressUsers; loaded only by that edition).
+   So the device page is about the buttons, laid out like Apple Home / IKEA Home smart: the app's sensor mark and the
+   big word (Ready / Pressed twice / SOS!), then ONE CARD PER BUTTON with its presses (Press once / twice / Hold …),
+   each saying what it does — “Nothing”, a scene, or a scenario. The press that just came in lights up its row.
+   (A drawing of each remote was tried first; the user found it strange, 2026-12-03.)
+   VARIANT “logic”: uses Scenarios.pressUsers; loaded only by that edition.
    ========================================================================== */
 Devices.remote = (() => {
   const { esc, has, when } = Kit;
@@ -11059,41 +10991,32 @@ Devices.remote = (() => {
   }
   const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: d.userIcon || 'dev-remote', on: false, status: s.text, tone: s.tone, alert: d.online && !!d.st.alarmAt, controllable: false, offline: !d.online }]; };
 
-  /* ---------- The remote, drawn (also used by the scenario builder and the Buttons page) ----------
-     sel = the chosen button (ring), act = the tap action; the button just pressed flashes and the LED lights. */
-  function drawing(d, sel = 0, act = 'rm-key', small = false) {
-    const p = P(d), K = keys(d), real = p.both ? K.slice(0, -1) : K, on = recent(d) && Date.now() - last(d).t < 1200;
-    const key = (k, ch) => `<button class="rm-key ${lit(d, ch) ? 'lit' : ''}" role="radio" aria-checked="${ch === sel}" data-action="${act}" data-ch="${ch}" aria-label="${esc(k)}"><span>${esc(p.shape === 'sos' ? 'SOS' : p.shape === 'round' || p.shape === 'knob' ? '' : k)}</span></button>`;
-    const body = `<div class="rm-remote rm-${p.shape}${small ? ' rm-small' : ''}${real.length < 2 && !p.both ? ' rm-one' : ''}" style="--n:${real.length}" role="radiogroup" aria-label="Which button"><i class="rm-led ${on ? 'on' : ''}"></i>
-      ${p.shape === 'knob' ? `<i class="rm-turn l">${icon('refresh', 'icon')}</i><i class="rm-turn r">${icon('refresh', 'icon')}</i>` : ''}${real.map(key).join('')}</div>`;
-    const both = p.both ? `<button class="chip rm-both" data-action="${act}" data-ch="${K.length - 1}" aria-pressed="${sel === K.length - 1}">Both at once</button>` : '';
-    return `${body}${both}`;
-  }
-
   /* ---------- Device page ---------- */
-  const selOf = {};   // the chosen button per remote (page state)
   const PRESS_ROW = (k) => KIND[k];
+  /** the press that just arrived lights its row for a moment (feedback: you see which row your press was) */
+  const hit = (d, ch, k) => { const e = last(d); return !!e && e.ch === ch && e.action === k && Date.now() - e.t < 1500; };
   function pressRows(d, ch) {
     const SC = typeof Scenarios !== 'undefined' && Scenarios.pressUsers ? Scenarios : null;
     const does = (x) => { const r = x.do.length === 1 && x.do[0].k === 'run' && SC.get(x.do[0].sid); return r ? r.name : x.name; };
     return presses(d).map((k) => {
       const u = SC ? SC.pressUsers(d.id, ch, k) : [];
-      return `<button class="cell" data-action="rm-press" data-v="${k}"><span class="cell-main cell-title">${PRESS_ROW(k)}</span>
+      return `<button class="cell ${hit(d, ch, k) ? 'rm-hit' : ''}" data-action="rm-press" data-ch="${ch}" data-v="${k}"><span class="cell-main cell-title">${PRESS_ROW(k)}</span>
         <span class="cell-value ${u.length ? 'lg-set' : ''}">${esc(u.length ? does(u[0]) + (u.length > 1 ? ` +${u.length - 1}` : '') : 'Nothing')}</span>${icon('chevron-right', 'chev')}</button>`;
     }).join('');
   }
   function page(d) {
-    const st = d.st, K = keys(d), sel = Math.min(K.length - 1, selOf[d.id] || 0);
+    const st = d.st, K = keys(d);
     let h = '';
     if (!d.online) h += Kit.banner('ban-off', 'danger', 'bolt-crossed', `Offline · Not heard since ${when(st.lastSeen)} — the battery may be empty`);
     if (st.tamper) h += Kit.banner('ban-tamper', 'danger', 'banner-error', 'Cover opened · Someone opened it or pulled it off the wall');
     if (has(d, 'battery') && d.battery <= 20) h += Kit.banner('ban-batt', 'warn', 'battery', `Battery low · ${d.battery} %`);
     if (has(d, 'operationMode') && S(d, 'operationMode') === 'command') h += Kit.banner('ban-cmd', 'info', 'round-info', 'Controls its paired lights directly · Scenarios don’t hear its presses');
-    h += `<div class="pad rm-hero" data-key="scene">${drawing(d, sel)}</div>`;
+    h += Kit.mark(d, has(d, 'sos') ? 'shield-exclamation' : 'dev-remote', !d.online ? 'calm' : st.alarmAt ? 'alarm' : recent(d) ? 'on' : 'calm', `${d.name}: ${word(d)}`);
     h += Kit.readout(word(d), d.online && st.alarmAt ? 'alarm' : 'closed', subText(d), '');
     if (st.alarmAt) h += `<div class="pad sm-acts" data-key="acts"><button class="btn btn-opposite" data-action="rm-ok">${icon('check')}It’s fine</button></div>`;
-    h += `<div class="list-header" data-key="rm-h">${esc(K.length > 1 ? noun(d, sel) : 'When it is pressed')}</div><div class="list" data-key="rm-l">${pressRows(d, sel)}</div>
-      <div class="list-footer" data-key="rm-f">${K.length > 1 ? 'Tap a button on the picture to see what its presses do.' : 'A press can run a scene, or anything a scenario can do.'}</div>`;
+    // one card per button (Apple Home / IKEA): the button is named once, in the card's title
+    h += K.map((k, ch) => `<div class="list-header" data-key="rm-h${ch}">${esc(K.length > 1 ? noun(d, ch) : 'When it is pressed')}</div><div class="list" data-key="rm-l${ch}">${pressRows(d, ch)}</div>`).join('')
+      + '<div class="list-footer" data-key="rm-f">A press can run a scene, or anything a scenario can do.</div>';
     h += Kit.cards([has(d, 'battery') && ['Battery', `${d.battery} %`, { wide: true, icon: 'battery', count: true }]]);
     return h + '<div style="height:28px"></div>';
   }
@@ -11114,8 +11037,7 @@ Devices.remote = (() => {
     // a press from the hub shows at once (the key flashes for ~1 s) — not on the next once-a-second tick
     Store.subscribe(() => { const t = (last(d) || {}).t; if (t !== seen) { seen = t; ctx.render(); } });
     UI.on({
-      'rm-key': ({ ch }) => { selOf[d.id] = +ch; ctx.render(); },
-      'rm-press': ({ v }) => { pick = choose(d, Math.min(keys(d).length - 1, selOf[d.id] || 0), v, 'device'); },
+      'rm-press': ({ ch, v }) => { pick = choose(d, +ch, v, 'device'); },
       'rm-run': ({ sid }) => { pick.run(sid); ctx.render(); },
       'rm-other': () => pick.other(),
       'rm-ok': () => { d.st.alarmAt = 0; Kit.logEv(d, 'ok'); Store.save(); ctx.render(); },
@@ -11153,14 +11075,14 @@ Devices.remote = (() => {
       'pp-tamper': () => { d.st.tamper = !d.st.tamper; if (d.st.tamper) { Kit.logEv(d, 'tamper'); Kit.push(`${d.name}: cover opened`, Kit.room(d), 'warn'); } },
       'pp-batt': () => { if (d.battery <= 20) { d.battery = 100; d.st.lowTold = false; Kit.logEv(d, 'battery'); } else d.battery = 12; },
       'pp-online': () => { d.online = !d.online; if (!d.online) Kit.logEv(d, 'offline'); else d.st.lastSeen = Date.now(); },
-    }, (dd) => { dd.keyNames = null; dd.events = []; selOf[dd.id] = 0; });
+    }, (dd) => { dd.keyNames = null; dd.events = []; });
   }
 
   return {
     label: 'Remote button', F, PRESETS, GROUPS, KIND, create, applyDefaults, defaultName: 'Remote',
     icon: (d) => (d && d.userIcon) || 'dev-remote', describe: (p) => `${p.manufacturer} · ${p.shape === 'sos' ? 'SOS button' : p.shape === 'knob' ? 'rotary knob' : `${p.both ? p.keys.length - 1 : p.keys.length}-button remote`}`,
     historyValue: (d) => (has(d, 'history') ? (last(d) ? when(last(d).t) : 'Nothing yet') : null),
-    keys, presses, noun, drawing, press, choose,
+    keys, presses, noun, press, choose,
     homeTiles, page, bindPage, live, settings, bindSettings, about, tick, busy: (d) => recent(d) || !!d.st.alarmAt,
     protoPanel, bindProto,
   };
@@ -11341,10 +11263,10 @@ const Store = (() => {
    The main js/scenarios.js is untouched; tools/bundle.py --edition logic swaps this file in.
    What is new here:
    · One rule, three layers: How it starts (I tap it / Automatically) → Trigger + Only if → Then do + Close the loop.
-   · Measured values are one metric at a time: { k:'dev', id, ch, ev:'above'|'below', m:'t'|'h'|'kw', v }
-     (the old list mixed “warmer / colder / more humid / drier” in one list — user: “temperature and humidity confuse”).
+   · Measured values are one metric at a time: { k:'dev', id, ch, ev:'above'|'below', m:'t'|'h'|'kw', v } — a sensor's
+     temperature and humidity are two rows in the pick list (Apple Home / Google Home / HA), never tabs or one mixed list.
    · Button presses on a wall switch: { k:'dev', id, ch, ev:'press', v:'single'|'double'|'hold' } — the switch is ONE
-     entry; the editor picks the key on a drawing of the switch and the press in a segmented control (no 9-row list).
+     row in the pick list; its sheet has one card per button with that button's presses (Apple Home / IKEA style).
    · Only if is back: { k:'days' } | { k:'state' } | { k:'value', id, ch, m, op:'above'|'below', v } (ALL must hold).
    · Close the loop: s.close = { when: {k:'after', min} | {k:'time', at, days} | {k:'dev', …trigger…}, do: [Action] }.
      A run arms it; it fires once, then waits for the next run. “After” restarts on every run (motion → light stays on).
@@ -11509,19 +11431,28 @@ const Scenarios = (() => {
     return { ev: c.ev || onoff.ev || [], st: c.st || onoff.st || [], act: c.act || onoff.act || [], metrics: metricsOf(d), buttons: hasButtons(d) };
   }
   /** Every device channel the user can pick for a role: 'ev' | 'st' | 'act'. */
+  /** Every pickable row for a role: 'ev' | 'st' | 'act'. Each row is ONE thing with ONE short question behind it
+      (user, 2026-12-03 — tabs inside the sheet were confusing; Apple Home / Google Home / Home Assistant list a
+      sensor's temperature and humidity as separate rows):
+      · part 'm:t' / 'm:h' / 'm:kw' — one measured value of a sensor (“Temperature · Bedroom sensor · now 23.4 °C”)
+      · part 'press' — the buttons of a wall switch or remote (one row; the sheet groups the presses per button)
+      · part 'ev'    — a channel's own events / states (opens, turns on, …) */
+  const METRIC_ICON = { t: 'temperature', h: 'dev-drop', kw: 'bolt' };
   function pickable(role) {
     const out = [];
     for (const d of S().devices) {
       if (d.type === 'hub') continue;
-      const c = cap(d); if (!c[role].length && !((role === 'ev' || role === 'st') && c.metrics.length) && !(role === 'ev' && c.buttons)) continue;
-      const tiles = tilesOf(d);
-      const what = c.metrics.length ? cap1(listJoin(c.metrics.map((m) => METRIC[m].label.toLowerCase()))) : '';   // "Temperature and humidity"
-      const nk = keysOf(d).length - (isRemote(d) && Devices[d.type].PRESETS.find((p) => p.id === d.preset && p.both) ? 1 : 0);
-      if (role === 'ev' && c.buttons && (nk > 1 || isRemote(d))) {   // a switch / remote with keys: ONE entry, the key is picked inside
-        out.push({ id: d.id, ch: 0, name: d.name.replace(/ [rs]$/, ''), sub: nk > 1 ? `${nk} buttons` : 'Button', room: Store.roomName(d.roomId), icon: DeviceAPI(d).icon(0), offline: d.online === false, dev: true }); continue;
+      const c = cap(d), room = Store.roomName(d.roomId), off = d.online === false, dn = d.name.replace(/ [rs]$/, '');
+      if (role === 'ev' || role === 'st') c.metrics.forEach((m) => { const now = sig(d, 0)[m];
+        out.push({ id: d.id, ch: 0, part: 'm:' + m, name: METRIC[m].label, sub: `${dn}${now != null ? ` · now ${valText(m, now)}` : ''}`, room, icon: METRIC_ICON[m], offline: off }); });
+      if (role === 'ev' && c.buttons) {
+        const nk = keysOf(d).length - (isRemote(d) && Devices[d.type].PRESETS.find((p) => p.id === d.preset && p.both) ? 1 : 0);
+        out.push({ id: d.id, ch: 0, part: 'press', name: isRemote(d) ? dn : `${dn} buttons`, sub: nk > 1 ? `${nk} buttons · press once, twice or hold` : 'Press once, twice or hold', room, icon: DeviceAPI(d).icon(0), offline: off });
       }
+      if (!c[role].length) continue;
+      const tiles = tilesOf(d);
       const chs = !CAP[d.type] && tiles.length > 1 ? tiles : [tiles[0] || { ch: 0 }];
-      chs.forEach((t) => out.push({ id: d.id, ch: t.ch || 0, name: chs.length > 1 ? t.name : d.name, sub: chs.length > 1 ? d.name.replace(/ [rs]$/, '') : what, room: Store.roomName(d.roomId), icon: t.icon || DeviceAPI(d).icon(0), offline: d.online === false }));
+      chs.forEach((t) => out.push({ id: d.id, ch: t.ch || 0, part: 'ev', name: chs.length > 1 ? t.name : d.name, sub: chs.length > 1 ? dn : '', room, icon: t.icon || DeviceAPI(d).icon(0), offline: off }));
     }
     return out;
   }
@@ -13003,13 +12934,13 @@ if (typeof Store !== 'undefined') Scenarios.start();
     </div>`;
   }
 
-  /** a wall switch: its keys drawn small, and how many of its presses do something */
+  /** a wall switch or remote: its icon, and how many of its presses do something */
   function buttonCard(d) {
     const keys = Scenarios.keysOf(d), pr = Scenarios.pressesOf(d), total = keys.length * pr.length, remote = Scenarios.isRemote(d);
     const set = keys.reduce((n, t, ch) => n + pr.filter((p) => Scenarios.pressUsers(d.id, ch, p[0]).length).length, 0);
-    const drawn = remote ? Devices[d.type].PRESETS.find((p) => p.id === d.preset) : null, nk = drawn && drawn.both ? keys.length - 1 : keys.length;
+    const nk = remote && Devices[d.type].PRESETS.find((p) => p.id === d.preset && p.both) ? keys.length - 1 : keys.length;
     return `<div class="scn-card" data-key="sb-${d.id}"><button class="scn-card-main" data-action="buttons" data-id="${d.id}">
-        <span class="lg-plate lg-plate-mini ${drawn && /round|knob|sos/.test(drawn.shape) ? 'is-round' : ''} ${drawn && drawn.shape === 'grid' ? 'is-grid' : ''}" style="--n:${drawn && drawn.shape === 'grid' ? 2 : nk}" aria-hidden="true">${Array.from({ length: nk }, () => '<i class="lg-key"></i>').join('')}</span>
+        <span class="scn-ic">${icon(DeviceAPI(d).icon(0), 'icon')}</span>
         <span class="scn-txt"><b>${esc(d.name.replace(/ [rs]$/, ''))}</b><span class="scn-sent">${nk > 1 ? `${nk} buttons · ` : ''}${set ? `${set} of ${total} presses do something` : 'Choose what each press does'}</span></span>
       </button>${icon('chevron-right', 'chev')}</div>`;
   }
@@ -13073,8 +13004,9 @@ if (typeof Store !== 'undefined') Scenarios.start();
    Two pickers that used to be long lists (user, 2026-12-03):
    · a sensor that measures several things (temperature AND humidity): tabs pick ONE metric, then a two-way
      segmented (Rises above | Drops below), then the value on the big − 27.0 °C + — never four mixed rows;
-   · a 3-key wall switch: one entry, a drawing of the switch to tap the key, then Once | Twice | Hold — not
-     “Right · 1 click, Right · 2 clicks, …” nine rows. */
+   · a 3-key wall switch / remote: one row in the list; its sheet has one card per button with Press once / twice /
+     Hold (Apple Home, IKEA) — chunks of three instead of “Right · 1 click, Right · 2 clicks, …” in one long list.
+   No tabs and no drawings (user, 2026-12-03: “the buttons look strange, the two tabs look strange”). */
 (() => {
   UI.mount({ variant: 'elevated' });
   const esc = UI.esc, P = UI.param, SC = Scenarios;
@@ -13196,7 +13128,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
   const devRows = (L, act) => {
     if (!L.length) return '<div class="pad scn-none">No devices for this yet.</div>';
     const rooms = [...new Set(L.map((x) => x.room))];
-    return rooms.map((r) => UI.group(r, L.filter((x) => x.room === r).map((x) => `<button class="cell" data-action="${act}" data-id="${x.id}" data-ch="${x.ch}"><span class="cell-icon">${icon(x.icon, 'icon')}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(x.name)}${x.offline ? ' <span class="cell-tag">Offline</span>' : ''}</span>${x.sub ? `<span class="cell-sub" style="display:block">${esc(x.sub)}</span>` : ''}</span>${icon('chevron-right', 'chev')}</button>`).join(''))).join('');
+    return rooms.map((r) => UI.group(r, L.filter((x) => x.room === r).map((x) => `<button class="cell" data-action="${act}" data-id="${x.id}" data-ch="${x.ch}" data-part="${x.part || 'ev'}"><span class="cell-icon">${icon(x.icon, 'icon')}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(x.name)}${x.offline ? ' <span class="cell-tag">Offline</span>' : ''}</span>${x.sub ? `<span class="cell-sub" style="display:block">${esc(x.sub)}</span>` : ''}</span>${icon('chevron-right', 'chev')}</button>`).join(''))).join('');
   };
   const deviceList = (role, act) => devRows(SC.pickable(role), act);
   const seg = (act, cur, opts, cls = '') => `<div class="segmented ${cls}">${opts.map(([v, l]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-action="${act}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${esc(l)}</button>`).join('')}</div>`;
@@ -13228,67 +13160,61 @@ if (typeof Store !== 'undefined') Scenarios.start();
     reopen();
   }
 
-  /* ---------- One device: what it reports — the same sheet for Trigger, Only if and Close the loop ----------
-     parts = the tabs: one per measured value (Temperature | Humidity), Button press, and its on/off-like events.
-     Each part asks at most two short questions on one screen. */
+  /* ---------- One thing a device reports — the same sheet for Trigger, Only if and Close the loop ----------
+     The list already said WHICH thing (Temperature, Humidity, the buttons, a channel's on / off), so the sheet asks
+     one short question with the app's own controls — no tabs (user, 2026-12-03; Apple Home / Google Home / HA):
+     · a measured value: Rises above | Drops below as a radio card, the value on the Timer's wheel, “Now 23.4 °C”
+     · buttons: one card per button (Apple Home / IKEA: Single, Double, Long press per button) — chunks of 3,
+       never one long “Right · 1 click, Right · 2 clicks …” list
+     · on / off and other events: a radio card */
   const OPPOSITE = { open: 'close', close: 'open', openFor: 'close', motion: 'clear', clear: 'motion', someone: 'empty', empty: 'someone', on: 'off', off: 'on', lock: 'unlock', unlock: 'lock', running: 'finished', finished: 'running', bad: 'good', good: 'bad' };
   const GAP_BACK = { t: 2, h: 10, kw: 1 };
-  function partsOf(d, role) {
-    const c = SC.cap(d), out = c.metrics.map((m) => ({ key: 'm:' + m, label: M(m).label }));
-    if (role !== 'cond' && c.buttons) out.push({ key: 'press', label: 'Button press' });
-    if ((role === 'cond' ? c.st : c.ev).length) out.push({ key: 'ev', label: c.buttons ? 'Light on / off' : c.metrics.length ? 'Other' : 'Event' });
-    return out;
-  }
   const partOf = (x) => (x.m ? 'm:' + x.m : x.ev === 'press' ? 'press' : 'ev');
   function blank(role, d, ch, key) {
     const c = SC.cap(d);
     if (key.startsWith('m:')) { const m = key.slice(2); return role === 'cond' ? { k: 'value', id: d.id, ch: 0, m, op: 'above', v: M(m).up } : { k: 'dev', id: d.id, ch: 0, m, ev: 'above', v: M(m).up }; }
-    if (key === 'press') return { k: 'dev', id: d.id, ch: ch || 0, ev: 'press', v: SC.pressesOf(d)[0][0] };
+    if (key === 'press') return { k: 'dev', id: d.id, ch: 0, ev: 'press', v: SC.pressesOf(d)[0][0] };
     if (role === 'cond') return { k: 'state', id: d.id, ch, is: c.st[0].k };
     const e = c.ev[0]; return Object.assign({ k: 'dev', id: d.id, ch, ev: e.k }, e.num ? { v: e.num.def } : {});
   }
-  /** role: 'trig' | 'cond' | 'cwhen'; x = an existing draft (edit) or null (new) */
-  function devSheet(role, id, ch, i, x0) {
-    const d = Store.device(id), parts = partsOf(d, role), list = role === 'cond' ? SC.cap(d).st : SC.cap(d).ev;
-    const x1 = x0 || blank(role, d, ch, parts[0].key);
-    const opKey = role === 'cond' ? 'op' : 'ev', title = SC.devName(id);
-    const keys = SC.keysOf(d), multi = keys.length > 1 && SC.cap(d).buttons, remote = SC.isRemote(d);
-    // a remote is drawn the way it looks (Devices.remote.drawing); a wall switch as its plate of keys
-    const plate = (cur) => (remote ? `<div class="lg-remote">${Devices[d.type].drawing(d, cur, 'lg-key', true)}</div>` : `<div class="lg-plate" role="radiogroup" aria-label="Which button" style="--n:${keys.length}">${keys.map((t, k) => `<button class="lg-key" role="radio" aria-checked="${k === cur}" data-action="lg-key" data-ch="${k}" aria-label="${esc(keyPos(id, k))} button — ${esc(t)}"><i class="lg-led"></i><span>${esc(t)}</span></button>`).join('')}</div>`);
-    const pressPick = (cur) => { const o = SC.pressesOf(d).map((p) => [p[0], p[1]]);
-      return o.length > 3 ? `<div class="chips lg-chips" role="radiogroup">${o.map(([v, l]) => `<button class="chip" data-action="lg-press" data-v="${v}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>` : seg('lg-press', cur, o, 'lg-press'); };
-    const say = () => {
-      const x = sh.x, t = role === 'cond' ? SC.condText(x).replace(/^only if /, '') : SC.triggerText(x).replace(/^when /, '');
-      return `<p class="lg-say">${role === 'cond' ? 'Runs only if' : role === 'cwhen' ? 'Puts things back when' : 'Starts when'} ${esc(t)}.</p>`;
-    };
+  /** the title of one button's card: “Left button · Main lights” (wall switch), “Button 2”, “Both buttons” (remote) */
+  function keyTitle(d, k) {
+    if (SC.isRemote(d)) return SC.keysOf(d).length > 1 ? SC.keyName(d.id, k) : '';
+    return SC.keysOf(d).length > 1 ? `${keyPos(d.id, k)} button · ${SC.nameOf(d.id, k)}` : '';
+  }
+  /** role: 'trig' | 'cond' | 'cwhen'; x0 = an existing draft (edit) or null (new, then part says what) */
+  function devSheet(role, id, ch, i, x0, part = 'ev') {
+    const d = Store.device(id), list = role === 'cond' ? SC.cap(d).st : SC.cap(d).ev;
+    const x1 = x0 || blank(role, d, ch, part), p0 = partOf(x1);
+    const opKey = role === 'cond' ? 'op' : 'ev';
+    const title = p0.startsWith('m:') ? M(x1.m).label : p0 === 'press' ? SC.devName(id) : SC.nameOf(id, ch);
+    const sayText = () => { const x = sh.x, t = role === 'cond' ? SC.condText(x).replace(/^only if /, '') : SC.triggerText(x).replace(/^when /, '');
+      return `${role === 'cond' ? 'Runs only if' : role === 'cwhen' ? 'Puts things back when' : 'Starts when'} ${t}.`; };
+    const say = () => `<p class="lg-say" data-out="say">${esc(sayText())}</p>`;
     function body() {
       const x = sh.x, part = partOf(x);
       if (part.startsWith('m:')) {
-        const m = x.m, mm = M(m), now = SC.sig(d, 0)[m], op = x[opKey], ops = role === 'cond' ? [['above', 'Is above'], ['below', 'Is below']] : [['above', 'Rises above'], ['below', 'Drops below']];
-        return `${seg('lg-op', op, ops, 'lg-op')}
-          <div class="ir-ac on lg-measure"><div class="ir-ac-top" style="margin-bottom:0">
-            <button class="ir-step" data-action="lg-v" data-d="-1" ${x.v <= mm.min ? 'disabled' : ''} aria-label="Less">−</button>
-            <div class="ir-temp"><b data-num>${esc(SC.valText(m, x.v))}</b><span>${now != null ? `Now ${esc(SC.valText(m, now))}` : 'No reading yet'}</span></div>
-            <button class="ir-step" data-action="lg-v" data-d="1" ${x.v >= mm.max ? 'disabled' : ''} aria-label="More">+</button></div></div>${say()}`;
+        const m = x.m, mm = M(m), now = SC.sig(d, 0)[m], ops = role === 'cond' ? [['above', 'Is above'], ['below', 'Is below']] : [['above', 'Rises above'], ['below', 'Drops below']];
+        return `<div class="list">${Kit.radio('lg-op', x[opKey], ops.map(([v, l]) => [v, l, '']))}</div>
+          <div class="pad lg-wheel"><div class="tw">${UI.wheelHTML('mv', mm.max, x.v, mm.unit, false, mm.step)}</div></div>
+          <div class="list-footer lg-now">${now != null ? `Now ${esc(SC.valText(m, now))}` : 'No reading yet'}</div>${say()}`;
       }
       if (part === 'press') {
-        const used = SC.pressUsers(id, x.ch || 0, x.v, s.id);
-        return `${multi ? plate(x.ch || 0) : ''}${pressPick(x.v)}${say()}
-          ${used.length ? `<div class="banner lg-used">${icon('round-info')}<div>This press already starts “${esc(used[0].name)}”. Both will run.</div></div>` : ''}`;
+        const used = SC.pressUsers(id, x.ch || 0, x.v, s.id), cur = `${x.ch || 0}|${x.v}`;
+        return SC.keysOf(d).map((n, k) => UI.group(keyTitle(d, k), Kit.radio('lg-pv', cur, SC.pressesOf(d).map((p) => [`${k}|${p[0]}`, PRESS_TITLE[p[0]] || p[1], ''])))).join('')
+          + say() + (used.length ? `<div class="pad"><div class="banner lg-used">${icon('round-info')}<div>This press already starts “${esc(used[0].name)}”. Both will run.</div></div></div>` : '');
       }
-      // on / off-like events: a switch's keys get the drawing + a two-way choice; other devices a short list
       const k = role === 'cond' ? 'is' : 'ev', cur = x[k], e = SC.findIn(list, cur);
-      // on / off is a choice of what happens → the app's radio list in a card (a segmented control only switches views)
-      if (multi) return `${plate(x.ch || 0)}<div class="list">${Kit.radio('lg-ev', cur, list.map((o) => [o.k, o.label, '']))}</div>${say()}`;
       return `<div class="list">${Kit.radio('lg-ev', cur, list.map((o) => [o.k, o.label + (o.num ? '…' : ''), '']))}</div>
         ${e && e.num ? `<div class="list" style="margin-top:16px"><div class="cell"><span class="cell-main"><span class="cell-title" style="display:block">${esc(e.label)}</span>${e.num.hint ? `<span class="cell-sub" style="display:block">${esc(e.num.hint)}</span>` : ''}</span>${Kit.stepper('ev-v', 'v', `${x.v} ${e.num.unit}`, x.v <= e.num.min, x.v >= e.num.max)}</div></div>` : ''}${say()}`;
     }
-    const kind = role;
-    sh = { kind, i, x: x1, d, role, list, opKey, open: () => UI.sheet({ title,
-      tabs: parts.length > 1 ? () => seg('lg-part', partOf(sh.x), parts.map((p) => [p.key, p.label]), 'lg-tabs') : undefined,
-      render: body, footer: () => done(kind, i != null) }) };
+    // the wheel follows the finger without a re-render; the sentence under it follows the value
+    const onMount = (el) => { const w = el.querySelector('.lg-wheel'); if (!w) return;
+      UI.bindWheels(w, () => sh.x.v, (k, v) => { sh.x.v = Math.round(v * 10) / 10; const o = el.querySelector('[data-out="say"]'); if (o) o.textContent = sayText(); }); };
+    sh = { kind: role, i, x: x1, d, role, list, opKey, open: () => UI.sheet({ title, sub: p0.startsWith('m:') ? esc(SC.devName(id)) : '', render: body, footer: () => done(role, i != null), onMount }) };
     reopen();
   }
+  const PRESS_TITLE = { single: 'Press once', double: 'Press twice', triple: 'Press 3 times', hold: 'Hold', shake: 'Shake', rotr: 'Turn right', rotl: 'Turn left' };
   function openTrig(i) { const t = s.when[i]; if (t.k === 'time') trigTime(i); else if (t.k === 'sun') trigSun(i); else devSheet('trig', t.id, t.ch || 0, i, clone(t)); }
 
   /* ---------- Only if ---------- */
@@ -13331,9 +13257,8 @@ if (typeof Store !== 'undefined') Scenarios.start();
     function lightCard() {
       const on = isSet(), mode = a.mode === 'ct' || !lc.color ? 'ct' : 'hs';
       const hs = hexHS(a.col || '#ff2563');
-      // doc: “Turn on → first pick Keep last setting or Customize” — keeping it never wipes what someone set by hand
-      let h = seg('do-keep', on ? 'set' : 'keep', [['keep', 'Keep last setting'], ['set', 'Customize']], 'lg-keep');
-      if (!on) return h + '<div class="list-footer">Comes on the way it was last time — nothing someone set by hand is lost.</div>';
+      // the main editor's switch (Jakob's law — same thing, same control): off = it comes on as it was last time (the doc's “Keep last setting”)
+      let h = `<div class="list">${Kit.sw('do-set', 'set', 'Set brightness and colour', on ? '' : 'Comes on as it was last time', on)}`;
       let body = '';
       if (lc.br) { const br = a.br || 80; body += `<div class="cell slider-row scn-slider"><span class="scn-slider-head"><span class="cell-title">Brightness</span><span class="cell-value" data-out="br">${br} %</span></span><input class="range" type="range" min="1" max="100" value="${br}" data-r="br" style="--v:${(br - 1) / 99}" aria-label="Brightness"></div>`; }
       let look = lc.color && lc.ct ? `<div class="segmented"><button class="${mode === 'hs' ? 'on' : ''}" data-action="do-mode" data-v="hs">Colour</button><button class="${mode === 'ct' ? 'on' : ''}" data-action="do-mode" data-v="ct">White</button></div>` : '';
@@ -13347,7 +13272,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
       }
       if (look) body += `<div class="cell scn-look">${look}</div>`;
       if (lc.fx.length) body += valueRow('fx', 'Effect', a.fx ? (lc.fx.find((x) => x[0] === a.fx) || [])[1] : 'None');
-      return h + `<div class="list" style="margin-top:12px">${body}</div>`;
+      return h + UI.collapse(on, body) + '</div>';
     }
     sh = { kind: target, i, x: a, open: () => UI.sheet({ title: SC.nameOf(id, ch), render: () => {
       const cur = SC.findIn(acts, a.to) || {};
@@ -13406,7 +13331,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
       const o = SC.findIn(SC.cap(Store.device(t.id)).ev, OPPOSITE[t.ev]); return o ? `e.g. ${SC.nameOf(t.id, t.ch)} ${typeof o.s === 'function' ? o.s(5) : o.s}` : '';
     };
     UI.sheet({ title: 'Close the loop', render: () => UI.group('When does it go back?',
-      devTrigs.map((t) => choice('cl-dev', SC.iconOf(t.id, t.ch), `When ${SC.devName(t.id)} changes back`, example(t), `data-id="${t.id}" data-ch="${t.ch || 0}"`)).join('') +
+      devTrigs.map((t) => choice('cl-dev', t.m ? ({ t: 'temperature', h: 'dev-drop', kw: 'bolt' })[t.m] : SC.iconOf(t.id, t.ch), t.m ? `When ${M(t.m).noun} changes back` : `When ${SC.devName(t.id)} changes back`, example(t), `data-id="${t.id}" data-ch="${t.ch || 0}"`)).join('') +
       choice('cl-time', 'clock', 'At a time', 'e.g. on at 07:00 → off at 09:00') +
       choice('cl-after', 'hourglass', 'After a while', 'e.g. motion → light on → off 5 min later')) + '<div class="list-footer">Next you choose what goes back — only devices this scenario changes.</div>' });
   }
@@ -13507,21 +13432,18 @@ if (typeof Store !== 'undefined') Scenarios.start();
 
     'trig-add': trigChooser, trig: ({ i }) => openTrig(+i),
     't-time': () => trigTime(), 't-sun': () => trigSun(),
-    't-dev-pick': ({ id, ch }) => devSheet('trig', id, +ch),
+    't-dev-pick': ({ id, ch, part }) => devSheet('trig', id, +ch, null, null, part),
     'sun-ev': ({ v }) => { sh.x.ev = v; reopen(); },
     'sun-off': ({ d }) => { sh.x.off = Math.max(-60, Math.min(60, (+sh.x.off || 0) + 15 * +d)); reopen(); },
     'trig-done': () => commit('trig'), 'trig-remove': () => removeItem('trig'),
 
     // the device sheet (Trigger / Only if / Close the loop)
-    'lg-part': ({ v }) => { if (v === partOf(sh.x)) return; const ch = sh.x.ch || 0; sh.x = blank(sh.role, sh.d, ch, v); if (v === 'press' || v === 'ev') sh.x.ch = ch; reopen(); },
     'lg-op': ({ v }) => {
       const x = sh.x, mm = M(x.m); if (x[sh.opKey] === v) return; x[sh.opKey] = v;
       if (x.v === mm.up && v === 'below') x.v = mm.down; else if (x.v === mm.down && v === 'above') x.v = mm.up;   // untouched value → the usual one for that way
       reopen();
     },
-    'lg-v': ({ d }) => { const x = sh.x, mm = M(x.m); x.v = Math.round(clamp(x.v + mm.step * +d, mm.min, mm.max) * 10) / 10; reopen(); },
-    'lg-key': ({ ch }) => { sh.x.ch = +ch; reopen(); },
-    'lg-press': ({ v }) => { sh.x.v = v; reopen(); },
+    'lg-pv': ({ v }) => { const [k, p] = v.split('|'); sh.x.ch = +k; sh.x.v = p; reopen(); },   // one button + one press, from the cards
     'lg-ev': ({ v }) => {
       const x = sh.x;
       if (sh.role === 'cond') x.is = v;
@@ -13532,7 +13454,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
 
     'cond-add': condChooser, cond: ({ i }) => openCond(+i),
     'c-days': () => condDays(),
-    'c-dev-pick': ({ id, ch }) => devSheet('cond', id, +ch),
+    'c-dev-pick': ({ id, ch, part }) => devSheet('cond', id, +ch, null, null, part),
     'cond-done': () => commit('cond'), 'cond-remove': () => removeItem('cond'),
     'rep-day': ({ d }) => { const L = sh.x.days, n = +d, i = L.indexOf(n); if (i >= 0) { if (L.length > 1) L.splice(i, 1); } else L.push(n); L.sort(); reopen(); },
 
@@ -13544,7 +13466,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
       if (!c.back) delete x.back; if (!c.light) { ['br', 'col', 'mode', 'kel', 'fx', 'set'].forEach((f) => delete x[f]); } if (c.pos) { if (x.pos == null) x.pos = 10; } else delete x.pos;
       reopen();
     },
-    'do-keep': ({ v }) => { const x = sh.x; if (v === 'set') { x.set = true; if (!x.br) x.br = 80; if (!x.col && !x.mode) { x.mode = 'ct'; x.kel = 2700; } } else x.set = false; reopen(); },
+    'do-set': () => { const x = sh.x; if (x.set === false || !(x.br || x.col || x.mode || x.fx)) { x.set = true; if (!x.br) x.br = 80; if (!x.col && !x.mode) { x.mode = 'ct'; x.kel = 2700; } } else x.set = false; reopen(); },
     'do-mode': ({ v }) => { const x = sh.x; x.mode = v; if (v === 'hs' && !x.col) x.col = '#ff2563'; if (v === 'ct' && !x.kel) x.kel = 2700; reopen(); },
     'do-col': ({ v }) => { sh.x.col = v; sh.x.mode = 'hs'; reopen(); },
     'do-sub': ({ v }) => {
@@ -13591,8 +13513,10 @@ if (typeof Store !== 'undefined') Scenarios.start();
 "buttons.html": function () {
 /* VARIANT "logic" — Buttons page (buttons.html?id=…): what each press of a wall switch does.
    User, 2026-12-03: giving actions to a 3-key switch became one long list — “Right · 1 click, Right · 2 clicks, …”.
-   Here the switch is drawn: tap the key you mean, and only ITS three presses are listed (Press once / twice / Hold),
-   each with what it does or “Nothing”. 3 keys × 3 presses never become one 9-row list.
+   Like Apple Home and IKEA Home smart: one card per button (“Left button · Main lights”), its presses inside
+   (Press once / twice / Hold) with what each does or “Nothing”. The button is said once, in the card's title, not
+   in every row — chunks of three instead of one 9-row list. (A drawn switch to tap was tried first; the user found
+   it strange, 2026-12-03.)
    An empty press opens a short choice: run one of your scenes, or build something else in the editor (that key and
    press already filled in). A press that does something opens its scenario. */
 (() => {
@@ -13610,18 +13534,13 @@ if (typeof Store !== 'undefined') Scenarios.start();
   /** what a press does, in the fewest words: the scene it runs, else the scenario's name */
   const does = (x) => { const r = x.do.length === 1 && x.do[0].k === 'run' && SC.get(x.do[0].sid); return r ? r.name : x.name; };
   function render() {
-    const name = keys[key].name;
     let h = UI.toolbar({ title: d.name.replace(/ [rs]$/, ''), back: 'scenarios.html', plain: true });
-    h += `<div class="pad" data-key="plate" style="margin-top:20px"><div class="lg-plate lg-plate-big" role="radiogroup" aria-label="Which button" style="--n:${n}">
-        ${keys.map((t, ch) => { const used = SC.pressesOf(d).filter((p) => SC.pressUsers(d.id, ch, p[0]).length).length;
-          return `<button class="lg-key" role="radio" aria-checked="${ch === key}" data-action="key" data-ch="${ch}" aria-label="${esc(pos(ch))} button — ${esc(t.name)}"><i class="lg-led"></i><span>${esc(t.name)}</span>${used ? `<em aria-label="${used} set"></em>` : ''}</button>`; }).join('')}
-      </div><p class="lg-plate-note">Tap a button on the switch</p></div>`;
-    h += `<div class="list-header" data-key="h">${esc(n > 1 ? `${pos(key)} button · ${name}` : name)}</div><div class="list" data-key="l">${SC.pressesOf(d).map((p) => {
-      const u = SC.pressUsers(d.id, key, p[0]);
-      const sub = p[0] === 'single' && !decoupled(key) ? `Also switches ${name}` : '';
-      return `<button class="cell" data-action="press" data-v="${p[0]}"><span class="cell-main"><span class="cell-title" style="display:block">${pressTitle(p)}</span>${sub ? `<span class="cell-sub" style="display:block">${esc(sub)}</span>` : ''}</span>
+    h += keys.map((t, ch) => `<div class="list-header" data-key="h${ch}">${esc(n > 1 ? `${pos(ch)} button · ${t.name}` : t.name)}</div><div class="list" data-key="l${ch}">${SC.pressesOf(d).map((p) => {
+      const u = SC.pressUsers(d.id, ch, p[0]);
+      const sub = p[0] === 'single' && !decoupled(ch) ? `Also switches ${t.name}` : '';
+      return `<button class="cell" data-action="press" data-ch="${ch}" data-v="${p[0]}"><span class="cell-main"><span class="cell-title" style="display:block">${pressTitle(p)}</span>${sub ? `<span class="cell-sub" style="display:block">${esc(sub)}</span>` : ''}</span>
         <span class="cell-value ${u.length ? 'lg-set' : ''}">${esc(u.length ? does(u[0]) + (u.length > 1 ? ` +${u.length - 1}` : '') : 'Nothing')}</span>${icon('chevron-right', 'chev')}</button>`;
-    }).join('')}</div><div class="list-footer" data-key="f">A press can run a scene, or anything a scenario can do.</div>`;
+    }).join('')}</div>`).join('') + '<div class="list-footer" data-key="f">A press can run a scene, or anything a scenario can do.</div><div style="height:24px"></div>';
     UI.patch(UI.screen, h);
   }
 
@@ -13635,8 +13554,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
   }
 
   UI.on({
-    key: ({ ch }) => { key = +ch; render(); },
-    press: ({ v }) => choose(v),
+    press: ({ ch, v }) => { key = +ch; choose(v); },
     run: ({ sid, v }) => {
       const sc = SC.get(sid), p = SC.PRESS.find((x) => x[0] === v);
       SC.upsert({ id: Store.uid('s'), name: `${n > 1 ? pos(key) + ' button' : 'Button'} · ${p[1].toLowerCase()}`, icon: 'hand-stop', manual: false, on: true,

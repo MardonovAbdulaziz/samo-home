@@ -31,13 +31,13 @@
     </div>`;
   }
 
-  /** a wall switch: its keys drawn small, and how many of its presses do something */
+  /** a wall switch or remote: its icon, and how many of its presses do something */
   function buttonCard(d) {
     const keys = Scenarios.keysOf(d), pr = Scenarios.pressesOf(d), total = keys.length * pr.length, remote = Scenarios.isRemote(d);
     const set = keys.reduce((n, t, ch) => n + pr.filter((p) => Scenarios.pressUsers(d.id, ch, p[0]).length).length, 0);
-    const drawn = remote ? Devices[d.type].PRESETS.find((p) => p.id === d.preset) : null, nk = drawn && drawn.both ? keys.length - 1 : keys.length;
+    const nk = remote && Devices[d.type].PRESETS.find((p) => p.id === d.preset && p.both) ? keys.length - 1 : keys.length;
     return `<div class="scn-card" data-key="sb-${d.id}"><button class="scn-card-main" data-action="buttons" data-id="${d.id}">
-        <span class="lg-plate lg-plate-mini ${drawn && /round|knob|sos/.test(drawn.shape) ? 'is-round' : ''} ${drawn && drawn.shape === 'grid' ? 'is-grid' : ''}" style="--n:${drawn && drawn.shape === 'grid' ? 2 : nk}" aria-hidden="true">${Array.from({ length: nk }, () => '<i class="lg-key"></i>').join('')}</span>
+        <span class="scn-ic">${icon(DeviceAPI(d).icon(0), 'icon')}</span>
         <span class="scn-txt"><b>${esc(d.name.replace(/ [rs]$/, ''))}</b><span class="scn-sent">${nk > 1 ? `${nk} buttons · ` : ''}${set ? `${set} of ${total} presses do something` : 'Choose what each press does'}</span></span>
       </button>${icon('chevron-right', 'chev')}</div>`;
   }
