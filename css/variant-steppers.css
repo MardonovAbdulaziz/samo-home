@@ -29,3 +29,9 @@
 .tile-slider:focus-visible { box-shadow: 0 0 0 3px var(--primary); }
 .tile.has-step:has(.tile-slider:active) { transform: none; }
 @media (prefers-reduced-motion: reduce) { .tile-slider.jump .tsl-fill { transition: none; } }
+/* Masonry tile grid (js/variant-masonry.js): 1 px rows, no row gap (the 10 px gap is inside each tile's span), tiles
+   keep their own height (align start). Before the first measure a tile spans a closed tile's height; the “Add a device”
+   tile has no data-key and keeps that fallback. The last row's extra 10 px is taken back by the negative margin. */
+.tile-grid { grid-auto-rows: 1px; row-gap: 0; align-items: start; margin-bottom: -10px; }
+.tile-grid > * { grid-row-end: span 116; }
+.tile-grid > .tile.add { grid-row-end: span 90; }

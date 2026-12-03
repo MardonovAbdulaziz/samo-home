@@ -255,23 +255,30 @@ EDITIONS = {
     'steppers': {
         # VARIANT (user, 2026-12-03, from the Home Assistant demo): − value + under the name on Home tiles, shown once the
         # device is on — thermostats (new type, js/devices/thermostat.js) and dimmable lights. Extra js/css load only here.
-        'out': 'samo-home-steppers.html', 'title': 'Samo-home · Tile steppers (variant)', 'types': ['thermostat', 'light', 'relay', 'curtain'],
-        'js': ['js/devices/thermostat.js', 'js/variant-steppers.js'], 'css': ['css/variant-steppers.css'],
+        'out': 'samo-home-steppers.html', 'v': 2, 'title': 'Samo-home · Tile steppers (variant)', 'types': ['thermostat', 'light', 'relay', 'curtain', 'plug', 'contact', 'climate'],
+        'js': ['js/devices/thermostat.js', 'js/variant-steppers.js', 'js/variant-masonry.js'], 'css': ['css/variant-steppers.css'],
         'seed': r'''() => {
-      const rooms = [{ id: 'r-living', name: 'Living Room' }, { id: 'r-bedroom', name: 'Bedroom' }, { id: 'r-kitchen', name: 'Kitchen' }, { id: 'r-hall', name: 'Hallway' }];
+      // ONE group with every kind of tile (user, 2026-12-03: “plitkalarni bitta guruhga har xilidan qo'shgin”) — open rows,
+      // closed rows, sliders, a 2-gang dimmer, relay, curtain, plug and sensors, so the masonry grid has mixed heights
+      const rooms = [{ id: 'r-living', name: 'Living Room' }];
       const T = Devices.thermostat, L = Devices.light, R = Devices.relay, C = Devices.curtain;
       const floor = T.create('bht', { name: 'Floor heating', roomId: 'r-living' }); floor.target = 24; Object.assign(floor.st, { t: 22.6 }); floor.phys.t = 22.6;
       const lamp = L.create('hue', { name: 'Living room lamp', roomId: 'r-living' }); lamp.channels[0].on = true; lamp.channels[0].br = 70;
       const ceiling = L.create('dim2', { name: 'Ceiling', roomId: 'r-living', channelNames: ['Ceiling', 'Wall lights'] }); ceiling.channels[1].on = true; ceiling.channels[1].br = 40;
       const curtain = C.create('aqb1', { name: 'Curtain', roomId: 'r-living' }); curtain.settings.openingStyle = 'left'; curtain.curtains.forEach((m) => { m.calibrated = true; m.q = 60; m.ctime = 8; });
-      const rad = T.create('aqarae1', { name: 'Bedroom radiator', roomId: 'r-bedroom' }); rad.target = 21; rad.st.t = rad.phys.t = 20.2;
-      const bedside = L.create('ikea', { name: 'Bedside lamp', roomId: 'r-bedroom' });
-      const bedLight = R.create('tuya1', { name: 'Bedroom light', roomId: 'r-bedroom', channelNames: ['Bedroom light'] });
-      const kRad = T.create('tv02', { name: 'Kitchen radiator', roomId: 'r-kitchen' }); kRad.on = false; kRad.st.heating = false; kRad.st.valve = 0; kRad.st.t = kRad.phys.t = 19.1;
-      const kLight = L.create('aqarat1', { name: 'Kitchen light', roomId: 'r-kitchen' }); kLight.channels[0].on = true; kLight.channels[0].br = 100;
-      const boiler = T.create('boiler', { name: 'Boiler', roomId: 'r-hall' }); boiler.target = 21.5; boiler.st.t = boiler.phys.t = 21.6; boiler.st.heating = false;
-      const hall = R.create('tuya1', { name: 'Hall light', roomId: 'r-hall', channelNames: ['Hall light'] });
-      const devs = [floor, lamp, ceiling, curtain, rad, bedside, bedLight, kRad, kLight, boiler, hall]; devs.forEach((d) => { d.isNew = false; });
+      const rad = T.create('aqarae1', { name: 'Bedroom radiator', roomId: 'r-living' }); rad.target = 21; rad.st.t = rad.phys.t = 20.2;
+      const bedside = L.create('ikea', { name: 'Bedside lamp', roomId: 'r-living' });
+      const bedLight = R.create('tuya1', { name: 'Bedroom light', roomId: 'r-living', channelNames: ['Bedroom light'] });
+      const kRad = T.create('tv02', { name: 'Kitchen radiator', roomId: 'r-living' }); kRad.on = false; kRad.st.heating = false; kRad.st.valve = 0; kRad.st.t = kRad.phys.t = 19.1;
+      const kLight = L.create('aqarat1', { name: 'Kitchen light', roomId: 'r-living' }); kLight.channels[0].on = true; kLight.channels[0].br = 100;
+      const boiler = T.create('boiler', { name: 'Boiler', roomId: 'r-living' }); boiler.target = 21.5; boiler.st.t = boiler.phys.t = 21.6; boiler.st.heating = false;
+      const hall = R.create('tuya1', { name: 'Hall light', roomId: 'r-living', channelNames: ['Hall light'] });
+      const door = Devices.contact.create('aqara', { name: 'Front door', roomId: 'r-living' }); Devices.contact.applyDefaults(door);
+      const temp = Devices.climate.create('aqara', { name: 'Temperature', roomId: 'r-living' }); Devices.climate.applyDefaults(temp);
+      const tv = Devices.plug.create('tuya', { name: 'TV', roomId: 'r-living' }); tv.channels[0].on = true;
+      const devs = [floor, lamp, ceiling, door, rad, curtain, bedside, kRad, tv, kLight, bedLight, boiler, temp, hall];
+      [[tv, 'TV'], [bedLight, 'Bedroom light'], [hall, 'Hall light']].forEach(([d, n]) => { d.name = n; d.channels.forEach((c) => { c.name = n; }); });   // no prototype suffix (' s' / ' r') in this showcase
+      devs.forEach((d) => { d.isNew = false; });
       const hub = { id: 'd-hub', type: 'hub', name: 'T-HUB 320', roomId: 'r-living', model: 'T-HUB 320', manufacturer: 'Uztelecom', protocol: 'Ethernet (LAN)', online: true, showOnHome: false };
       return { home: { name: 'My Home' }, rooms, devices: [hub, ...devs], notifications: 0 };
     }''',

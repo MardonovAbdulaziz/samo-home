@@ -18,6 +18,19 @@ const SHOTS = process.env.SHOTS || '';
   const tap = (name, sel) => ev(([n, s]) => [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === n).querySelector(s).click(), [name, sel]);
   await shot('home');
 
+  // masonry: every tile keeps its own height, 10 px between tiles in a column, no overlaps, all kinds in one group
+  const mz = () => ev(() => {
+    const g = document.querySelector('.tile-grid[data-key="rg-r-living"]'), T = [...g.children].map((e) => { const r = e.getBoundingClientRect(); return { n: (e.querySelector('.tile-name') || e).textContent.trim(), x: Math.round(r.left), y: r.top, b: r.bottom, h: r.height, nat: e.scrollHeight }; });
+    const cols = {}; T.forEach((t) => (cols[t.x] = cols[t.x] || []).push(t));
+    const gaps = Object.values(cols).flatMap((c) => c.sort((a, b) => a.y - b.y).slice(1).map((t, i) => Math.round(t.y - c[i].b)));
+    const over = T.some((a, i) => T.some((b, j) => i < j && a.x === b.x && a.y < b.b - 1 && b.y < a.b - 1));
+    return { n: T.length, cols: Object.keys(cols).length, gaps: [...new Set(gaps)], over, kinds: new Set(Store.state.devices.filter((d) => d.roomId === 'r-living').map((d) => d.type)).size, ceiling: Math.round(T.find((t) => t.n === 'Ceiling').h) };
+  });
+  let m = await mz();
+  ok('one group with every kind (≥ 7 device types)', m.kinds >= 7 && m.n >= 15, JSON.stringify(m));
+  ok('masonry: 2 columns, 10 px between tiles, no overlaps', m.cols === 2 && m.gaps.length === 1 && m.gaps[0] === 10 && !m.over, JSON.stringify(m));
+  ok('masonry: a closed tile next to an open one is not stretched', m.ceiling < 115, JSON.stringify(m));
+
   let t = await tile('Floor heating');
   ok('thermostat on → row open with the set temperature', t && t.open && t.val === '24.0 °C' && /^(Heating|On) · \d+\.\d °C$/.test(t.status), JSON.stringify(t));
   await tap('Floor heating', '[data-c="up"]'); await sl(400); t = await tile('Floor heating');
@@ -28,6 +41,7 @@ const SHOTS = process.env.SHOTS || '';
   t = await tile('Kitchen radiator');
   ok('thermostat off → row closed (in the DOM, 0 px high)', t.has && !t.open && t.sh === 0, JSON.stringify(t));
   const h0 = t.sh; await tap('Kitchen radiator', '.tile-power'); await sl(600); t = await tile('Kitchen radiator');
+  m = await mz(); ok('masonry after a row opened: still 10 px gaps, no overlaps', m.gaps.length === 1 && m.gaps[0] === 10 && !m.over, JSON.stringify(m));
   ok('turn it on → row opens (42 px)', t.open && t.sh === 42 && t.val === '21.5 °C', JSON.stringify(t));
   await shot('home-kitchen-on');
   await tap('Kitchen radiator', '.tile-power'); await sl(600); t = await tile('Kitchen radiator');
@@ -80,7 +94,7 @@ const SHOTS = process.env.SHOTS || '';
   ok('light off → slider row closed', t.has && !t.open && t.status === 'Off', JSON.stringify(t));
   await tap('Bedside lamp', '.tile-power'); await sl(500); t = await tile('Bedside lamp');
   ok('turn the light on → slider opens', t.open && /^On · \d+%$/.test(t.status), JSON.stringify(t));
-  t = await tile('Hall light r');
+  t = await tile('Hall light');
   ok('plain relay light → no row', t && !t.has, JSON.stringify(t));
   t = await tile('Curtain');
   ok('curtain → no row', t && !t.has, JSON.stringify(t));
