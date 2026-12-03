@@ -21,7 +21,7 @@
 /* the device sheet: tabs → two-way choice → − value + → the sentence */
 .sheet-tabs .lg-tabs { margin: 0; }
 .lg-op, .lg-press { margin-top: 0; }
-.lg-plate + .lg-press { margin-top: 16px; }
+.lg-plate + .lg-press, .sheet-body > .lg-plate + .list { margin-top: 16px; }
 .lg-measure { margin-top: 28px; }
 .lg-measure .ir-temp b { font-size: 44px; line-height: 52px; letter-spacing: -0.5px; }
 .lg-measure .ir-temp span { display: block; margin-top: 2px; }

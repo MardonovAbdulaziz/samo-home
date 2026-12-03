@@ -211,7 +211,8 @@
       }
       // on / off-like events: a switch's keys get the drawing + a two-way choice; other devices a short list
       const k = role === 'cond' ? 'is' : 'ev', cur = x[k], e = SC.findIn(list, cur);
-      if (multi && list.length <= 3) return `${plate(x.ch || 0)}${seg('lg-ev', cur, list.map((o) => [o.k, o.label]), 'lg-press')}${say()}`;
+      // on / off is a choice of what happens → the app's radio list in a card (a segmented control only switches views)
+      if (multi) return `${plate(x.ch || 0)}<div class="list">${Kit.radio('lg-ev', cur, list.map((o) => [o.k, o.label, '']))}</div>${say()}`;
       return `<div class="list">${Kit.radio('lg-ev', cur, list.map((o) => [o.k, o.label + (o.num ? '…' : ''), '']))}</div>
         ${e && e.num ? `<div class="list" style="margin-top:16px"><div class="cell"><span class="cell-main"><span class="cell-title" style="display:block">${esc(e.label)}</span>${e.num.hint ? `<span class="cell-sub" style="display:block">${esc(e.num.hint)}</span>` : ''}</span>${Kit.stepper('ev-v', 'v', `${x.v} ${e.num.unit}`, x.v <= e.num.min, x.v >= e.num.max)}</div></div>` : ''}${say()}`;
     }
@@ -285,7 +286,7 @@
       const cur = SC.findIn(acts, a.to) || {};
       const blocked = acts.filter((x) => x.manualOnly && !s.manual);
       const shown = acts.filter((x) => !(x.manualOnly && !s.manual));
-      let h = shown.length <= 3 && !shown.some((x) => x.pos) ? seg('do-pick', a.to, shown.map((x) => [x.k, x.label]), 'lg-press') : `<div class="list">${Kit.radio('do-pick', a.to, shown.map((x) => [x.k, x.label, '']))}</div>`;
+      let h = `<div class="list">${Kit.radio('do-pick', a.to, shown.map((x) => [x.k, x.label, '']))}</div>`;   // Turn on / Turn off: a radio list, like the main editor (not tabs)
       if (blocked.length) h += `<div class="list-footer">${esc(blocked.map((x) => x.label).join(', '))} is only for “I tap it” — a door should never open on its own.</div>`;
       if (cur.light && lc && (lc.br || lc.color || lc.ct || lc.fx.length)) h += `<div class="scn-gap"></div>` + lightCard();
       if (cur.pos) h += `<div class="scn-gap"></div><div class="list"><div class="cell"><span class="cell-main cell-title">Open</span>${Kit.stepper('do-pos', 'pos', `${a.pos} %`, a.pos <= 0, a.pos >= 100)}</div></div>`;
