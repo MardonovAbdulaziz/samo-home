@@ -27,7 +27,7 @@ Open in a browser (best at phone width, or on a phone). Every viewer keeps their
 | Vibration sensors | https://mardonovabdulaziz.github.io/samo-home/dist/samo-home-vibration.html |
 | Energy meters | https://mardonovabdulaziz.github.io/samo-home/dist/samo-home-meters.html |
 | IR remotes | https://mardonovabdulaziz.github.io/samo-home/dist/samo-home-ir.html |
-| Variant · − value + on Home tiles (thermostats, dimmable lights) | https://mardonovabdulaziz.github.io/samo-home/dist/samo-home-steppers.html |
+| Variant · Home tiles: − °C + on thermostats, brightness slider on lights | https://mardonovabdulaziz.github.io/samo-home/dist/samo-home-steppers.html |
 | Light page directly | https://mardonovabdulaziz.github.io/samo-home/device.html?id=d-light |
 | Curtain page directly | https://mardonovabdulaziz.github.io/samo-home/device.html?id=d-curtain |
 | Contact sensor page directly | https://mardonovabdulaziz.github.io/samo-home/device.html?id=d-contact |
