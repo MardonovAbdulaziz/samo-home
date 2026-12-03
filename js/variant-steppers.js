@@ -34,6 +34,7 @@
 
   /* ---------- The tile ---------- */
   const base = homeTileHTML;
+  const TS_IC = 'style="width:16px;height:16px"';   // icon() writes its own 24 px inline size — the tile's − / + are 16 (user: smaller)
   const rowWrap = (open, inner) => `<div class="tile-step"${open ? '' : ' aria-hidden="true" inert'}><div class="tile-step-in">${inner}</div></div>`;
   // eslint-disable-next-line no-global-assign
   homeTileHTML = function (d, t) {
@@ -42,9 +43,9 @@
     const open = !!((s || sl).open && !t.offline), name = UI.esc(t.name), off = open ? '' : ' tabindex="-1"';
     h = h.replace('class="tile ', `class="tile has-step${open ? ' step-open' : ''} `);
     const row = s ? rowWrap(open, `<div class="tile-step-bar">
-      <button class="ts-btn" data-action="tile-cmd" data-id="${d.id}" data-ch="${t.ch}" data-c="down" aria-label="Lower ${s.what} of ${name}"${s.down ? '' : ' aria-disabled="true"'}${off}>${icon('minus', 'icon')}</button>
+      <button class="ts-btn" data-action="tile-cmd" data-id="${d.id}" data-ch="${t.ch}" data-c="down" aria-label="Lower ${s.what} of ${name}"${s.down ? '' : ' aria-disabled="true"'}${off}>${icon('minus', 'icon', TS_IC)}</button>
       <span class="ts-val" data-num>${UI.esc(s.value)}</span>
-      <button class="ts-btn" data-action="tile-cmd" data-id="${d.id}" data-ch="${t.ch}" data-c="up" aria-label="Raise ${s.what} of ${name}"${s.up ? '' : ' aria-disabled="true"'}${off}>${icon('plus', 'icon')}</button>
+      <button class="ts-btn" data-action="tile-cmd" data-id="${d.id}" data-ch="${t.ch}" data-c="up" aria-label="Raise ${s.what} of ${name}"${s.up ? '' : ' aria-disabled="true"'}${off}>${icon('plus', 'icon', TS_IC)}</button>
     </div>`)
       : rowWrap(open, `<div class="tile-slider" role="slider" tabindex="${open ? 0 : -1}" aria-label="${sl.what} of ${name}" aria-valuemin="1" aria-valuemax="100" aria-valuenow="${sl.v}" aria-valuetext="${sl.v}%"
         data-action="tile-cmd" data-id="${d.id}" data-ch="${t.ch}" data-c="br:${sl.v}" style="--v:${sl.v / 100}"><i class="tsl-fill"></i></div>`);

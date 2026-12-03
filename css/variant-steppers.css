@@ -8,7 +8,7 @@
 .tile-step-bar { display: flex; align-items: center; height: 36px; margin-top: 10px; border-radius: var(--radius-pill); background: var(--fill-tertiary); }
 .tile.on .tile-step-bar { background: rgba(120, 120, 128, 0.16); }
 .tile-step .ts-btn { flex: none; width: 40px; height: 36px; border-radius: var(--radius-pill); display: flex; align-items: center; justify-content: center; color: inherit; -webkit-tap-highlight-color: transparent; transition: background-color 160ms var(--ease-out); }
-.tile-step .ts-btn .icon { width: 18px; height: 18px; transition: transform 120ms var(--ease-out); }
+.tile-step .ts-btn .icon { transition: transform 120ms var(--ease-out); }
 .tile-step .ts-btn:active { background: rgba(120, 120, 128, 0.2); }
 .tile-step .ts-btn:active .icon { transform: scale(0.9); }
 .tile-step .ts-btn[aria-disabled="true"] { color: var(--label-tertiary); }
