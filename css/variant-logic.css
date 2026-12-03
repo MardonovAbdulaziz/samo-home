@@ -27,3 +27,20 @@
 .cell.rm-hit { animation: rm-hit 1500ms cubic-bezier(.32, .72, 0, 1); }
 @keyframes rm-hit { 0%, 30% { background-color: var(--primary-soft); } 100% { background-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .lg-start-card { transition: none; } .cell.rm-hit { animation: none; } }
+
+/* A sideways ruler for a measured value (user, 2026-12-03: the tall wheel took too much room): the big number on
+   top, ticks scroll left / right under a fixed blue needle and snap to a step; long ticks + numbers on round values. */
+.lg-ruler { margin: 20px 0 0; }
+.lg-ruler-val { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
+.lg-ruler-val b { font: 700 40px/44px var(--font); letter-spacing: -0.5px; font-variant-numeric: tabular-nums; color: var(--label-primary); }
+.lg-ruler-val span { font: var(--body-lg); color: var(--label-secondary); }
+.lg-ruler-win { position: relative; margin-top: 8px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+.lg-ruler-track { display: flex; align-items: flex-start; height: 56px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; outline: none; touch-action: pan-x; }
+.lg-ruler-track::-webkit-scrollbar { display: none; }
+.lg-ruler-track .sp { flex: none; width: calc(50% - var(--px) / 2); }
+.lg-ruler-track i { position: relative; flex: none; width: var(--px); height: 100%; scroll-snap-align: center; cursor: pointer; }
+.lg-ruler-track i::before { content: ''; position: absolute; top: 4px; left: 50%; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--label-quaternary); }
+.lg-ruler-track i.mj::before { height: 22px; background: var(--label-tertiary); }
+.lg-ruler-track i b { position: absolute; top: 32px; left: 50%; transform: translateX(-50%); font: var(--body-sm); font-variant-numeric: tabular-nums; color: var(--label-secondary); white-space: nowrap; }
+.lg-ruler-needle { position: absolute; top: 0; left: 50%; width: 3px; height: 30px; margin-left: -1.5px; border-radius: 2px; background: var(--primary); pointer-events: none; }
+.lg-ruler-track:focus-visible + .lg-ruler-needle { box-shadow: 0 0 0 3px var(--primary-soft); }

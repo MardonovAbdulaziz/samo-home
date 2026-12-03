@@ -674,7 +674,46 @@ const Scenarios = (() => {
 
   /** scenarios a key press already starts (the Buttons page and the press picker say so) */
   const pressUsers = (id, ch, v, except) => list().filter((s) => s.id !== except && !s.manual && s.when.some((t) => t.k === 'dev' && t.ev === 'press' && t.id === id && (t.ch || 0) === ch && t.v === v));
-  return { keysOf, pressesOf, pressPhrase, isRemote, METRIC, OPS, PRESS, metricsOf, valText, hasButtons, keyName, devName, pressWord, pressUsers, closeWhenText, closeText, armClose, tilesOf,
+  /* ---------- What a button's presses do — shared by a remote's page and a wall switch's Buttons page ----------
+     The page shows ONE ROW PER BUTTON (“Button 1 · Once: Movie time”); tapping it opens that button's presses in a
+     sheet (progressive disclosure — user, 2026-12-03: a card per button with every press was far too long). */
+  const PRESS_TITLE = { single: 'Press once', double: 'Press twice', triple: 'Press 3 times', hold: 'Hold', shake: 'Shake', rotr: 'Turn right', rotl: 'Turn left' };
+  const doesOf = (x) => { const r = x.do.length === 1 && x.do[0].k === 'run' && get(x.do[0].sid); return r ? r.name : x.name; };
+  /** “Once: Movie time · Hold: Everything off”, or “Nothing yet” */
+  function pressSummary(d, ch) {
+    const L = pressesOf(d).map((p) => { const u = pressUsers(d.id, ch, p[0]); return u.length ? `${p[1]}: ${doesOf(u[0])}` : null; }).filter(Boolean);
+    return L.length ? L.join(' · ') : 'Nothing yet';
+  }
+  /** the presses of one button as rows: title, what it does (or “Nothing”), chevron. note(kind) = an optional sub line */
+  function pressRowsHTML(d, ch, note = () => '', hit = () => false) {
+    return pressesOf(d).map((p) => { const u = pressUsers(d.id, ch, p[0]), n = note(p[0]);
+      return `<button class="cell ${hit(p[0]) ? 'rm-hit' : ''}" data-action="px-press" data-ch="${ch}" data-v="${p[0]}"><span class="cell-main"><span class="cell-title" style="display:block">${PRESS_TITLE[p[0]]}</span>${n ? `<span class="cell-sub" style="display:block">${esc(n)}</span>` : ''}</span>
+        <span class="cell-value ${u.length ? 'lg-set' : ''}">${esc(u.length ? doesOf(u[0]) + (u.length > 1 ? ` +${u.length - 1}` : '') : 'Nothing')}</span>${icon('chevron-right', 'chev')}</button>`; }).join('');
+  }
+  /** wire the rows: a press that does something opens its scenario; an empty one offers your scenes or the builder.
+      ctx = { d, title(ch), from ('device' | 'buttons'), note?, redraw } */
+  function bindPresses(ctx) {
+    const { d } = ctx;
+    const pick = (ch, v) => {
+      const u = pressUsers(d.id, ch, v);
+      if (u.length) { UI.go(`scenario.html?id=${u[0].id}&from=${ctx.from}&dev=${d.id}`); return; }
+      const scenes = list().filter((x) => x.manual && !x.sys), t = ctx.title(ch);
+      UI.sheet({ title: `${t ? t + ' · ' : ''}${PRESS_TITLE[v].toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()), render: () =>
+        (scenes.length ? UI.group('Run a scene', scenes.map((x) => `<button class="cell" data-action="px-run" data-ch="${ch}" data-v="${v}" data-sid="${x.id}"><span class="cell-icon">${ic(x.icon, 'icon')}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(x.name)}</span><span class="cell-sub" style="display:block">${esc(summary(x))}</span></span></button>`).join('')) : '')
+        + UI.group('', `<button class="cell" data-action="px-other" data-ch="${ch}" data-v="${v}"><span class="cell-icon">${icon('plus-small', 'icon')}</span><span class="cell-main cell-title">Something else…</span>${icon('chevron-right', 'chev')}</button>`) });
+    };
+    UI.on({
+      'px-key': ({ ch }) => { const k = +ch; UI.sheet({ title: ctx.title(k) || d.name, render: () => `<div class="list">${pressRowsHTML(d, k, (v) => (ctx.note ? ctx.note(k, v) : ''))}</div>` }); },
+      'px-press': ({ ch, v }) => pick(+ch, v),
+      'px-run': ({ ch, v, sid }) => {
+        const t = ctx.title(+ch), sc = get(sid);
+        upsert({ id: Store.uid('s'), name: `${t || d.name.replace(/ [rs]$/, '')} · ${PRESS_TITLE[v].toLowerCase()}`, icon: 'hand-stop', manual: false, on: true, when: [{ k: 'dev', id: d.id, ch: +ch, ev: 'press', v }], only: [], do: [{ k: 'run', sid }], log: [] });
+        UI.closeSheet(); ctx.redraw(); UI.toast(`${PRESS_TITLE[v]} → ${sc.name}`); UI.haptic('success');
+      },
+      'px-other': ({ ch, v }) => UI.go(`scenario.html?new=auto&press=${d.id}:${ch}:${v}&from=${ctx.from}&dev=${d.id}`),
+    });
+  }
+  return { PRESS_TITLE, pressSummary, pressRowsHTML, bindPresses, keysOf, pressesOf, pressPhrase, isRemote, METRIC, OPS, PRESS, metricsOf, valText, hasButtons, keyName, devName, pressWord, pressUsers, closeWhenText, closeText, armClose, tilesOf,
     SUN, DAY, ALL, CAP, cap, pickable, sig, nameOf, iconOf, evOf, findIn,
     backWord, triggerText, condText, actionText, sentence, summary, daysText, list, get, upsert, remove, ideas, builtIn, fire, runScene, isRunning, tapScene, ringHTML, statusText, isBusy, tileHTML, ic, EMOJI, homeOf, ALL_OFF, presence, warnings, next, start, condOk, whyNot };
 })();

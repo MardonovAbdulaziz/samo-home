@@ -197,24 +197,56 @@
       const x = sh.x, part = partOf(x);
       if (part.startsWith('m:')) {
         const m = x.m, mm = M(m), now = SC.sig(d, 0)[m], ops = role === 'cond' ? [['above', 'Is above'], ['below', 'Is below']] : [['above', 'Rises above'], ['below', 'Drops below']];
-        return `<div class="list">${Kit.radio('lg-op', x[opKey], ops.map(([v, l]) => [v, l, '']))}</div>
-          <div class="pad lg-wheel"><div class="tw">${UI.wheelHTML('mv', mm.max, x.v, mm.unit, false, mm.step)}</div></div>
+        // the value on a sideways ruler (user, 2026-12-03: the tall wheel took too much room) — scroll it left / right
+        return `<div class="list">${Kit.radio('lg-op', x[opKey], ops.map(([v, l]) => [v, l, '']))}</div>${ruler(m, x.v)}
           <div class="list-footer lg-now">${now != null ? `Now ${esc(SC.valText(m, now))}` : 'No reading yet'}</div>${say()}`;
       }
       if (part === 'press') {
-        const used = SC.pressUsers(id, x.ch || 0, x.v, s.id), cur = `${x.ch || 0}|${x.v}`;
-        return SC.keysOf(d).map((n, k) => UI.group(keyTitle(d, k), Kit.radio('lg-pv', cur, SC.pressesOf(d).map((p) => [`${k}|${p[0]}`, PRESS_TITLE[p[0]] || p[1], ''])))).join('')
-          + say() + (used.length ? `<div class="pad"><div class="banner lg-used">${icon('round-info')}<div>This press already starts “${esc(used[0].name)}”. Both will run.</div></div></div>` : '');
+        // two rows — Button ⌄ and Press ⌄ — each opening its choices in place (the main editor's Effect / From / To rows);
+        // a one-button remote just lists its presses (user, 2026-12-03: a card per button was far too long)
+        const used = SC.pressUsers(id, x.ch || 0, x.v, s.id), K = SC.keysOf(d), P = SC.pressesOf(d), open = sh.ui.open;
+        const opt = (act, v, l, on) => `<button class="scn-inline-opt" data-action="${act}" data-v="${v}" role="radio" aria-checked="${on}"><span>${esc(l)}</span>${icon('check', 'icon')}</button>`;
+        const row = (k, t, v) => `<button class="cell scn-disclose" data-action="lg-open" data-v="${k}" aria-expanded="${open === k}"><span class="cell-main cell-title">${t}</span><span class="cell-value">${esc(v)}</span>${icon('chevron-down', 'chev')}</button>`;
+        const list2 = K.length > 1
+          ? `<div class="list">${row('key', 'Button', keyTitle(d, x.ch || 0))}${UI.collapse(open === 'key', `<div class="scn-inline">${K.map((n, k) => opt('lg-key', k, keyTitle(d, k), k === (x.ch || 0))).join('')}</div>`)}
+              ${row('press', 'Press', (P.find((p) => p[0] === x.v) || P[0])[1])}${UI.collapse(open === 'press', `<div class="scn-inline">${P.map((p) => opt('lg-press', p[0], p[1], p[0] === x.v)).join('')}</div>`)}</div>`
+          : `<div class="list">${Kit.radio('lg-press', x.v, P.map((p) => [p[0], PRESS_TITLE[p[0]], '']))}</div>`;
+        return list2 + say() + (used.length ? `<div class="pad"><div class="banner lg-used">${icon('round-info')}<div>This press already starts “${esc(used[0].name)}”. Both will run.</div></div></div>` : '');
       }
       const k = role === 'cond' ? 'is' : 'ev', cur = x[k], e = SC.findIn(list, cur);
       return `<div class="list">${Kit.radio('lg-ev', cur, list.map((o) => [o.k, o.label + (o.num ? '…' : ''), '']))}</div>
         ${e && e.num ? `<div class="list" style="margin-top:16px"><div class="cell"><span class="cell-main"><span class="cell-title" style="display:block">${esc(e.label)}</span>${e.num.hint ? `<span class="cell-sub" style="display:block">${esc(e.num.hint)}</span>` : ''}</span>${Kit.stepper('ev-v', 'v', `${x.v} ${e.num.unit}`, x.v <= e.num.min, x.v >= e.num.max)}</div></div>` : ''}${say()}`;
     }
-    // the wheel follows the finger without a re-render; the sentence under it follows the value
-    const onMount = (el) => { const w = el.querySelector('.lg-wheel'); if (!w) return;
-      UI.bindWheels(w, () => sh.x.v, (k, v) => { sh.x.v = Math.round(v * 10) / 10; const o = el.querySelector('[data-out="say"]'); if (o) o.textContent = sayText(); }); };
-    sh = { kind: role, i, x: x1, d, role, list, opKey, open: () => UI.sheet({ title, sub: p0.startsWith('m:') ? esc(SC.devName(id)) : '', render: body, footer: () => done(role, i != null), onMount }) };
+    // the ruler follows the finger without a re-render; the big number and the sentence follow the value
+    const onMount = (el) => bindRuler(el, (v) => { sh.x.v = v; const o = el.querySelector('[data-out="say"]'); if (o) o.textContent = sayText(); });
+    sh = { kind: role, i, x: x1, d, role, list, opKey, ui: { open: '' }, open: () => UI.sheet({ title, sub: p0.startsWith('m:') ? esc(SC.devName(id)) : '', render: body, footer: () => done(role, i != null), onMount }) };
     reopen();
+  }
+  /* ---------- A sideways ruler for a measured value (like a scale's ruler: ticks scroll under a fixed needle) ----------
+     px = space per step, major / label = every how many units a tick is long / numbered. Scroll snaps to a step. */
+  const RULER = { t: { px: 10, major: 1, label: 2 }, h: { px: 14, major: 10, label: 10 }, kw: { px: 12, major: 1, label: 1 } };
+  function ruler(m, v) {
+    const mm = M(m), R = RULER[m], n = Math.round((mm.max - mm.min) / mm.step), on = (x, e) => Math.abs(x / e - Math.round(x / e)) < 1e-6;
+    let ticks = '';
+    for (let i = 0; i <= n; i++) { const x = +(mm.min + i * mm.step).toFixed(2); ticks += `<i class="${on(x, R.major) ? 'mj' : ''}" data-i="${i}">${on(x, R.label) ? `<b>${x}</b>` : ''}</i>`; }
+    return `<div class="lg-ruler" style="--px:${R.px}px" data-min="${mm.min}" data-step="${mm.step}" data-n="${n}">
+      <div class="lg-ruler-val"><b data-out="rv">${esc(mm.fmt(v))}</b><span>${esc(mm.unit)}</span></div>
+      <div class="lg-ruler-win"><div class="lg-ruler-track" tabindex="0" role="slider" aria-label="${esc(mm.label)}" aria-valuemin="${mm.min}" aria-valuemax="${mm.max}" aria-valuenow="${v}"><span class="sp"></span>${ticks}<span class="sp"></span></div><i class="lg-ruler-needle"></i></div></div>`;
+  }
+  function bindRuler(el, onChange) {
+    const r = el.querySelector('.lg-ruler'); if (!r) return;
+    const tr = r.querySelector('.lg-ruler-track'), min = +r.dataset.min, step = +r.dataset.step, n = +r.dataset.n, px = parseFloat(getComputedStyle(r).getPropertyValue('--px'));
+    // a re-render (Rises above ↔ Drops below) keeps the same element: refresh its state, attach the listeners once
+    tr._lg = { cur: Math.round((sh.x.v - min) / step), onChange, fmt: M(sh.x.m).fmt, out: r.querySelector('[data-out="rv"]') };
+    tr.scrollLeft = tr._lg.cur * px;
+    if (tr._bound) return; tr._bound = true;
+    tr.addEventListener('scroll', () => {
+      const st = tr._lg, i = Math.max(0, Math.min(n, Math.round(tr.scrollLeft / px))); if (i === st.cur) return;
+      st.cur = i; const v = +(min + i * step).toFixed(2);
+      st.out.textContent = st.fmt(v); tr.setAttribute('aria-valuenow', v); UI.haptic('selection'); st.onChange(v);
+    }, { passive: true });
+    tr.addEventListener('click', (e) => { const t = e.target.closest('i[data-i]'); if (t) tr.scrollTo({ left: +t.dataset.i * px, behavior: 'smooth' }); });
+    tr.addEventListener('keydown', (e) => { const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!dir) return; e.preventDefault(); tr.scrollTo({ left: Math.max(0, Math.min(n, tr._lg.cur + dir)) * px }); });
   }
   const PRESS_TITLE = { single: 'Press once', double: 'Press twice', triple: 'Press 3 times', hold: 'Hold', shake: 'Shake', rotr: 'Turn right', rotl: 'Turn left' };
   function openTrig(i) { const t = s.when[i]; if (t.k === 'time') trigTime(i); else if (t.k === 'sun') trigSun(i); else devSheet('trig', t.id, t.ch || 0, i, clone(t)); }
@@ -445,7 +477,9 @@
       if (x.v === mm.up && v === 'below') x.v = mm.down; else if (x.v === mm.down && v === 'above') x.v = mm.up;   // untouched value → the usual one for that way
       reopen();
     },
-    'lg-pv': ({ v }) => { const [k, p] = v.split('|'); sh.x.ch = +k; sh.x.v = p; reopen(); },   // one button + one press, from the cards
+    'lg-open': ({ v }) => { sh.ui.open = sh.ui.open === v ? '' : v; reopen(); },
+    'lg-key': ({ v }) => { sh.x.ch = +v; sh.ui.open = ''; reopen(); },
+    'lg-press': ({ v }) => { sh.x.v = v; sh.ui.open = ''; reopen(); },
     'lg-ev': ({ v }) => {
       const x = sh.x;
       if (sh.role === 'cond') x.is = v;

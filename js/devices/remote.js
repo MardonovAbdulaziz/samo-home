@@ -7,8 +7,8 @@
    (event = to the hub | command = straight to paired lights), rotation sensitivity, identify; battery (311),
    battery_low, tamper / sos on panic buttons.
    So the device page is about the buttons, laid out like Apple Home / IKEA Home smart: the app's sensor mark and the
-   big word (Ready / Pressed twice / SOS!), then ONE CARD PER BUTTON with its presses (Press once / twice / Hold …),
-   each saying what it does — “Nothing”, a scene, or a scenario. The press that just came in lights up its row.
+   big word (Ready / Pressed twice / SOS!), then ONE ROW PER BUTTON (“Button 1 · Once: Movie time”) — its presses
+   (Press once / twice / Hold …) open in a sheet, each saying what it does. The button just pressed lights its row.
    (A drawing of each remote was tried first; the user found it strange, 2026-12-03.)
    VARIANT “logic”: uses Scenarios.pressUsers; loaded only by that edition.
    ========================================================================== */
@@ -118,18 +118,8 @@ Devices.remote = (() => {
   const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: d.userIcon || 'dev-remote', on: false, status: s.text, tone: s.tone, alert: d.online && !!d.st.alarmAt, controllable: false, offline: !d.online }]; };
 
   /* ---------- Device page ---------- */
-  const PRESS_ROW = (k) => KIND[k];
-  /** the press that just arrived lights its row for a moment (feedback: you see which row your press was) */
-  const hit = (d, ch, k) => { const e = last(d); return !!e && e.ch === ch && e.action === k && Date.now() - e.t < 1500; };
-  function pressRows(d, ch) {
-    const SC = typeof Scenarios !== 'undefined' && Scenarios.pressUsers ? Scenarios : null;
-    const does = (x) => { const r = x.do.length === 1 && x.do[0].k === 'run' && SC.get(x.do[0].sid); return r ? r.name : x.name; };
-    return presses(d).map((k) => {
-      const u = SC ? SC.pressUsers(d.id, ch, k) : [];
-      return `<button class="cell ${hit(d, ch, k) ? 'rm-hit' : ''}" data-action="rm-press" data-ch="${ch}" data-v="${k}"><span class="cell-main cell-title">${PRESS_ROW(k)}</span>
-        <span class="cell-value ${u.length ? 'lg-set' : ''}">${esc(u.length ? does(u[0]) + (u.length > 1 ? ` +${u.length - 1}` : '') : 'Nothing')}</span>${icon('chevron-right', 'chev')}</button>`;
-    }).join('');
-  }
+  /** the press that just arrived lights its row for a moment (feedback: you see which button it was) */
+  const hitKey = (d, ch) => { const e = last(d); return !!e && e.ch === ch && Date.now() - e.t < 1500; };
   function page(d) {
     const st = d.st, K = keys(d);
     let h = '';
@@ -140,32 +130,23 @@ Devices.remote = (() => {
     h += Kit.mark(d, has(d, 'sos') ? 'shield-exclamation' : 'dev-remote', !d.online ? 'calm' : st.alarmAt ? 'alarm' : recent(d) ? 'on' : 'calm', `${d.name}: ${word(d)}`);
     h += Kit.readout(word(d), d.online && st.alarmAt ? 'alarm' : 'closed', subText(d), '');
     if (st.alarmAt) h += `<div class="pad sm-acts" data-key="acts"><button class="btn btn-opposite" data-action="rm-ok">${icon('check')}It’s fine</button></div>`;
-    // one card per button (Apple Home / IKEA): the button is named once, in the card's title
-    h += K.map((k, ch) => `<div class="list-header" data-key="rm-h${ch}">${esc(K.length > 1 ? noun(d, ch) : 'When it is pressed')}</div><div class="list" data-key="rm-l${ch}">${pressRows(d, ch)}</div>`).join('')
-      + '<div class="list-footer" data-key="rm-f">A press can run a scene, or anything a scenario can do.</div>';
+    // one row per button, its presses one tap away (user, 2026-12-03: a card per button with every press was far too long);
+    // a single-button remote lists its presses right here
+    const SC = Scenarios;
+    h += K.length > 1
+      ? `<div class="list-header" data-key="rm-h">Buttons</div><div class="list" data-key="rm-l">${K.map((k, ch) => `<button class="cell ${hitKey(d, ch) ? 'rm-hit' : ''}" data-action="px-key" data-ch="${ch}"><span class="cell-main"><span class="cell-title" style="display:block">${esc(noun(d, ch))}</span><span class="cell-sub" style="display:block">${esc(SC.pressSummary(d, ch))}</span></span>${icon('chevron-right', 'chev')}</button>`).join('')}</div>`
+      : `<div class="list-header" data-key="rm-h">When it is pressed</div><div class="list" data-key="rm-l">${SC.pressRowsHTML(d, 0, () => '', (v) => hitKey(d, 0) && last(d).action === v)}</div>`;
+    h += '<div class="list-footer" data-key="rm-f">A press can run a scene, or anything a scenario can do.</div>';
     h += Kit.cards([has(d, 'battery') && ['Battery', `${d.battery} %`, { wide: true, icon: 'battery', count: true }]]);
     return h + '<div style="height:28px"></div>';
   }
   function live(d, root) { UI.setNum(root.querySelector('[data-live="sub"]'), subText(d)); }
-  /** an empty press: run one of your scenes, or build something else (that button and press filled in) */
-  function choose(d, ch, v, from) {
-    const SC = Scenarios, u = SC.pressUsers(d.id, ch, v);
-    if (u.length) { UI.go(`scenario.html?id=${u[0].id}&from=${from}&dev=${d.id}`); return; }
-    const scenes = SC.list().filter((x) => x.manual && !x.sys);
-    UI.sheet({ title: `${keys(d).length > 1 ? noun(d, ch) + ' · ' : ''}${KIND[v].toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()), render: () =>
-      (scenes.length ? UI.group('Run a scene', scenes.map((x) => `<button class="cell" data-action="rm-run" data-sid="${x.id}" data-v="${v}"><span class="cell-icon">${SC.ic(x.icon, 'icon')}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(x.name)}</span><span class="cell-sub" style="display:block">${esc(SC.summary(x))}</span></span></button>`).join('')) : '')
-      + UI.group('', `<button class="cell" data-action="rm-other" data-v="${v}"><span class="cell-icon">${icon('plus-small', 'icon')}</span><span class="cell-main cell-title">Something else…</span>${icon('chevron-right', 'chev')}</button>`) });
-    return { run: (sid) => { const sc = SC.get(sid); SC.upsert({ id: Store.uid('s'), name: `${keys(d).length > 1 ? noun(d, ch) : d.name} · ${KIND[v].toLowerCase()}`, icon: 'hand-stop', manual: false, on: true, when: [{ k: 'dev', id: d.id, ch, ev: 'press', v }], only: [], do: [{ k: 'run', sid }], log: [] }); UI.closeSheet(); UI.toast(`${KIND[v]} → ${sc.name}`); UI.haptic('success'); },
-      other: () => UI.go(`scenario.html?new=auto&press=${d.id}:${ch}:${v}&from=${from}&dev=${d.id}`) };
-  }
   function bindPage(d, ctx) {
-    let pick = null, seen = (last(d) || {}).t;
+    let seen = (last(d) || {}).t;
+    Scenarios.bindPresses({ d, from: 'device', title: (ch) => (keys(d).length > 1 ? noun(d, ch) : ''), redraw: () => ctx.render() });
     // a press from the hub shows at once (the key flashes for ~1 s) — not on the next once-a-second tick
     Store.subscribe(() => { const t = (last(d) || {}).t; if (t !== seen) { seen = t; ctx.render(); } });
     UI.on({
-      'rm-press': ({ ch, v }) => { pick = choose(d, +ch, v, 'device'); },
-      'rm-run': ({ sid }) => { pick.run(sid); ctx.render(); },
-      'rm-other': () => pick.other(),
       'rm-ok': () => { d.st.alarmAt = 0; Kit.logEv(d, 'ok'); Store.save(); ctx.render(); },
     });
   }
@@ -208,7 +189,7 @@ Devices.remote = (() => {
     label: 'Remote button', F, PRESETS, GROUPS, KIND, create, applyDefaults, defaultName: 'Remote',
     icon: (d) => (d && d.userIcon) || 'dev-remote', describe: (p) => `${p.manufacturer} · ${p.shape === 'sos' ? 'SOS button' : p.shape === 'knob' ? 'rotary knob' : `${p.both ? p.keys.length - 1 : p.keys.length}-button remote`}`,
     historyValue: (d) => (has(d, 'history') ? (last(d) ? when(last(d).t) : 'Nothing yet') : null),
-    keys, presses, noun, press, choose,
+    keys, presses, noun, press,
     homeTiles, page, bindPage, live, settings, bindSettings, about, tick, busy: (d) => recent(d) || !!d.st.alarmAt,
     protoPanel, bindProto,
   };

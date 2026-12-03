@@ -2357,6 +2357,23 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 @keyframes rm-hit { 0%, 30% { background-color: var(--primary-soft); } 100% { background-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .lg-start-card { transition: none; } .cell.rm-hit { animation: none; } }
 
+/* A sideways ruler for a measured value (user, 2026-12-03: the tall wheel took too much room): the big number on
+   top, ticks scroll left / right under a fixed blue needle and snap to a step; long ticks + numbers on round values. */
+.lg-ruler { margin: 20px 0 0; }
+.lg-ruler-val { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
+.lg-ruler-val b { font: 700 40px/44px var(--font); letter-spacing: -0.5px; font-variant-numeric: tabular-nums; color: var(--label-primary); }
+.lg-ruler-val span { font: var(--body-lg); color: var(--label-secondary); }
+.lg-ruler-win { position: relative; margin-top: 8px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+.lg-ruler-track { display: flex; align-items: flex-start; height: 56px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; outline: none; touch-action: pan-x; }
+.lg-ruler-track::-webkit-scrollbar { display: none; }
+.lg-ruler-track .sp { flex: none; width: calc(50% - var(--px) / 2); }
+.lg-ruler-track i { position: relative; flex: none; width: var(--px); height: 100%; scroll-snap-align: center; cursor: pointer; }
+.lg-ruler-track i::before { content: ''; position: absolute; top: 4px; left: 50%; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--label-quaternary); }
+.lg-ruler-track i.mj::before { height: 22px; background: var(--label-tertiary); }
+.lg-ruler-track i b { position: absolute; top: 32px; left: 50%; transform: translateX(-50%); font: var(--body-sm); font-variant-numeric: tabular-nums; color: var(--label-secondary); white-space: nowrap; }
+.lg-ruler-needle { position: absolute; top: 0; left: 50%; width: 3px; height: 30px; margin-left: -1.5px; border-radius: 2px; background: var(--primary); pointer-events: none; }
+.lg-ruler-track:focus-visible + .lg-ruler-needle { box-shadow: 0 0 0 3px var(--primary-soft); }
+
 </style>
 </head>
 <body>
@@ -10881,8 +10898,8 @@ Devices.ir = (() => {
    (event = to the hub | command = straight to paired lights), rotation sensitivity, identify; battery (311),
    battery_low, tamper / sos on panic buttons.
    So the device page is about the buttons, laid out like Apple Home / IKEA Home smart: the app's sensor mark and the
-   big word (Ready / Pressed twice / SOS!), then ONE CARD PER BUTTON with its presses (Press once / twice / Hold …),
-   each saying what it does — “Nothing”, a scene, or a scenario. The press that just came in lights up its row.
+   big word (Ready / Pressed twice / SOS!), then ONE ROW PER BUTTON (“Button 1 · Once: Movie time”) — its presses
+   (Press once / twice / Hold …) open in a sheet, each saying what it does. The button just pressed lights its row.
    (A drawing of each remote was tried first; the user found it strange, 2026-12-03.)
    VARIANT “logic”: uses Scenarios.pressUsers; loaded only by that edition.
    ========================================================================== */
@@ -10992,18 +11009,8 @@ Devices.remote = (() => {
   const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: d.userIcon || 'dev-remote', on: false, status: s.text, tone: s.tone, alert: d.online && !!d.st.alarmAt, controllable: false, offline: !d.online }]; };
 
   /* ---------- Device page ---------- */
-  const PRESS_ROW = (k) => KIND[k];
-  /** the press that just arrived lights its row for a moment (feedback: you see which row your press was) */
-  const hit = (d, ch, k) => { const e = last(d); return !!e && e.ch === ch && e.action === k && Date.now() - e.t < 1500; };
-  function pressRows(d, ch) {
-    const SC = typeof Scenarios !== 'undefined' && Scenarios.pressUsers ? Scenarios : null;
-    const does = (x) => { const r = x.do.length === 1 && x.do[0].k === 'run' && SC.get(x.do[0].sid); return r ? r.name : x.name; };
-    return presses(d).map((k) => {
-      const u = SC ? SC.pressUsers(d.id, ch, k) : [];
-      return `<button class="cell ${hit(d, ch, k) ? 'rm-hit' : ''}" data-action="rm-press" data-ch="${ch}" data-v="${k}"><span class="cell-main cell-title">${PRESS_ROW(k)}</span>
-        <span class="cell-value ${u.length ? 'lg-set' : ''}">${esc(u.length ? does(u[0]) + (u.length > 1 ? ` +${u.length - 1}` : '') : 'Nothing')}</span>${icon('chevron-right', 'chev')}</button>`;
-    }).join('');
-  }
+  /** the press that just arrived lights its row for a moment (feedback: you see which button it was) */
+  const hitKey = (d, ch) => { const e = last(d); return !!e && e.ch === ch && Date.now() - e.t < 1500; };
   function page(d) {
     const st = d.st, K = keys(d);
     let h = '';
@@ -11014,32 +11021,23 @@ Devices.remote = (() => {
     h += Kit.mark(d, has(d, 'sos') ? 'shield-exclamation' : 'dev-remote', !d.online ? 'calm' : st.alarmAt ? 'alarm' : recent(d) ? 'on' : 'calm', `${d.name}: ${word(d)}`);
     h += Kit.readout(word(d), d.online && st.alarmAt ? 'alarm' : 'closed', subText(d), '');
     if (st.alarmAt) h += `<div class="pad sm-acts" data-key="acts"><button class="btn btn-opposite" data-action="rm-ok">${icon('check')}It’s fine</button></div>`;
-    // one card per button (Apple Home / IKEA): the button is named once, in the card's title
-    h += K.map((k, ch) => `<div class="list-header" data-key="rm-h${ch}">${esc(K.length > 1 ? noun(d, ch) : 'When it is pressed')}</div><div class="list" data-key="rm-l${ch}">${pressRows(d, ch)}</div>`).join('')
-      + '<div class="list-footer" data-key="rm-f">A press can run a scene, or anything a scenario can do.</div>';
+    // one row per button, its presses one tap away (user, 2026-12-03: a card per button with every press was far too long);
+    // a single-button remote lists its presses right here
+    const SC = Scenarios;
+    h += K.length > 1
+      ? `<div class="list-header" data-key="rm-h">Buttons</div><div class="list" data-key="rm-l">${K.map((k, ch) => `<button class="cell ${hitKey(d, ch) ? 'rm-hit' : ''}" data-action="px-key" data-ch="${ch}"><span class="cell-main"><span class="cell-title" style="display:block">${esc(noun(d, ch))}</span><span class="cell-sub" style="display:block">${esc(SC.pressSummary(d, ch))}</span></span>${icon('chevron-right', 'chev')}</button>`).join('')}</div>`
+      : `<div class="list-header" data-key="rm-h">When it is pressed</div><div class="list" data-key="rm-l">${SC.pressRowsHTML(d, 0, () => '', (v) => hitKey(d, 0) && last(d).action === v)}</div>`;
+    h += '<div class="list-footer" data-key="rm-f">A press can run a scene, or anything a scenario can do.</div>';
     h += Kit.cards([has(d, 'battery') && ['Battery', `${d.battery} %`, { wide: true, icon: 'battery', count: true }]]);
     return h + '<div style="height:28px"></div>';
   }
   function live(d, root) { UI.setNum(root.querySelector('[data-live="sub"]'), subText(d)); }
-  /** an empty press: run one of your scenes, or build something else (that button and press filled in) */
-  function choose(d, ch, v, from) {
-    const SC = Scenarios, u = SC.pressUsers(d.id, ch, v);
-    if (u.length) { UI.go(`scenario.html?id=${u[0].id}&from=${from}&dev=${d.id}`); return; }
-    const scenes = SC.list().filter((x) => x.manual && !x.sys);
-    UI.sheet({ title: `${keys(d).length > 1 ? noun(d, ch) + ' · ' : ''}${KIND[v].toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()), render: () =>
-      (scenes.length ? UI.group('Run a scene', scenes.map((x) => `<button class="cell" data-action="rm-run" data-sid="${x.id}" data-v="${v}"><span class="cell-icon">${SC.ic(x.icon, 'icon')}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(x.name)}</span><span class="cell-sub" style="display:block">${esc(SC.summary(x))}</span></span></button>`).join('')) : '')
-      + UI.group('', `<button class="cell" data-action="rm-other" data-v="${v}"><span class="cell-icon">${icon('plus-small', 'icon')}</span><span class="cell-main cell-title">Something else…</span>${icon('chevron-right', 'chev')}</button>`) });
-    return { run: (sid) => { const sc = SC.get(sid); SC.upsert({ id: Store.uid('s'), name: `${keys(d).length > 1 ? noun(d, ch) : d.name} · ${KIND[v].toLowerCase()}`, icon: 'hand-stop', manual: false, on: true, when: [{ k: 'dev', id: d.id, ch, ev: 'press', v }], only: [], do: [{ k: 'run', sid }], log: [] }); UI.closeSheet(); UI.toast(`${KIND[v]} → ${sc.name}`); UI.haptic('success'); },
-      other: () => UI.go(`scenario.html?new=auto&press=${d.id}:${ch}:${v}&from=${from}&dev=${d.id}`) };
-  }
   function bindPage(d, ctx) {
-    let pick = null, seen = (last(d) || {}).t;
+    let seen = (last(d) || {}).t;
+    Scenarios.bindPresses({ d, from: 'device', title: (ch) => (keys(d).length > 1 ? noun(d, ch) : ''), redraw: () => ctx.render() });
     // a press from the hub shows at once (the key flashes for ~1 s) — not on the next once-a-second tick
     Store.subscribe(() => { const t = (last(d) || {}).t; if (t !== seen) { seen = t; ctx.render(); } });
     UI.on({
-      'rm-press': ({ ch, v }) => { pick = choose(d, +ch, v, 'device'); },
-      'rm-run': ({ sid }) => { pick.run(sid); ctx.render(); },
-      'rm-other': () => pick.other(),
       'rm-ok': () => { d.st.alarmAt = 0; Kit.logEv(d, 'ok'); Store.save(); ctx.render(); },
     });
   }
@@ -11082,7 +11080,7 @@ Devices.remote = (() => {
     label: 'Remote button', F, PRESETS, GROUPS, KIND, create, applyDefaults, defaultName: 'Remote',
     icon: (d) => (d && d.userIcon) || 'dev-remote', describe: (p) => `${p.manufacturer} · ${p.shape === 'sos' ? 'SOS button' : p.shape === 'knob' ? 'rotary knob' : `${p.both ? p.keys.length - 1 : p.keys.length}-button remote`}`,
     historyValue: (d) => (has(d, 'history') ? (last(d) ? when(last(d).t) : 'Nothing yet') : null),
-    keys, presses, noun, press, choose,
+    keys, presses, noun, press,
     homeTiles, page, bindPage, live, settings, bindSettings, about, tick, busy: (d) => recent(d) || !!d.st.alarmAt,
     protoPanel, bindProto,
   };
@@ -11934,7 +11932,46 @@ const Scenarios = (() => {
 
   /** scenarios a key press already starts (the Buttons page and the press picker say so) */
   const pressUsers = (id, ch, v, except) => list().filter((s) => s.id !== except && !s.manual && s.when.some((t) => t.k === 'dev' && t.ev === 'press' && t.id === id && (t.ch || 0) === ch && t.v === v));
-  return { keysOf, pressesOf, pressPhrase, isRemote, METRIC, OPS, PRESS, metricsOf, valText, hasButtons, keyName, devName, pressWord, pressUsers, closeWhenText, closeText, armClose, tilesOf,
+  /* ---------- What a button's presses do — shared by a remote's page and a wall switch's Buttons page ----------
+     The page shows ONE ROW PER BUTTON (“Button 1 · Once: Movie time”); tapping it opens that button's presses in a
+     sheet (progressive disclosure — user, 2026-12-03: a card per button with every press was far too long). */
+  const PRESS_TITLE = { single: 'Press once', double: 'Press twice', triple: 'Press 3 times', hold: 'Hold', shake: 'Shake', rotr: 'Turn right', rotl: 'Turn left' };
+  const doesOf = (x) => { const r = x.do.length === 1 && x.do[0].k === 'run' && get(x.do[0].sid); return r ? r.name : x.name; };
+  /** “Once: Movie time · Hold: Everything off”, or “Nothing yet” */
+  function pressSummary(d, ch) {
+    const L = pressesOf(d).map((p) => { const u = pressUsers(d.id, ch, p[0]); return u.length ? `${p[1]}: ${doesOf(u[0])}` : null; }).filter(Boolean);
+    return L.length ? L.join(' · ') : 'Nothing yet';
+  }
+  /** the presses of one button as rows: title, what it does (or “Nothing”), chevron. note(kind) = an optional sub line */
+  function pressRowsHTML(d, ch, note = () => '', hit = () => false) {
+    return pressesOf(d).map((p) => { const u = pressUsers(d.id, ch, p[0]), n = note(p[0]);
+      return `<button class="cell ${hit(p[0]) ? 'rm-hit' : ''}" data-action="px-press" data-ch="${ch}" data-v="${p[0]}"><span class="cell-main"><span class="cell-title" style="display:block">${PRESS_TITLE[p[0]]}</span>${n ? `<span class="cell-sub" style="display:block">${esc(n)}</span>` : ''}</span>
+        <span class="cell-value ${u.length ? 'lg-set' : ''}">${esc(u.length ? doesOf(u[0]) + (u.length > 1 ? ` +${u.length - 1}` : '') : 'Nothing')}</span>${icon('chevron-right', 'chev')}</button>`; }).join('');
+  }
+  /** wire the rows: a press that does something opens its scenario; an empty one offers your scenes or the builder.
+      ctx = { d, title(ch), from ('device' | 'buttons'), note?, redraw } */
+  function bindPresses(ctx) {
+    const { d } = ctx;
+    const pick = (ch, v) => {
+      const u = pressUsers(d.id, ch, v);
+      if (u.length) { UI.go(`scenario.html?id=${u[0].id}&from=${ctx.from}&dev=${d.id}`); return; }
+      const scenes = list().filter((x) => x.manual && !x.sys), t = ctx.title(ch);
+      UI.sheet({ title: `${t ? t + ' · ' : ''}${PRESS_TITLE[v].toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()), render: () =>
+        (scenes.length ? UI.group('Run a scene', scenes.map((x) => `<button class="cell" data-action="px-run" data-ch="${ch}" data-v="${v}" data-sid="${x.id}"><span class="cell-icon">${ic(x.icon, 'icon')}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(x.name)}</span><span class="cell-sub" style="display:block">${esc(summary(x))}</span></span></button>`).join('')) : '')
+        + UI.group('', `<button class="cell" data-action="px-other" data-ch="${ch}" data-v="${v}"><span class="cell-icon">${icon('plus-small', 'icon')}</span><span class="cell-main cell-title">Something else…</span>${icon('chevron-right', 'chev')}</button>`) });
+    };
+    UI.on({
+      'px-key': ({ ch }) => { const k = +ch; UI.sheet({ title: ctx.title(k) || d.name, render: () => `<div class="list">${pressRowsHTML(d, k, (v) => (ctx.note ? ctx.note(k, v) : ''))}</div>` }); },
+      'px-press': ({ ch, v }) => pick(+ch, v),
+      'px-run': ({ ch, v, sid }) => {
+        const t = ctx.title(+ch), sc = get(sid);
+        upsert({ id: Store.uid('s'), name: `${t || d.name.replace(/ [rs]$/, '')} · ${PRESS_TITLE[v].toLowerCase()}`, icon: 'hand-stop', manual: false, on: true, when: [{ k: 'dev', id: d.id, ch: +ch, ev: 'press', v }], only: [], do: [{ k: 'run', sid }], log: [] });
+        UI.closeSheet(); ctx.redraw(); UI.toast(`${PRESS_TITLE[v]} → ${sc.name}`); UI.haptic('success');
+      },
+      'px-other': ({ ch, v }) => UI.go(`scenario.html?new=auto&press=${d.id}:${ch}:${v}&from=${ctx.from}&dev=${d.id}`),
+    });
+  }
+  return { PRESS_TITLE, pressSummary, pressRowsHTML, bindPresses, keysOf, pressesOf, pressPhrase, isRemote, METRIC, OPS, PRESS, metricsOf, valText, hasButtons, keyName, devName, pressWord, pressUsers, closeWhenText, closeText, armClose, tilesOf,
     SUN, DAY, ALL, CAP, cap, pickable, sig, nameOf, iconOf, evOf, findIn,
     backWord, triggerText, condText, actionText, sentence, summary, daysText, list, get, upsert, remove, ideas, builtIn, fire, runScene, isRunning, tapScene, ringHTML, statusText, isBusy, tileHTML, ic, EMOJI, homeOf, ALL_OFF, presence, warnings, next, start, condOk, whyNot };
 })();
@@ -13195,24 +13232,56 @@ if (typeof Store !== 'undefined') Scenarios.start();
       const x = sh.x, part = partOf(x);
       if (part.startsWith('m:')) {
         const m = x.m, mm = M(m), now = SC.sig(d, 0)[m], ops = role === 'cond' ? [['above', 'Is above'], ['below', 'Is below']] : [['above', 'Rises above'], ['below', 'Drops below']];
-        return `<div class="list">${Kit.radio('lg-op', x[opKey], ops.map(([v, l]) => [v, l, '']))}</div>
-          <div class="pad lg-wheel"><div class="tw">${UI.wheelHTML('mv', mm.max, x.v, mm.unit, false, mm.step)}</div></div>
+        // the value on a sideways ruler (user, 2026-12-03: the tall wheel took too much room) — scroll it left / right
+        return `<div class="list">${Kit.radio('lg-op', x[opKey], ops.map(([v, l]) => [v, l, '']))}</div>${ruler(m, x.v)}
           <div class="list-footer lg-now">${now != null ? `Now ${esc(SC.valText(m, now))}` : 'No reading yet'}</div>${say()}`;
       }
       if (part === 'press') {
-        const used = SC.pressUsers(id, x.ch || 0, x.v, s.id), cur = `${x.ch || 0}|${x.v}`;
-        return SC.keysOf(d).map((n, k) => UI.group(keyTitle(d, k), Kit.radio('lg-pv', cur, SC.pressesOf(d).map((p) => [`${k}|${p[0]}`, PRESS_TITLE[p[0]] || p[1], ''])))).join('')
-          + say() + (used.length ? `<div class="pad"><div class="banner lg-used">${icon('round-info')}<div>This press already starts “${esc(used[0].name)}”. Both will run.</div></div></div>` : '');
+        // two rows — Button ⌄ and Press ⌄ — each opening its choices in place (the main editor's Effect / From / To rows);
+        // a one-button remote just lists its presses (user, 2026-12-03: a card per button was far too long)
+        const used = SC.pressUsers(id, x.ch || 0, x.v, s.id), K = SC.keysOf(d), P = SC.pressesOf(d), open = sh.ui.open;
+        const opt = (act, v, l, on) => `<button class="scn-inline-opt" data-action="${act}" data-v="${v}" role="radio" aria-checked="${on}"><span>${esc(l)}</span>${icon('check', 'icon')}</button>`;
+        const row = (k, t, v) => `<button class="cell scn-disclose" data-action="lg-open" data-v="${k}" aria-expanded="${open === k}"><span class="cell-main cell-title">${t}</span><span class="cell-value">${esc(v)}</span>${icon('chevron-down', 'chev')}</button>`;
+        const list2 = K.length > 1
+          ? `<div class="list">${row('key', 'Button', keyTitle(d, x.ch || 0))}${UI.collapse(open === 'key', `<div class="scn-inline">${K.map((n, k) => opt('lg-key', k, keyTitle(d, k), k === (x.ch || 0))).join('')}</div>`)}
+              ${row('press', 'Press', (P.find((p) => p[0] === x.v) || P[0])[1])}${UI.collapse(open === 'press', `<div class="scn-inline">${P.map((p) => opt('lg-press', p[0], p[1], p[0] === x.v)).join('')}</div>`)}</div>`
+          : `<div class="list">${Kit.radio('lg-press', x.v, P.map((p) => [p[0], PRESS_TITLE[p[0]], '']))}</div>`;
+        return list2 + say() + (used.length ? `<div class="pad"><div class="banner lg-used">${icon('round-info')}<div>This press already starts “${esc(used[0].name)}”. Both will run.</div></div></div>` : '');
       }
       const k = role === 'cond' ? 'is' : 'ev', cur = x[k], e = SC.findIn(list, cur);
       return `<div class="list">${Kit.radio('lg-ev', cur, list.map((o) => [o.k, o.label + (o.num ? '…' : ''), '']))}</div>
         ${e && e.num ? `<div class="list" style="margin-top:16px"><div class="cell"><span class="cell-main"><span class="cell-title" style="display:block">${esc(e.label)}</span>${e.num.hint ? `<span class="cell-sub" style="display:block">${esc(e.num.hint)}</span>` : ''}</span>${Kit.stepper('ev-v', 'v', `${x.v} ${e.num.unit}`, x.v <= e.num.min, x.v >= e.num.max)}</div></div>` : ''}${say()}`;
     }
-    // the wheel follows the finger without a re-render; the sentence under it follows the value
-    const onMount = (el) => { const w = el.querySelector('.lg-wheel'); if (!w) return;
-      UI.bindWheels(w, () => sh.x.v, (k, v) => { sh.x.v = Math.round(v * 10) / 10; const o = el.querySelector('[data-out="say"]'); if (o) o.textContent = sayText(); }); };
-    sh = { kind: role, i, x: x1, d, role, list, opKey, open: () => UI.sheet({ title, sub: p0.startsWith('m:') ? esc(SC.devName(id)) : '', render: body, footer: () => done(role, i != null), onMount }) };
+    // the ruler follows the finger without a re-render; the big number and the sentence follow the value
+    const onMount = (el) => bindRuler(el, (v) => { sh.x.v = v; const o = el.querySelector('[data-out="say"]'); if (o) o.textContent = sayText(); });
+    sh = { kind: role, i, x: x1, d, role, list, opKey, ui: { open: '' }, open: () => UI.sheet({ title, sub: p0.startsWith('m:') ? esc(SC.devName(id)) : '', render: body, footer: () => done(role, i != null), onMount }) };
     reopen();
+  }
+  /* ---------- A sideways ruler for a measured value (like a scale's ruler: ticks scroll under a fixed needle) ----------
+     px = space per step, major / label = every how many units a tick is long / numbered. Scroll snaps to a step. */
+  const RULER = { t: { px: 10, major: 1, label: 2 }, h: { px: 14, major: 10, label: 10 }, kw: { px: 12, major: 1, label: 1 } };
+  function ruler(m, v) {
+    const mm = M(m), R = RULER[m], n = Math.round((mm.max - mm.min) / mm.step), on = (x, e) => Math.abs(x / e - Math.round(x / e)) < 1e-6;
+    let ticks = '';
+    for (let i = 0; i <= n; i++) { const x = +(mm.min + i * mm.step).toFixed(2); ticks += `<i class="${on(x, R.major) ? 'mj' : ''}" data-i="${i}">${on(x, R.label) ? `<b>${x}</b>` : ''}</i>`; }
+    return `<div class="lg-ruler" style="--px:${R.px}px" data-min="${mm.min}" data-step="${mm.step}" data-n="${n}">
+      <div class="lg-ruler-val"><b data-out="rv">${esc(mm.fmt(v))}</b><span>${esc(mm.unit)}</span></div>
+      <div class="lg-ruler-win"><div class="lg-ruler-track" tabindex="0" role="slider" aria-label="${esc(mm.label)}" aria-valuemin="${mm.min}" aria-valuemax="${mm.max}" aria-valuenow="${v}"><span class="sp"></span>${ticks}<span class="sp"></span></div><i class="lg-ruler-needle"></i></div></div>`;
+  }
+  function bindRuler(el, onChange) {
+    const r = el.querySelector('.lg-ruler'); if (!r) return;
+    const tr = r.querySelector('.lg-ruler-track'), min = +r.dataset.min, step = +r.dataset.step, n = +r.dataset.n, px = parseFloat(getComputedStyle(r).getPropertyValue('--px'));
+    // a re-render (Rises above ↔ Drops below) keeps the same element: refresh its state, attach the listeners once
+    tr._lg = { cur: Math.round((sh.x.v - min) / step), onChange, fmt: M(sh.x.m).fmt, out: r.querySelector('[data-out="rv"]') };
+    tr.scrollLeft = tr._lg.cur * px;
+    if (tr._bound) return; tr._bound = true;
+    tr.addEventListener('scroll', () => {
+      const st = tr._lg, i = Math.max(0, Math.min(n, Math.round(tr.scrollLeft / px))); if (i === st.cur) return;
+      st.cur = i; const v = +(min + i * step).toFixed(2);
+      st.out.textContent = st.fmt(v); tr.setAttribute('aria-valuenow', v); UI.haptic('selection'); st.onChange(v);
+    }, { passive: true });
+    tr.addEventListener('click', (e) => { const t = e.target.closest('i[data-i]'); if (t) tr.scrollTo({ left: +t.dataset.i * px, behavior: 'smooth' }); });
+    tr.addEventListener('keydown', (e) => { const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!dir) return; e.preventDefault(); tr.scrollTo({ left: Math.max(0, Math.min(n, tr._lg.cur + dir)) * px }); });
   }
   const PRESS_TITLE = { single: 'Press once', double: 'Press twice', triple: 'Press 3 times', hold: 'Hold', shake: 'Shake', rotr: 'Turn right', rotl: 'Turn left' };
   function openTrig(i) { const t = s.when[i]; if (t.k === 'time') trigTime(i); else if (t.k === 'sun') trigSun(i); else devSheet('trig', t.id, t.ch || 0, i, clone(t)); }
@@ -13443,7 +13512,9 @@ if (typeof Store !== 'undefined') Scenarios.start();
       if (x.v === mm.up && v === 'below') x.v = mm.down; else if (x.v === mm.down && v === 'above') x.v = mm.up;   // untouched value → the usual one for that way
       reopen();
     },
-    'lg-pv': ({ v }) => { const [k, p] = v.split('|'); sh.x.ch = +k; sh.x.v = p; reopen(); },   // one button + one press, from the cards
+    'lg-open': ({ v }) => { sh.ui.open = sh.ui.open === v ? '' : v; reopen(); },
+    'lg-key': ({ v }) => { sh.x.ch = +v; sh.ui.open = ''; reopen(); },
+    'lg-press': ({ v }) => { sh.x.v = v; sh.ui.open = ''; reopen(); },
     'lg-ev': ({ v }) => {
       const x = sh.x;
       if (sh.role === 'cond') x.is = v;
@@ -13513,10 +13584,9 @@ if (typeof Store !== 'undefined') Scenarios.start();
 "buttons.html": function () {
 /* VARIANT "logic" — Buttons page (buttons.html?id=…): what each press of a wall switch does.
    User, 2026-12-03: giving actions to a 3-key switch became one long list — “Right · 1 click, Right · 2 clicks, …”.
-   Like Apple Home and IKEA Home smart: one card per button (“Left button · Main lights”), its presses inside
-   (Press once / twice / Hold) with what each does or “Nothing”. The button is said once, in the card's title, not
-   in every row — chunks of three instead of one 9-row list. (A drawn switch to tap was tried first; the user found
-   it strange, 2026-12-03.)
+   One row per button (“Left button · Main lights — Twice: Movie time”); tapping it opens that button's presses
+   (Press once / twice / Hold) with what each does or “Nothing”. (Tried first: a drawn switch — “strange”; a card per
+   button with every press — “far too long”, user, 2026-12-03.)
    An empty press opens a short choice: run one of your scenes, or build something else in the editor (that key and
    press already filled in). A press that does something opens its scenario. */
 (() => {
@@ -13526,43 +13596,18 @@ if (typeof Store !== 'undefined') Scenarios.start();
   if (!d || !SC.hasButtons(d)) { UI.go('scenarios.html'); return; }
   if (SC.isRemote(d)) { UI.go(`device.html?id=${d.id}`); return; }   // a remote's own page lists its buttons
   const keys = SC.tilesOf(d), n = keys.length;
-  let key = Math.min(n - 1, +(UI.param('key') || 0));
   const pos = (ch) => (n === 2 ? ['Left', 'Right'][ch] : n === 3 ? ['Left', 'Middle', 'Right'][ch] : n > 3 ? `Button ${ch + 1}` : '');
-  const pressTitle = (p) => (p[0] === 'hold' ? 'Hold' : `Press ${p[1].toLowerCase()}`);
   const decoupled = (ch) => d.features.includes('decoupled') && ((d.settings.decoupled || [])[ch] === 'decoupled' || d.settings.decoupled === 'decoupled');
 
-  /** what a press does, in the fewest words: the scene it runs, else the scenario's name */
-  const does = (x) => { const r = x.do.length === 1 && x.do[0].k === 'run' && SC.get(x.do[0].sid); return r ? r.name : x.name; };
+  const title = (ch) => (n > 1 ? `${pos(ch)} button · ${keys[ch].name}` : keys[ch].name);
+  // a page of rows, one per button (“Left button · Main lights — Twice: Movie time”); its presses open in a sheet
   function render() {
     let h = UI.toolbar({ title: d.name.replace(/ [rs]$/, ''), back: 'scenarios.html', plain: true });
-    h += keys.map((t, ch) => `<div class="list-header" data-key="h${ch}">${esc(n > 1 ? `${pos(ch)} button · ${t.name}` : t.name)}</div><div class="list" data-key="l${ch}">${SC.pressesOf(d).map((p) => {
-      const u = SC.pressUsers(d.id, ch, p[0]);
-      const sub = p[0] === 'single' && !decoupled(ch) ? `Also switches ${t.name}` : '';
-      return `<button class="cell" data-action="press" data-ch="${ch}" data-v="${p[0]}"><span class="cell-main"><span class="cell-title" style="display:block">${pressTitle(p)}</span>${sub ? `<span class="cell-sub" style="display:block">${esc(sub)}</span>` : ''}</span>
-        <span class="cell-value ${u.length ? 'lg-set' : ''}">${esc(u.length ? does(u[0]) + (u.length > 1 ? ` +${u.length - 1}` : '') : 'Nothing')}</span>${icon('chevron-right', 'chev')}</button>`;
-    }).join('')}</div>`).join('') + '<div class="list-footer" data-key="f">A press can run a scene, or anything a scenario can do.</div><div style="height:24px"></div>';
+    h += `<div class="list-header" data-key="h">Buttons</div><div class="list" data-key="l">${keys.map((t, ch) => `<button class="cell" data-action="px-key" data-ch="${ch}"><span class="cell-main"><span class="cell-title" style="display:block">${esc(title(ch))}</span><span class="cell-sub" style="display:block">${esc(SC.pressSummary(d, ch))}</span></span>${icon('chevron-right', 'chev')}</button>`).join('')}</div>
+      <div class="list-footer" data-key="f">A press can run a scene, or anything a scenario can do. A single press also switches that button's own light.</div>`;
     UI.patch(UI.screen, h);
   }
-
-  function choose(v) {
-    const u = SC.pressUsers(d.id, key, v);
-    if (u.length) { UI.go(`scenario.html?id=${u[0].id}&from=buttons&dev=${d.id}`); return; }
-    const p = SC.PRESS.find((x) => x[0] === v), scenes = SC.list().filter((x) => x.manual && !x.sys);
-    UI.sheet({ title: `${n > 1 ? pos(key) + ' button · ' : ''}${pressTitle(p).toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()), render: () =>
-      (scenes.length ? UI.group('Run a scene', scenes.map((x) => `<button class="cell" data-action="run" data-sid="${x.id}" data-v="${v}"><span class="cell-icon">${SC.ic(x.icon, 'icon')}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(x.name)}</span><span class="cell-sub" style="display:block">${esc(SC.summary(x))}</span></span></button>`).join('')) : '')
-      + UI.group('', `<button class="cell" data-action="other" data-v="${v}"><span class="cell-icon">${icon('plus-small', 'icon')}</span><span class="cell-main cell-title">Something else…</span>${icon('chevron-right', 'chev')}</button>`) });
-  }
-
-  UI.on({
-    press: ({ ch, v }) => { key = +ch; choose(v); },
-    run: ({ sid, v }) => {
-      const sc = SC.get(sid), p = SC.PRESS.find((x) => x[0] === v);
-      SC.upsert({ id: Store.uid('s'), name: `${n > 1 ? pos(key) + ' button' : 'Button'} · ${p[1].toLowerCase()}`, icon: 'hand-stop', manual: false, on: true,
-        when: [{ k: 'dev', id: d.id, ch: key, ev: 'press', v }], only: [], do: [{ k: 'run', sid }], log: [] });
-      UI.closeSheet(); render(); UI.toast(`${pressTitle(p)} → ${sc.name}`); UI.haptic('success');
-    },
-    other: ({ v }) => UI.go(`scenario.html?new=auto&press=${d.id}:${key}:${v}&from=buttons&dev=${d.id}`),
-  });
+  SC.bindPresses({ d, from: 'buttons', title, redraw: render, note: (ch, v) => (v === 'single' && !decoupled(ch) ? `Also switches ${keys[ch].name}` : '') });
   render();
   Store.subscribe(() => { if (!UI.sheetOpen) render(); });
 })();
