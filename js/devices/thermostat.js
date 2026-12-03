@@ -168,8 +168,8 @@ Devices.thermostat = (() => {
     if (paused(d)) h += Kit.banner('ban-win', 'warn', 'banner-error', '<b>Window open</b> · Heating paused. It starts again when the window is closed.');
     if (battLow(d)) h += Kit.banner('ban-batt', 'warn', 'battery', `<b>Battery low · ${d.battery} %</b> · Replace the 2 AA batteries`);
     // 1. on / off — the same big toggle as relay, light and valve; its label is the state
-    if (has(d, 'heat')) h += `<div class="power-area" data-key="toggle"><button class="power-toggle th-toggle" aria-pressed="${on}" data-action="th-tap" ${d.online ? '' : 'disabled'} aria-label="Turn ${d.on ? 'off' : 'on'} ${esc(d.name)}">
-        <span class="label">${label(d)}</span><span class="knob">${icon(ICON[k], 'icon', 'style="width:40px;height:40px"')}</span></button>
+    if (has(d, 'heat')) h += `<div class="power-area" data-key="toggle"><button class="power-toggle" aria-pressed="${on}" data-action="th-tap" ${d.online ? '' : 'disabled'} aria-label="Turn ${d.on ? 'off' : 'on'} ${esc(d.name)}">
+        <span class="label">${label(d)}</span><span class="knob"><img class="pwr" src="assets/icons/power.svg" width="36" height="36" alt=""></span></button>
         <div class="t-sm c-secondary power-sub" data-num data-live="sub">${esc(subText(d))}</div></div>`;
     // 2. the set temperature: the AC panel's − 24° + (grey and locked while off)
     if (has(d, 'target')) h += `<div class="pad ir-ac ${on ? 'on' : ''}" data-key="target" style="margin-top:24px"><div class="ir-ac-top" style="margin-bottom:0">

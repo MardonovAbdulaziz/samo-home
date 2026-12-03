@@ -17,9 +17,6 @@
 /* pressing − / + must not squeeze the whole tile */
 .tile.has-step:has(.tile-step button:active) { transform: none; }
 @media (prefers-reduced-motion: reduce) { .tile-step, .tile.step-open .tile-step { transition: none; } }
-/* thermostat device page: the knob icon is blue (color/blue) while heating is on, white while off (the valve's blue / white rule) */
-.th-toggle .knob .icon { color: var(--primary); transition: color var(--dur); }
-.th-toggle[aria-pressed="false"] .knob .icon { color: var(--static-white); }
 /* Light brightness slider on the tile (HA “Spotlights” tile): a 32 px pill (the power button's height), the yellow fill = brightness, a thin white
    handle at the fill's edge. Yellow = the light's accent on Home (its icon is yellow when on). The track is the stepper
    bar's grey. pan-y: an up / down swipe that starts on the bar still scrolls Home. */

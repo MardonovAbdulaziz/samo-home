@@ -37,6 +37,7 @@ const SHOTS = process.env.SHOTS || '';
   const br = (n) => ev((nm) => { const d = Store.state.devices.find((x) => x.type === 'light' && x.channels.some((c, i) => (x.channels.length > 1 ? c.name : x.name) === nm)); const c = d.channels.find((c) => (d.channels.length > 1 ? c.name : d.name) === nm); return { br: c.on ? c.br : 0, saved: JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('samo-home:')))).devices.find((x) => x.id === d.id).channels.find((q) => q.name === c.name).br }; }, n);
   const box = (n) => ev((nm) => { const t = [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === nm); const r = t.querySelector('.tile-slider').getBoundingClientRect(); return { x: r.left + 16, y: r.top, w: r.width - 32, h: r.height }; }, n);   // the handle's track
   const sinfo = (n) => ev((nm) => { const t = [...document.querySelectorAll('.tile')].find((x) => x.querySelector('.tile-name').textContent.trim() === nm); const s = t.querySelector('.tile-slider'); return s && { now: s.getAttribute('aria-valuenow'), fill: Math.round((s.querySelector('.tsl-fill').getBoundingClientRect().width - 32) / (s.getBoundingClientRect().width - 32) * 100), steppers: t.querySelectorAll('.ts-btn').length }; }, n);
+  ok('slider is styled (32 px pill)', await ev(() => { const e = document.querySelector('.tile.step-open .tile-slider'); return !!e && Math.round(e.getBoundingClientRect().height) === 32; }));
   t = await tile('Living room lamp');
   let si = await sinfo('Living room lamp');
   ok('dimmable light on → a slider (no − / +), fill 70 %, status “On · 70%”', t.open && si && si.now === '70' && Math.abs(si.fill - 70) <= 1 && !si.steppers && t.status === 'On · 70%', JSON.stringify([t, si]));
@@ -91,6 +92,7 @@ const SHOTS = process.env.SHOTS || '';
   const id = await ev(() => Store.state.devices.find((d) => d.name === 'Bedroom radiator').id);
   await go(`device.html?id=${id}`); await shot('device');
   const dv = await ev(() => ({ label: document.querySelector('.power-toggle .label').textContent, temp: document.querySelector('.ir-temp b').textContent, modes: [...document.querySelectorAll('.segmented button')].map((x) => x.textContent).join(',') }));
+  ok('device page: the knob is the power icon (as relay / light)', await ev(() => !!document.querySelector('.power-toggle .knob img.pwr') && !document.querySelector('.power-toggle .knob svg')));
   ok('device page: toggle, 21.0°, modes', /^(Heating|On)$/.test(dv.label) && dv.temp === '21.0°' && dv.modes === 'Manual,Schedule,Eco,Away', JSON.stringify(dv));
   await ev(() => document.querySelector('[data-action="th-t"][data-v="1"]').click()); await sl(300);
   const tgt = () => ev((i) => { const d = Store.device(i); return d.mode + ' ' + (d.mode === 'eco' ? d.settings.temps.eco : d.target); }, id);
