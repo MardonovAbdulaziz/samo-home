@@ -30,8 +30,14 @@ const SHOTS = process.env.SHOTS || '';
   // 1 · How it starts — nothing else until it is chosen
   ok('new: only How it starts is shown', (await count('.lg-start-card')) === 2 && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-do"]')) && !(await has('.footer-cta.shown')));
   await shot('new');
-  await click('[data-action="start"][data-v="auto"]');
+  const y0 = await ev(() => document.querySelector('.lg-start').getBoundingClientRect().bottom);
+  await ev(() => document.querySelector('[data-action="start"][data-v="auto"]').click()); await sl(20);
+  const y1 = await ev(() => document.querySelector('[data-key="h-when"]').getBoundingClientRect().top);
+  await sl(350);
+  ok('…from the first frame (no slide up)', Math.abs(y1 - y0) < 1, `${y0} → ${y1}`);
   ok('Automatically → Trigger shows, Only if / Then do wait for a trigger', (await has('[data-key="h-when"]')) && !(await has('[data-key="h-only"]')) && !(await has('[data-key="h-do"]')));
+  ok('create page: no “Turned on” switch (a new automation is simply on)', !(await has('[data-action="on-toggle"]')));
+  ok('picking a card doesn’t move the new step: Trigger opens right under the cards', await ev(() => { const c = document.querySelector('.lg-start').getBoundingClientRect(), w = document.querySelector('[data-key="h-when"]').getBoundingClientRect(); return Math.abs(w.top - c.bottom) < 1; }));
 
   // the sensor sheet: one metric at a time
   const sensor = await id('Bedroom sensor');

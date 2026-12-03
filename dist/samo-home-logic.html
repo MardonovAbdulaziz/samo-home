@@ -13137,7 +13137,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
     const card = (k, ic, t, sub) => `<button class="lg-start-card" role="radio" aria-checked="${kind === k}" data-action="start" data-v="${k}">${icon(ic, 'icon')}<b>${t}</b><span>${sub}</span></button>`;
     h += head('start', 'How it starts') + `<div class="lg-start" role="radiogroup" aria-label="How it starts" data-key="start">
         ${card('tap', 'hand-stop', 'I tap it', 'On Home, or by voice')}${card('auto', 'clock', 'Automatically', 'At a time, or when a device notices something')}</div>`;
-    if (!kind) h += foot('start', 'Choose one — the next step shows up after it.');
+    // no hint under the cards: removing it when a card is picked made the next step slide up from 24 px lower (user: “it jumps”)
     // 2 · Trigger + Only if
     if (kind === 'auto') {
       h += head('when', 'Trigger') + `<div class="list" data-key="l-when">${s.when.map((t, i) => row('trig', i, tIcon(t), ...trigRow(t))).join('')}${addRow('trig-add', 'Add a trigger')}</div>`
@@ -13175,7 +13175,8 @@ if (typeof Store !== 'undefined') Scenarios.start();
   }
   function settingsCard() {
     const rows = [];
-    if (!s.manual) rows.push(`<button class="cell" data-action="on-toggle"><span class="cell-main cell-title">Turned on</span><span class="switch" role="switch" aria-checked="${s.on !== false}"></span></button>`);
+    // Turned on: only when editing — a new automation is simply on (user, 2026-12-03: “why is Turned on on the create page”)
+    if (!s.manual && !isNew) rows.push(`<button class="cell" data-action="on-toggle"><span class="cell-main cell-title">Turned on</span><span class="switch" role="switch" aria-checked="${s.on !== false}"></span></button>`);
     if (s.manual && !s.sys) rows.push(`<button class="cell" data-action="home-toggle"><span class="cell-main cell-title">Show on Home Screen</span><span class="switch" role="switch" aria-checked="${s.home !== false}"></span></button>`);
     if (!isNew) { const l = (s.log || [])[0]; rows.push(`<button class="cell" data-action="history"><span class="cell-main cell-title">Event History</span><span class="cell-value">${l ? esc(when(l.at)) : 'Nothing yet'}</span>${icon('chevron-right', 'chev')}</button>`); }
     return rows.length ? `<div class="list" style="margin-top:32px" data-key="settings">${rows.join('')}</div>` : '';
