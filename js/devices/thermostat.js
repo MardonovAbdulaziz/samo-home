@@ -152,7 +152,7 @@ Devices.thermostat = (() => {
   }
   const homeTiles = (d) => {
     const s = tileStatus(d);
-    return [{ ch: 0, name: d.name, icon: ICON[kindOf(d)], on: isOn(d), accent: 'var(--orange)', status: s.text, tone: s.tone,
+    return [{ ch: 0, name: d.name, icon: ICON[kindOf(d)], on: isOn(d), accent: 'var(--primary)', status: s.text, tone: s.tone,
       controllable: has(d, 'heat') && d.online, offline: !d.online,
       // the variant tile stepper (js/variant-steppers.js): shown under the name while the thermostat is on
       step: has(d, 'target') && d.online ? { open: d.on, value: fmt(goal(d)), down: canNudge(d, -1), up: canNudge(d, 1), what: 'temperature' } : null }];

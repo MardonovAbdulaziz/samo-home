@@ -2346,8 +2346,8 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 /* pressing − / + must not squeeze the whole tile */
 .tile.has-step:has(.tile-step button:active) { transform: none; }
 @media (prefers-reduced-motion: reduce) { .tile-step, .tile.step-open .tile-step { transition: none; } }
-/* thermostat device page: the knob icon is orange while heating is on, white while off (the valve's blue / white rule) */
-.th-toggle .knob .icon { color: var(--orange); transition: color var(--dur); }
+/* thermostat device page: the knob icon is blue (color/blue) while heating is on, white while off (the valve's blue / white rule) */
+.th-toggle .knob .icon { color: var(--primary); transition: color var(--dur); }
 .th-toggle[aria-pressed="false"] .knob .icon { color: var(--static-white); }
 /* Light brightness slider on the tile (HA “Spotlights” tile): a 32 px pill (the power button's height), the yellow fill = brightness, a thin white
    handle at the fill's edge. Yellow = the light's accent on Home (its icon is yellow when on). The track is the stepper
@@ -11004,7 +11004,7 @@ Devices.thermostat = (() => {
   }
   const homeTiles = (d) => {
     const s = tileStatus(d);
-    return [{ ch: 0, name: d.name, icon: ICON[kindOf(d)], on: isOn(d), accent: 'var(--orange)', status: s.text, tone: s.tone,
+    return [{ ch: 0, name: d.name, icon: ICON[kindOf(d)], on: isOn(d), accent: 'var(--primary)', status: s.text, tone: s.tone,
       controllable: has(d, 'heat') && d.online, offline: !d.online,
       // the variant tile stepper (js/variant-steppers.js): shown under the name while the thermostat is on
       step: has(d, 'target') && d.online ? { open: d.on, value: fmt(goal(d)), down: canNudge(d, -1), up: canNudge(d, 1), what: 'temperature' } : null }];
