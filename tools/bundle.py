@@ -17,6 +17,8 @@ Usage:  python3 tools/bundle.py                     → dist/samo-home.html
         python3 tools/bundle.py --edition leak      → dist/samo-home-leak.html (water leak sensors only)
         python3 tools/bundle.py --edition smoke     → dist/samo-home-smoke.html (smoke detectors only)
         python3 tools/bundle.py --edition lock|valve|gas|air|presence|vibration|meter|ir → one file per wave-2 device
+        python3 tools/bundle.py --edition steppers  → dist/samo-home-steppers.html (VARIANT: − value + on Home tiles for thermostats
+                                                      and dimmable lights; js/devices/thermostat.js + js/variant-steppers.js load only here)
         python3 tools/bundle.py --variant hig       → dist/samo-home-hig.html (all devices; Apple iOS 26 HIG + Liquid Glass controls,
                                                       css/variant-hig.css; home tiles and device cards untouched, main build untouched)
         python3 tools/bundle.py --variant glass     → dist/samo-home-glass.html (all devices; device-page surfaces in the
@@ -250,6 +252,30 @@ EDITIONS = {
       return { home: { name: 'My Home' }, rooms, devices: [hub, ...devs], notifications: 0 };
     }''',
     },
+    'steppers': {
+        # VARIANT (user, 2026-12-03, from the Home Assistant demo): − value + under the name on Home tiles, shown once the
+        # device is on — thermostats (new type, js/devices/thermostat.js) and dimmable lights. Extra js/css load only here.
+        'out': 'samo-home-steppers.html', 'title': 'Samo-home · Tile steppers (variant)', 'types': ['thermostat', 'light', 'relay', 'curtain'],
+        'js': ['js/devices/thermostat.js', 'js/variant-steppers.js'], 'css': ['css/variant-steppers.css'],
+        'seed': r'''() => {
+      const rooms = [{ id: 'r-living', name: 'Living Room' }, { id: 'r-bedroom', name: 'Bedroom' }, { id: 'r-kitchen', name: 'Kitchen' }, { id: 'r-hall', name: 'Hallway' }];
+      const T = Devices.thermostat, L = Devices.light, R = Devices.relay, C = Devices.curtain;
+      const floor = T.create('bht', { name: 'Floor heating', roomId: 'r-living' }); floor.target = 24; Object.assign(floor.st, { t: 22.6 }); floor.phys.t = 22.6;
+      const lamp = L.create('hue', { name: 'Living room lamp', roomId: 'r-living' }); lamp.channels[0].on = true; lamp.channels[0].br = 70;
+      const ceiling = L.create('dim2', { name: 'Ceiling', roomId: 'r-living', channelNames: ['Ceiling', 'Wall lights'] }); ceiling.channels[1].on = true; ceiling.channels[1].br = 40;
+      const curtain = C.create('aqb1', { name: 'Curtain', roomId: 'r-living' }); curtain.settings.openingStyle = 'left'; curtain.curtains.forEach((m) => { m.calibrated = true; m.q = 60; m.ctime = 8; });
+      const rad = T.create('aqarae1', { name: 'Bedroom radiator', roomId: 'r-bedroom' }); rad.target = 21; rad.st.t = rad.phys.t = 20.2;
+      const bedside = L.create('ikea', { name: 'Bedside lamp', roomId: 'r-bedroom' });
+      const bedLight = R.create('tuya1', { name: 'Bedroom light', roomId: 'r-bedroom', channelNames: ['Bedroom light'] });
+      const kRad = T.create('tv02', { name: 'Kitchen radiator', roomId: 'r-kitchen' }); kRad.on = false; kRad.st.heating = false; kRad.st.valve = 0; kRad.st.t = kRad.phys.t = 19.1;
+      const kLight = L.create('aqarat1', { name: 'Kitchen light', roomId: 'r-kitchen' }); kLight.channels[0].on = true; kLight.channels[0].br = 100;
+      const boiler = T.create('boiler', { name: 'Boiler', roomId: 'r-hall' }); boiler.target = 21.5; boiler.st.t = boiler.phys.t = 21.6; boiler.st.heating = false;
+      const hall = R.create('tuya1', { name: 'Hall light', roomId: 'r-hall', channelNames: ['Hall light'] });
+      const devs = [floor, lamp, ceiling, curtain, rad, bedside, bedLight, kRad, kLight, boiler, hall]; devs.forEach((d) => { d.isNew = false; });
+      const hub = { id: 'd-hub', type: 'hub', name: 'T-HUB 320', roomId: 'r-living', model: 'T-HUB 320', manufacturer: 'Uztelecom', protocol: 'Ethernet (LAN)', online: true, showOnHome: false };
+      return { home: { name: 'My Home' }, rooms, devices: [hub, ...devs], notifications: 0 };
+    }''',
+    },
 }
 PAGES = {  # route → page script
     'index.html': 'js/pages/home.js',
@@ -345,8 +371,9 @@ def build(edition=None, variant=None):
     title = E['title'] if E else V['title'] if V else 'Samo-home · Prototype'
     pre = (f"window.SAMO_EDITION = {{ id: {json.dumps(edition)}, v: {json.dumps(E.get('v', 1))}, types: {json.dumps(E['types'])}, seed: {E['seed']} }};") if E else ''
     if V: pre += V['pre']
-    css = '\n'.join(inline_assets((ROOT / c).read_text(encoding='utf-8')) for c in CSS + ([V['css']] if V else []))
-    core = '\n;\n'.join(f'/* ===== {r} ===== */\n' + js(r) for r in CORE)
+    css = '\n'.join(inline_assets((ROOT / c).read_text(encoding='utf-8')) for c in CSS + ([V['css']] if V else []) + (E.get('css', []) if E else []))
+    core_list = CORE[:CORE.index('js/store.js')] + (E.get('js', []) if E else []) + CORE[CORE.index('js/store.js'):]   # edition-only scripts load before the store (its seed uses them)
+    core = '\n;\n'.join(f'/* ===== {r} ===== */\n' + js(r) for r in core_list)
     pages = ',\n'.join(f'{json.dumps(k)}: function () {{\n{js(v)}\n}}' for k, v in PAGES.items())
     html = f"""<!DOCTYPE html>
 <html lang="en">
