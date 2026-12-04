@@ -1,4 +1,14 @@
-/* Scenarios — catalog, plain-language sentences, ideas and the engine that runs them.
+/* Scenarios — the engine (main build since 2026-12-04; built first as the “logic” variant from the Concept Logic
+   Builder v2, claude.ai artifact JSHAKX2KV3LkpBCM7NTpiW — user, 2026-12-04: “update the main with it”).
+   What it does:
+   · One rule, three layers: How it starts (I tap it / Automatically) → Trigger + Only if → Then do + Close the loop.
+   · Measured values are one metric at a time: { k:'dev', id, ch, ev:'above'|'below', m:'t'|'h'|'kw', v } — a sensor's
+     temperature and humidity are two rows in the pick list (Apple Home / Google Home / HA), never tabs or one mixed list.
+   · Button presses on a wall switch: { k:'dev', id, ch, ev:'press', v:'single'|'double'|'hold' } — the switch is ONE
+     row in the pick list; its sheet has one card per button with that button's presses (Apple Home / IKEA style).
+   · Only if is back: { k:'days' } | { k:'state' } | { k:'value', id, ch, m, op:'above'|'below', v } (ALL must hold).
+   · Close the loop: s.close = { when: {k:'after', min} | {k:'time', at, days} | {k:'dev', …trigger…}, do: [Action] }.
+     A run arms it; it fires once, then waits for the next run. “After” restarts on every run (motion → light stays on).
    Loaded on every page (after store.js) so automations fire wherever the user is.
 
    Scenario = {
@@ -71,7 +81,11 @@ const Scenarios = (() => {
       case 'air': return { bad: /^(Moderate|Poor|Unhealthy)/.test(t.status || '') };
       case 'vibration': return { running: !!st.shaking, shaken: !!st.alarmAt };
       case 'meter': return { kw: kwOf(t.status) };
-      default: return t.controllable ? { on: !!t.on } : {};
+      default: {
+        const o = t.controllable ? { on: !!t.on } : {};
+        if (Array.isArray(d.events)) { const e = d.events.find((x) => (x.ch || 0) === ch); if (e) { o.pt = e.t; o.pa = e.action; } }   // the last press on this key
+        return o;
+      }
     }
   }
   const rise = (k) => (a, b) => !a[k] && !!b[k];
@@ -99,13 +113,7 @@ const Scenarios = (() => {
       st: [{ k: 'locked', label: 'Is locked', s: 'is locked', test: (c) => c.locked }, { k: 'unlocked', label: 'Is unlocked', s: 'is unlocked', test: (c) => !c.locked }],
       act: [{ k: 'lock', label: 'Lock', s: 'lock' }, { k: 'unlock', label: 'Unlock', s: 'unlock', manualOnly: true }],
     },
-    climate: {
-      ev: [{ k: 'above', label: 'Gets warmer than', s: (v) => `gets warmer than ${v} °C`, num: { def: 27, min: 10, max: 40, step: 1, unit: '°C' }, test: (a, b, v) => a.t != null && b.t != null && a.t <= v && b.t > v },
-        { k: 'below', label: 'Gets colder than', s: (v) => `gets colder than ${v} °C`, num: { def: 18, min: 0, max: 30, step: 1, unit: '°C' }, test: (a, b, v) => a.t != null && b.t != null && a.t >= v && b.t < v },
-        { k: 'humid', label: 'Gets more humid than', s: (v) => `gets more humid than ${v} %`, num: { def: 70, min: 10, max: 95, step: 5, unit: '%' }, test: (a, b, v) => a.h != null && b.h != null && a.h <= v && b.h > v, hum: true },
-        { k: 'dry', label: 'Gets drier than', s: (v) => `gets drier than ${v} %`, num: { def: 30, min: 5, max: 90, step: 5, unit: '%' }, test: (a, b, v) => a.h != null && b.h != null && a.h >= v && b.h < v, hum: true }],
-      st: [{ k: 'warm', label: 'Warmer than 25 °C', s: 'shows more than 25 °C', test: (c) => c.t > 25 }, { k: 'cold', label: 'Colder than 18 °C', s: 'shows less than 18 °C', test: (c) => c.t < 18 }],
-    },
+    climate: { ev: [], st: [] },   // temperature / humidity: METRIC below
     air: { ev: [{ k: 'bad', label: 'Air gets worse', s: 'says the air got worse', test: rise('bad') }, { k: 'good', label: 'Air is good again', s: 'says the air is good again', test: fall('bad') }],
       st: [{ k: 'good', label: 'Air is good', s: 'says the air is good', test: (c) => !c.bad }, { k: 'bad', label: 'Air is not good', s: 'says the air is not good', test: (c) => c.bad }] },
     vibration: {
@@ -113,8 +121,39 @@ const Scenarios = (() => {
         { k: 'shaken', label: 'Is shaken or hit', s: 'is shaken', test: rise('shaken') }],
       st: [{ k: 'running', label: 'Is running', s: 'is running', test: (c) => c.running }, { k: 'idle', label: 'Is not running', s: 'is not running', test: (c) => !c.running }],
     },
-    meter: { ev: [{ k: 'above', label: 'Uses more than', s: (v) => `uses more than ${v} kW`, num: { def: 3, min: 0.5, max: 15, step: 0.5, unit: 'kW' }, test: (a, b, v) => a.kw <= v && b.kw > v }], st: [] },
+    meter: { ev: [], st: [] },     // power: METRIC below
   };
+  /* Measured values — ONE metric at a time, then which way, then how much (the editor's tabs → segmented → − value +).
+     up / down = the first value offered for “rises above” / “drops below”. */
+  const METRIC = {
+    t: { label: 'Temperature', noun: 'the temperature', unit: '°C', min: 0, max: 40, step: 0.5, up: 27, down: 18, fmt: (v) => (+v).toFixed(1) },
+    h: { label: 'Humidity', noun: 'the humidity', unit: '%', min: 5, max: 95, step: 5, up: 70, down: 30, fmt: (v) => String(Math.round(v)) },
+    kw: { label: 'Power', noun: 'the power use', unit: 'kW', min: 0.5, max: 15, step: 0.5, up: 3, down: 0.5, fmt: (v) => (+v).toFixed(1) },
+  };
+  const OPS = { above: ['Rises above', 'rises above', 'Is above', 'is above'], below: ['Drops below', 'drops below', 'Is below', 'is below'] };
+  function metricsOf(d) {
+    if (!d) return [];
+    if (d.type === 'climate') return ['t', ...(!d.features || d.features.includes('humidity') ? ['h'] : [])];
+    if (d.type === 'meter') return ['kw'];
+    return [];
+  }
+  const valText = (m, v) => `${METRIC[m].fmt(v)}\u00a0${METRIC[m].unit}`;   // no line break inside “27.0 °C”
+  const measured = (m, op) => ({ k: op, m, s: (v) => `${OPS[op][1]} ${valText(m, v)}`,
+    test: (a, b, v) => a[m] != null && b[m] != null && (op === 'above' ? a[m] <= v && b[m] > v : a[m] >= v && b[m] < v) });
+  /** Buttons: a wall switch that reports presses (z2m “action”) — one key per channel */
+  const hasButtons = (d) => !!d && Array.isArray(d.events) && (!d.features || d.features.includes('events'));
+  // every press kind a button can send: [key, short label, —, “is …” words, row words]
+  const PRESS = [['single', 'Once', 'press once', 'pressed once', 'pressed once'], ['double', 'Twice', 'press twice', 'pressed twice', 'pressed twice'],
+    ['triple', '3 times', 'press 3 times', 'pressed 3 times', 'pressed 3 times'], ['hold', 'Hold', 'hold', 'held', 'pressed and held'],
+    ['shake', 'Shake', 'shake', 'shaken', 'shaken'], ['rotr', 'Turn right', 'turn right', 'turned right', 'turned right'], ['rotl', 'Turn left', 'turn left', 'turned left', 'turned left']];
+  const pressWord = (v) => (PRESS.find((p) => p[0] === v) || PRESS[0])[3];
+  const pressPhrase = (v) => (PRESS.find((p) => p[0] === v) || PRESS[0])[4];
+  /** a device's buttons: a remote names them itself (Devices.remote.keys); a wall switch has one per channel */
+  const keysOf = (d) => (!d ? [] : Devices[d.type] && Devices[d.type].keys ? Devices[d.type].keys(d) : tilesOf(d).map((t) => t.name));
+  /** the presses one button can send (a remote says; a wall switch: once, twice, hold) */
+  const pressesOf = (d) => (d && Devices[d.type] && Devices[d.type].presses ? Devices[d.type].presses(d) : ['single', 'double', 'hold']).map((k) => PRESS.find((p) => p[0] === k)).filter(Boolean);
+  const isRemote = (d) => !!(d && Devices[d.type] && Devices[d.type].keys);
+  const PRESS_EV = { k: 'press', s: (v) => `button is ${pressWord(v)}`, test: (a, b, v) => !!b.pt && b.pt !== a.pt && b.pa === v };
   /** Capabilities of one device channel, with the on/off family filled in from its words. */
   function cap(d) {
     if (!d) return { ev: [], st: [], act: [] };
@@ -128,18 +167,32 @@ const Scenarios = (() => {
       act: [{ k: 'on', label: w[4], s: w[4].toLowerCase(), back: true, light: d.type === 'light' }, { k: 'off', label: w[5], s: w[5].toLowerCase() },
         ...(d.type === 'curtain' ? [{ k: 'pos', label: 'Set a position', s: 'set', pos: true }] : [])],
     } : {};
-    const hasHum = !d.features || d.features.includes('humidity');
-    return { ev: (c.ev || onoff.ev || []).filter((e) => !e.hum || hasHum), st: c.st || onoff.st || [], act: c.act || onoff.act || [] };
+    return { ev: c.ev || onoff.ev || [], st: c.st || onoff.st || [], act: c.act || onoff.act || [], metrics: metricsOf(d), buttons: hasButtons(d) };
   }
   /** Every device channel the user can pick for a role: 'ev' | 'st' | 'act'. */
+  /** Every pickable row for a role: 'ev' | 'st' | 'act'. Each row is ONE thing with ONE short question behind it
+      (user, 2026-12-03 — tabs inside the sheet were confusing; Apple Home / Google Home / Home Assistant list a
+      sensor's temperature and humidity as separate rows):
+      · part 'm:t' / 'm:h' / 'm:kw' — one measured value of a sensor (“Temperature · Bedroom sensor · now 23.4 °C”)
+      · part 'press' — the buttons of a wall switch or remote (one row; the sheet groups the presses per button)
+      · part 'ev'    — a channel's own events / states (opens, turns on, …) */
+  const METRIC_ICON = { t: 'temperature', h: 'dev-drop', kw: 'bolt' };
   function pickable(role) {
     const out = [];
     for (const d of S().devices) {
       if (d.type === 'hub') continue;
-      const c = cap(d); if (!c[role].length) continue;
+      const c = cap(d), room = Store.roomName(d.roomId), off = d.online === false, dn = d.name.replace(/ [rs]$/, '');
+      // a sensor that measures several things is ONE row; its sheet has tabs (Temperature | Humidity) — user, 2026-12-04
+      if ((role === 'ev' || role === 'st') && c.metrics.length) { const sg = sig(d, 0), now = c.metrics.map((m) => (sg[m] != null ? valText(m, sg[m]) : null)).filter(Boolean);
+        out.push({ id: d.id, ch: 0, part: 'm:' + c.metrics[0], name: dn, sub: `${cap1(listJoin(c.metrics.map((m) => METRIC[m].label.toLowerCase())))}${now.length ? ` · now ${now.join(', ')}` : ''}`, room, icon: c.metrics.length > 1 || c.metrics[0] === 't' ? 'dev-temperature' : METRIC_ICON[c.metrics[0]], offline: off }); }
+      if (role === 'ev' && c.buttons) {
+        const nk = keysOf(d).length - (isRemote(d) && Devices[d.type].PRESETS.find((p) => p.id === d.preset && p.both) ? 1 : 0);
+        out.push({ id: d.id, ch: 0, part: 'press', name: isRemote(d) ? dn : `${dn} buttons`, sub: nk > 1 ? `${nk} buttons · press once, twice or hold` : 'Press once, twice or hold', room, icon: DeviceAPI(d).icon(0), offline: off });
+      }
+      if (!c[role].length) continue;
       const tiles = tilesOf(d);
       const chs = !CAP[d.type] && tiles.length > 1 ? tiles : [tiles[0] || { ch: 0 }];
-      chs.forEach((t) => out.push({ id: d.id, ch: t.ch || 0, name: chs.length > 1 ? t.name : d.name, sub: chs.length > 1 ? d.name.replace(/ [rs]$/, '') : '', room: Store.roomName(d.roomId), icon: t.icon || DeviceAPI(d).icon(0), offline: d.online === false }));
+      chs.forEach((t) => out.push({ id: d.id, ch: t.ch || 0, part: 'ev', name: chs.length > 1 ? t.name : d.name, sub: chs.length > 1 ? dn : '', room, icon: t.icon || DeviceAPI(d).icon(0), offline: off }));
     }
     return out;
   }
@@ -156,15 +209,39 @@ const Scenarios = (() => {
   }
   const timeWord = (x) => (x === 'sunset' || x === 'sunrise' ? x : x);
   function sunText(t) { const o = +t.off || 0; return o === 0 ? `at ${t.ev}` : `${Math.abs(o)} min ${o < 0 ? 'before' : 'after'} ${t.ev}`; }
-  function evOf(t) { const d = dev(t.id); return findIn(cap(d).ev, t.ev); }
+  function evOf(t) { if (t.m && METRIC[t.m]) return measured(t.m, t.ev); if (t.ev === 'press') return PRESS_EV; const d = dev(t.id); return findIn(cap(d).ev, t.ev); }
+  /** the key of a wall switch, as people see it: "Right (Extractor fan)" */
+  function keyName(id, ch) { const d = dev(id); if (!d) return 'a button'; if (isRemote(d)) return Devices[d.type].noun(d, ch); const n = tilesOf(d).length; const pos = n === 2 ? ['Left', 'Right'][ch] : n === 3 ? ['Left', 'Middle', 'Right'][ch] : `Button ${ch + 1}`; return `${pos} (${nameOf(id, ch)})`; }
   function triggerText(t) {
     if (t.k === 'time') return `at ${t.at} ${daysText(t.days)}`;
     if (t.k === 'sun') return sunText(t);
     if (t.k === 'leave') return 'when everyone leaves home';
     if (t.k === 'arrive') return 'when someone comes home';
+    if (t.k === 'dev' && t.m && METRIC[t.m]) return `when ${METRIC[t.m].noun} at ${devName(t.id)} ${OPS[t.ev][1]} ${valText(t.m, t.v)}`;
+    if (t.k === 'dev' && t.ev === 'press') {
+      const d = dev(t.id);
+      if (isRemote(d)) { const one = keysOf(d).length < 2, k = keyName(t.id, t.ch || 0); return one ? `when ${devName(t.id)} is ${pressWord(t.v)}` : `when ${/\d/.test(k) || /^Both/.test(k) ? k.replace(/^Both/, 'both') : 'the ' + k} on ${devName(t.id)} ${/^Both/.test(k) ? 'are' : 'is'} ${pressWord(t.v)}`; }
+      return `when the ${keyName(t.id, t.ch || 0)} button on ${devName(t.id)} is ${pressWord(t.v)}`;
+    }
     if (t.k === 'dev') { const e = evOf(t); const s = e ? (typeof e.s === 'function' ? e.s(t.v) : e.s) : 'changes'; return `when ${nameOf(t.id, t.ch)} ${s}`; }
     return '';
   }
+  const devName = (id) => { const d = dev(id); return d ? d.name.replace(/ [rs]$/, '') : 'a removed device'; };
+  /** Close the loop: when, in words ("after 5 min", "at 09:00", "when the temperature at … drops below 25.0 °C") */
+  function closeWhenText(w) {
+    if (!w) return '';
+    if (w.k === 'after') return `after ${backWord(w.min)}`;
+    if (w.k === 'time') return `at ${w.at}${[...(w.days || ALL)].sort().join('') === '1234567' ? '' : ' ' + daysText(w.days)}`;
+    return triggerText(w);
+  }
+  /** the card's short version: "back after 5 min", "back at 09:00", "back below 25.0 °C", "back when Front door closes" */
+  function closeShort(w) {
+    if (!w) return '';
+    if (w.k === 'dev' && w.m && METRIC[w.m]) return `back ${w.ev} ${valText(w.m, w.v)}`;
+    if (w.k === 'dev' && w.ev === 'press') return 'back on the next press';
+    return `back ${closeWhenText(w)}`;
+  }
+  function closeText(s) { const c = s.close; if (!c || !c.when || !(c.do || []).length) return ''; return `then ${closeWhenText(c.when)} ${listJoin(c.do.map(actionText))}`; }
   function condText(c) {
     if (c.k === 'between') {
       if (c.from === 'sunset' && c.to === 'sunrise') return 'only at night';
@@ -173,6 +250,7 @@ const Scenarios = (() => {
     }
     if (c.k === 'days') return 'only ' + daysText(c.days);
     if (c.k === 'state') { const d = dev(c.id); const s = findIn(cap(d).st, c.is); return `only if ${nameOf(c.id, c.ch)} ${s ? s.s : 'is as set'}`; }
+    if (c.k === 'value' && METRIC[c.m]) return `only if ${METRIC[c.m].noun} at ${devName(c.id)} ${OPS[c.op][3]} ${valText(c.m, c.v)}`;
     return '';
   }
   function actionText(a) {
@@ -192,12 +270,13 @@ const Scenarios = (() => {
   /** The whole scenario as one sentence — notifications and history. */
   function sentence(s) {
     const acts = s.do.map(actionText).filter(Boolean);
-    if (s.manual) return acts.length ? cap1(`${listJoin(acts)}.`) : 'Add what it should do — one tap will do all of it.';
+    const cl = closeText(s), then = cl ? `, ${cl}` : '';
+    if (s.manual) return acts.length ? cap1(`${listJoin(acts)}${then}.`) : 'Add what it should do — one tap will do all of it.';
     if (!s.when.length && !acts.length) return 'Choose when it starts and what it does.';
     const doPart = acts.length ? listJoin(acts) : '… (add what it should do)';
     const whenPart = s.when.length ? listJoin(s.when.map(triggerText), 'or') : 'when … (add a start)';
     const onlyPart = s.only.length ? ', ' + listJoin(s.only.map(condText)) : '';
-    return cap1(`${whenPart}${onlyPart}, ${doPart}.`);
+    return cap1(`${whenPart}${onlyPart}, ${doPart}${then}.`);
   }
   /** Short version for the Scenarios page card (user, 2026-11-16): the first start ("or 2 more"),
       up to two actions without brightness/colour/effect details ("and 3 more"; "off after" only for a single action), so it stays within 3 lines. */
@@ -210,10 +289,11 @@ const Scenarios = (() => {
   function summary(s) {
     const acts = s.do.map((a) => shortAction(a, s.do.length === 1)).filter(Boolean);   // "off after" only when it is the one action
     const doPart = acts.length > 2 ? `${acts.slice(0, 2).join(', ')} and ${acts.length - 2} more` : listJoin(acts);
-    if (s.manual) return acts.length ? cap1(`${doPart}.`) : 'Add what it should do — one tap will do all of it.';
+    if (s.manual) return acts.length ? cap1(`${doPart}${s.close && (s.close.do || []).length ? `, ${closeShort(s.close.when)}` : ''}.`) : 'Add what it should do — one tap will do all of it.';
     if (!s.when.length && !acts.length) return 'Choose when it starts and what it does.';
     const whenPart = s.when.length ? triggerText(s.when[0]) + (s.when.length > 1 ? ` or ${s.when.length - 1} more` : '') : 'when … (add a start)';
-    return cap1(`${whenPart}, ${acts.length ? doPart : '… (add what it should do)'}.`);
+    const back = s.close && s.close.when && (s.close.do || []).length ? `, ${closeShort(s.close.when)}` : '';
+    return cap1(`${whenPart}, ${acts.length ? doPart : '… (add what it should do)'}${back}.`);
   }
   const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -226,13 +306,22 @@ const Scenarios = (() => {
     .flatMap((d) => tilesOf(d).filter((t) => t.controllable).map((t) => ({ k: 'dev', id: d.id, ch: t.ch || 0, to: 'off' })));
   function list() {
     const st = S();
-    if (!st.scenarios) { st.scenarios = []; Store.save(); }   // simple version: start empty (no ready-made scenarios)
+    if (!st.scenarios) { st.scenarios = (window.SAMO_EDITION && window.SAMO_EDITION.scenarios) ? window.SAMO_EDITION.scenarios(st) : []; Store.save(); }
     if (!st.scenarios.some((x) => x.id === ALL_OFF)) { st.scenarios.unshift({ id: ALL_OFF, sys: true, follow: true, name: 'Turn off all', icon: 'power', manual: true, on: true, home: false, when: [], only: [], do: [], log: [] }); Store.save(); }
-    // simple version: no "Only when" anywhere — older saved conditions are dropped, so what you see is what runs
-    if (st.scenarios.some((x) => x.only && x.only.length)) { st.scenarios.forEach((x) => { x.only = []; }); Store.save(); }
+    if (!st.scnV2) { st.scenarios.forEach(migrate); st.scnV2 = true; Store.save(); }
     const ao = st.scenarios.find((x) => x.id === ALL_OFF);
     if (ao.follow) ao.do = allOffDefault();
     return st.scenarios;
+  }
+  /* Scenarios saved by the old editor (before 2026-12-04) said a sensor's value in one word per direction
+     (“above” = warmer than, “humid” = more humid than …) and kept two fixed climate conditions. Rewrite them once
+     into the one-metric form, so they keep running and read right. */
+  const OLD_EV = { climate: { above: ['t', 'above'], below: ['t', 'below'], humid: ['h', 'above'], dry: ['h', 'below'] }, meter: { above: ['kw', 'above'] } };
+  const OLD_ST = { climate: { warm: ['t', 'above', 25], cold: ['t', 'below', 18] } };
+  function migrate(x) {
+    (x.when || []).forEach((t) => { const d = t.k === 'dev' && !t.m && dev(t.id), o = d && (OLD_EV[d.type] || {})[t.ev]; if (o) { t.m = o[0]; t.ev = o[1]; } });
+    if (x.close && x.close.when) { const t = x.close.when, d = t.k === 'dev' && !t.m && dev(t.id), o = d && (OLD_EV[d.type] || {})[t.ev]; if (o) { t.m = o[0]; t.ev = o[1]; } }
+    (x.only || []).forEach((c, i) => { const d = c.k === 'state' && dev(c.id), o = d && (OLD_ST[d.type] || {})[c.is]; if (o) x.only[i] = { k: 'value', id: c.id, ch: 0, m: o[0], op: o[1], v: o[2] }; });
   }
   /** "Show on Home Screen": the scene is a tile in the untitled group at the top of Home (older values count as on) */
   const homeOf = (x) => x.home !== false;
@@ -308,6 +397,7 @@ const Scenarios = (() => {
     if (c.k === 'between') { const a = toMin(c.from), b = toMin(c.to), n = nowMin(at); return a <= b ? n >= a && n < b : n >= a || n < b; }
     if (c.k === 'days') return (c.days || ALL).includes(weekday(at));
     if (c.k === 'state') { const d = dev(c.id); if (!d) return false; const s = findIn(cap(d).st, c.is); return !!(s && s.test(sig(d, c.ch || 0))); }
+    if (c.k === 'value') { const d = dev(c.id); if (!d) return false; const x = sig(d, c.ch || 0)[c.m]; return x != null && (c.op === 'above' ? x > c.v : x < c.v); }
     return true;
   }
   /** Why a run was skipped, in words ("not at night", "Front door lock is unlocked"). */
@@ -315,6 +405,7 @@ const Scenarios = (() => {
     if (c.k === 'between') return condText(c).replace(/^only /, 'not ');
     if (c.k === 'days') return 'not ' + daysText(c.days);
     if (c.k === 'state') { const d = dev(c.id); const s = findIn(cap(d).st, c.is); return `${nameOf(c.id, c.ch)} ${s ? s.s.replace(/^is /, 'is not ').replace(/^sees /, 'does not see ').replace(/^says /, 'does not say ').replace(/^shows /, 'does not show ') : 'is different'}`; }
+    if (c.k === 'value' && METRIC[c.m]) { const d = dev(c.id), x = d && sig(d, c.ch || 0)[c.m]; return `${METRIC[c.m].noun} at ${devName(c.id)} is ${x != null ? valText(c.m, x) : 'unknown'}, not ${OPS[c.op][1].split(' ')[1]} ${valText(c.m, c.v)}`; }
     return 'a condition was not met';
   }
 
@@ -331,6 +422,19 @@ const Scenarios = (() => {
     return null;
   }
   const pending = () => (S().scnPending = S().scnPending || []);
+  /* ---------- Close the loop ---------- */
+  const armed = () => (S().scnArmed = S().scnArmed || {});
+  /** A run arms the closing step. “After a while” is a timer that restarts on every run (motion keeps the light on). */
+  function armClose(s) {
+    const c = s.close; if (!c || !c.when || !(c.do || []).length) return;
+    if (c.when.k === 'after') { S().scnPending = pending().filter((p) => p.close !== s.id); pending().push({ at: Date.now() + c.when.min * 60000, close: s.id }); return; }
+    armed()[s.id] = Date.now();
+  }
+  function runClose(s, cause) {
+    delete armed()[s.id];
+    const problems = []; (s.close.do || []).forEach((a) => { const p = runOne(a, s, 0); if (p) problems.push(p); });
+    log(s, { ok: !problems.length, cause: `Back · ${cause}`, text: problems.join(' · ') }); Store.save();
+  }
   /** Run the actions. Waits and "for X min" are kept in the store, so they still happen after a page change. */
   /** One action. Returns a problem in words, or null. */
   function runOne(a, s, depth) {
@@ -366,7 +470,7 @@ const Scenarios = (() => {
       const next = () => {
         if (i >= now.length) {
           if (until >= 0) pending().push({ at: Date.now() + steps[until].min * 60000, sid: s.id, from: until + 1 });
-          log(s, { ok: !problems.length, cause, text: problems.join(' · ') }); Store.save();
+          armClose(s); log(s, { ok: !problems.length, cause, text: problems.join(' · ') }); Store.save();
           running.delete(s.id); resolve({ problems }); return;
         }
         const a = now[i++], p = runOne(a, s, 0); if (p) problems.push(p);
@@ -440,6 +544,7 @@ const Scenarios = (() => {
     const failed = s.only.find((c) => !condOk(c));
     if (failed && !test) { log(s, { ok: false, cause, text: 'Skipped — ' + whyNot(failed) }); Store.save(); return { skipped: whyNot(failed) }; }
     const problems = runActions(s);
+    if (!test) armClose(s);
     log(s, { ok: !problems.length, cause, text: problems.length ? problems.join(' · ') : (test ? 'Tried now' : '') });
     Store.save();
     return { problems, note: failed && test ? whyNot(failed) : '' };
@@ -450,7 +555,7 @@ const Scenarios = (() => {
   const keyOf = (d, ch) => d.id + ':' + ch;
   function snapshot() {
     const m = {};
-    for (const d of S().devices) { if (d.type === 'hub') continue; const n = Math.max(1, tilesOf(d).length); for (let ch = 0; ch < n; ch++) m[keyOf(d, ch)] = sig(d, ch); }
+    for (const d of S().devices) { if (d.type === 'hub') continue; const n = Math.max(1, tilesOf(d).length, isRemote(d) ? keysOf(d).length : 0); for (let ch = 0; ch < n; ch++) m[keyOf(d, ch)] = sig(d, ch); }
     return m;
   }
   function autos() { return (S().scenarios || []).filter((s) => !s.manual && s.on !== false); }
@@ -478,6 +583,11 @@ const Scenarios = (() => {
           const r = fire(s, by ? `Started by “${by.map((x) => x.name).join('”, “')}”` : cap1(triggerText(t)).replace(/^When /, ''));
           if (!r.skipped) fired.push(s);                  // a skipped run changes nothing, so it starts nothing
         }
+        if (round === 0) for (const s of (S().scenarios || [])) {   // close the loop: an armed rule waits for its device
+          const w = s.close && s.close.when; if (!w || w.k !== 'dev' || !armed()[s.id]) continue;
+          const d = dev(w.id); if (!d) continue; const k = keyOf(d, w.ch || 0), e = evOf(w);
+          if (e && e.test && a[k] && b[k] && e.test(a[k], b[k], w.v)) runClose(s, cap1(triggerText(w)).replace(/^When /, ''));
+        }
         if (!fired.length) break;
         const c = snapshot(); a = b; b = c; by = fired;
       }
@@ -493,8 +603,12 @@ const Scenarios = (() => {
     const due = pending().filter((p) => p.at <= Date.now());
     if (due.length) {
       st.scnPending = pending().filter((p) => p.at > Date.now());
-      due.forEach((p) => { if (p.sid) { const s = get(p.sid); if (s) runActions(s, p.from); } else applyDev({ k: 'dev', id: p.id, ch: p.ch, to: p.to }); });
+      due.forEach((p) => { if (p.close) { const s = get(p.close); if (s && s.close) runClose(s, closeWhenText(s.close.when)); } else if (p.sid) { const s = get(p.sid); if (s) runActions(s, p.from); } else applyDev({ k: 'dev', id: p.id, ch: p.ch, to: p.to }); });
       Store.save();
+    }
+    for (const s of st.scenarios) {   // close the loop at a clock time (only once it was armed by a run)
+      const w = s.close && s.close.when; if (!w || w.k !== 'time' || !armed()[s.id]) continue;
+      if (toMin(w.at) === n && (w.days || ALL).includes(weekday(now))) runClose(s, closeWhenText(w));
     }
     for (const s of autos()) {
       for (const t of s.when) {
@@ -569,7 +683,59 @@ const Scenarios = (() => {
     return walk(s, []);
   }
 
-  return { SUN, DAY, ALL, CAP, cap, pickable, sig, nameOf, iconOf, evOf, findIn,
+  /** scenarios a key press already starts (the Buttons page and the press picker say so) */
+  const pressUsers = (id, ch, v, except) => list().filter((s) => s.id !== except && !s.manual && s.when.some((t) => t.k === 'dev' && t.ev === 'press' && t.id === id && (t.ch || 0) === ch && t.v === v));
+  /* ---------- What a button's presses do — shared by a remote's page and a wall switch's Buttons page ----------
+     The page shows ONE ROW PER BUTTON (“Button 1 · Once: Movie time”); tapping it opens that button's presses in a
+     sheet (progressive disclosure — user, 2026-12-03: a card per button with every press was far too long). */
+  const PRESS_TITLE = { single: 'Press once', double: 'Press twice', triple: 'Press 3 times', hold: 'Hold', shake: 'Shake', rotr: 'Turn right', rotl: 'Turn left' };
+  const doesOf = (x) => { const r = x.do.length === 1 && x.do[0].k === 'run' && get(x.do[0].sid); return r ? r.name : x.name; };
+  /** “Once: Movie time · Hold: Everything off”, or “Nothing yet” */
+  function pressSummary(d, ch) {
+    const L = pressesOf(d).map((p) => { const u = pressUsers(d.id, ch, p[0]); return u.length ? `${p[1]}: ${doesOf(u[0])}` : null; }).filter(Boolean);
+    return L.length ? L.join(' · ') : 'Nothing yet';
+  }
+  /** the presses of one button as rows: title, what it does (or “Nothing”), chevron. note(kind) = an optional sub line */
+  function pressRowsHTML(d, ch, note = () => '', hit = () => false) {
+    return pressesOf(d).map((p) => { const u = pressUsers(d.id, ch, p[0]), n = note(p[0]);
+      return `<button class="cell ${hit(p[0]) ? 'rm-hit' : ''}" data-action="px-press" data-ch="${ch}" data-v="${p[0]}"><span class="cell-main"><span class="cell-title" style="display:block">${PRESS_TITLE[p[0]]}</span>${n ? `<span class="cell-sub" style="display:block">${esc(n)}</span>` : ''}</span>
+        <span class="cell-value ${u.length ? 'lg-set' : ''}">${esc(u.length ? doesOf(u[0]) + (u.length > 1 ? ` +${u.length - 1}` : '') : 'Nothing')}</span>${icon('chevron-right', 'chev')}</button>`; }).join('');
+  }
+  /** Go back to a previous sheet from an onClose (× / tap outside): keep the sheet up and swap its content in place,
+      so it reads as “back”, not as close + open (used by the editor and the press sheets) */
+  function sheetBack(open) {
+    const el = document.getElementById('sheet'), bg = document.getElementById('sheetBg');
+    if (el) el.classList.add('open'); if (bg) bg.classList.add('open');
+    open();
+  }
+  /** wire the rows: a press that does something opens its scenario; an empty one offers your scenes or the builder.
+      ctx = { d, title(ch), from ('device' | 'buttons'), note?, redraw } */
+  function bindPresses(ctx) {
+    const { d } = ctx;
+    const pick = (ch, v) => {
+      const u = pressUsers(d.id, ch, v);
+      if (u.length) { UI.go(`scenario.html?id=${u[0].id}&from=${ctx.from}&dev=${d.id}`); return; }
+      const scenes = list().filter((x) => x.manual && !x.sys), t = ctx.title(ch), back = fromKey === ch ? () => openKey(ch) : null;
+      fromKey = null;
+      UI.sheet({ onClose: () => { if (!closingAll && back) sheetBack(back); }, title: `${t ? t + ' · ' : ''}${PRESS_TITLE[v].toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()), render: () =>
+        (scenes.length ? UI.group('Run a scene', scenes.map((x) => `<button class="cell" data-action="px-run" data-ch="${ch}" data-v="${v}" data-sid="${x.id}"><span class="cell-icon">${ic(x.icon, 'icon')}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(x.name)}</span><span class="cell-sub" style="display:block">${esc(summary(x))}</span></span></button>`).join('')) : '')
+        + UI.group('', `<button class="cell" data-action="px-other" data-ch="${ch}" data-v="${v}"><span class="cell-icon">${icon('plus-small', 'icon')}</span><span class="cell-main cell-title">Something else…</span>${icon('chevron-right', 'chev')}</button>`) });
+    };
+    let fromKey = null, closingAll = false;   // the button sheet the press came from (× on the next sheet goes back to it)
+    const openKey = (k) => { UI.sheet({ title: ctx.title(k) || d.name, onClose: () => { fromKey = null; }, render: () => `<div class="list">${pressRowsHTML(d, k, (v) => (ctx.note ? ctx.note(k, v) : ''))}</div>` }); fromKey = k; };
+    UI.on({
+      'px-key': ({ ch }) => openKey(+ch),
+      'px-press': ({ ch, v }) => pick(+ch, v),
+      'px-run': ({ ch, v, sid }) => {
+        const t = ctx.title(+ch), sc = get(sid);
+        upsert({ id: Store.uid('s'), name: `${t || d.name.replace(/ [rs]$/, '')} · ${PRESS_TITLE[v].toLowerCase()}`, icon: 'dev-buttons', manual: false, on: true, when: [{ k: 'dev', id: d.id, ch: +ch, ev: 'press', v }], only: [], do: [{ k: 'run', sid }], log: [] });
+        closingAll = true; UI.closeSheet(); closingAll = false; ctx.redraw(); UI.toast(`${PRESS_TITLE[v]} → ${sc.name}`); UI.haptic('success');
+      },
+      'px-other': ({ ch, v }) => UI.go(`scenario.html?new=auto&press=${d.id}:${ch}:${v}&from=${ctx.from}&dev=${d.id}`),
+    });
+  }
+  return { sheetBack, PRESS_TITLE, pressSummary, pressRowsHTML, bindPresses, keysOf, pressesOf, pressPhrase, isRemote, METRIC, OPS, PRESS, metricsOf, valText, hasButtons, keyName, devName, pressWord, pressUsers, closeWhenText, closeText, armClose, tilesOf,
+    SUN, DAY, ALL, CAP, cap, pickable, sig, nameOf, iconOf, evOf, findIn,
     backWord, triggerText, condText, actionText, sentence, summary, daysText, list, get, upsert, remove, ideas, builtIn, fire, runScene, isRunning, tapScene, ringHTML, statusText, isBusy, tileHTML, ic, EMOJI, homeOf, ALL_OFF, presence, warnings, next, start, condOk, whyNot };
 })();
 if (typeof Store !== 'undefined') Scenarios.start();

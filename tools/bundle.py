@@ -292,10 +292,8 @@ EDITIONS['logic'] = {
     # measure several things; a drawn wall switch + Once | Twice | Hold for button presses; a Buttons page per switch.
     # Forks: js/logic/*.js replace js/scenarios.js and the Scenarios pages here only — the main build is untouched.
     'out': 'samo-home-logic.html', 'v': 4, 'title': 'Samo-home · Scenario builder (variant)', 'types': ['light', 'relay', 'plug', 'curtain', 'contact', 'motion', 'climate', 'remote'],
-    'js': ['js/devices/remote.js'],   # remote buttons (Device_Catalog.html “Remote Button”) — device page + settings, presses start scenarios
-    'swap': {'js/scenarios.js': 'js/logic/scenarios.js'},
-    'pages': {'scenarios.html': 'js/logic/scenarios-page.js', 'scenario.html': 'js/logic/scenario-edit.js', 'buttons.html': 'js/logic/buttons.js'},
-    'css': ['css/variant-logic.css'],
+    # (the builder, the Buttons page and js/devices/remote.js are in the main build since 2026-12-04 — this edition
+    #  only keeps its own demo home and example scenarios)
     'seed': r'''() => {
       const rooms = [{ id: 'r-living', name: 'Living Room' }, { id: 'r-kitchen', name: 'Kitchen' }, { id: 'r-bedroom', name: 'Bedroom' }];
       const L = Devices.light, R = Devices.relay, P = Devices.plug, C = Devices.curtain;
@@ -355,8 +353,9 @@ PAGES = {  # route → page script
     'add-device.html': 'js/pages/add-device.js',
     'scenarios.html': 'js/pages/scenarios.js',
     'scenario.html': 'js/pages/scenario-edit.js',
+    'buttons.html': 'js/pages/buttons.js',
 }
-CORE = ['js/icons.js', 'js/vendor/web-haptics.js', 'js/ui.js', 'js/devices/registry.js', 'js/devices/relay.js', 'js/devices/plug.js', 'js/devices/curtain.js', 'js/devices/contact.js', 'js/devices/light.js', 'js/devices/climate.js', 'js/devices/motion.js', 'js/devices/leak.js', 'js/devices/smoke.js', 'js/devices/kit.js', 'js/devices/lock.js', 'js/devices/valve.js', 'js/devices/gas.js', 'js/devices/air.js', 'js/devices/presence.js', 'js/devices/vibration.js', 'js/devices/meter.js', 'js/devices/ir.js', 'js/store.js', 'js/scenarios.js']
+CORE = ['js/icons.js', 'js/vendor/web-haptics.js', 'js/ui.js', 'js/devices/registry.js', 'js/devices/relay.js', 'js/devices/plug.js', 'js/devices/curtain.js', 'js/devices/contact.js', 'js/devices/light.js', 'js/devices/climate.js', 'js/devices/motion.js', 'js/devices/leak.js', 'js/devices/smoke.js', 'js/devices/kit.js', 'js/devices/lock.js', 'js/devices/valve.js', 'js/devices/gas.js', 'js/devices/air.js', 'js/devices/presence.js', 'js/devices/vibration.js', 'js/devices/meter.js', 'js/devices/ir.js', 'js/devices/remote.js', 'js/store.js', 'js/scenarios.js']
 CSS = ['css/tokens.css', 'css/components.css']
 
 

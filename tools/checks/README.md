@@ -48,3 +48,5 @@ Known Safari traps already handled: large `filter: blur()` is not painted (ambie
 
 `webkit-shim.js` gives the puppeteer-style checks a Playwright WebKit browser, so audit-numbers,
 count-direction and roll-looks-same run unchanged in Safari's engine.
+    node tools/checks/scenarios-main.js    # main pages: scenario builder, wireless switch (device / settings / Buttons), old scenarios migrated
+    node tools/checks/logic.js             # the scenario builder in depth (dist/samo-home-logic.html; PUPPETEER=tools/checks/webkit-shim.js for Safari)

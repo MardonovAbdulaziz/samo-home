@@ -36,6 +36,7 @@
     { at: 26, type: 'vibration', preset: 't1' },
     { at: 27, type: 'meter', preset: 'pc321' },
     { at: 28, type: 'ir', preset: 'ufo' },
+    { at: 29, type: 'remote', preset: 'tuya4' },
   ];
   if (window.SAMO_EDITION && window.SAMO_EDITION.types) {   // edition build: only its device types
     for (let i = DISCOVERY.length - 1; i >= 0; i--) if (!window.SAMO_EDITION.types.includes(DISCOVERY[i].type)) DISCOVERY.splice(i, 1);

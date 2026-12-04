@@ -71,6 +71,7 @@ const Store = (() => {
     ['vibration', 'aqara', 'Dryer', 'r-kitchen', 'd-vibration'],
     ['meter', 'd5z', 'Home meter', 'r-living', 'd-meter'],
     ['ir', 'zs06', 'Bedroom remote', 'r-bedroom', 'd-ir'],
+    ['remote', 'tuya4', 'Living room switch', 'r-living', 'd-remote'],   // wireless switch: presses start scenarios (2026-12-04)
   ];
   function wave2Seed([type, preset, name, roomId, id]) { const d = Devices[type].create(preset, { name, roomId }); d.id = id; return d; }
   /** Existing data from before curtains existed: add the example curtain once (stays deleted if removed). */

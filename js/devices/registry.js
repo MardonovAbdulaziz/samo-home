@@ -50,7 +50,7 @@ Devices.sensor = {
 const DEVICE_ICONS = [
   ['Hubs and Network', ['dev-hub', 'dev-router', 'dev-hub-2', 'dev-airdrop']],
   ['Lighting', ['dev-bulb', 'dev-round-led', 'dev-square-led', 'dev-chandelier-01', 'dev-chandelier-02', 'dev-lamp-02', 'dev-wall-lamp', 'dev-lamp', 'dev-study-lamp']],
-  ['Sockets and Switches', ['dev-socket']],
+  ['Sockets and Switches', ['dev-socket', 'dev-buttons']],
   ['Climate and Air', ['dev-ac', 'dev-fan', 'dev-thermostat', 'dev-radiator', 'dev-radiator-mini', 'dev-purifier', 'dev-air']],
   ['Windows and Doors', ['dev-door-open', 'dev-door-02', 'dev-window-2', 'dev-curtains', 'dev-gate', 'dev-garage', 'dev-garage-2', 'dev-barrier-2', 'dev-barrier']],
   ['Security', ['dev-lock-pin', 'dev-lock', 'dev-cctv']],

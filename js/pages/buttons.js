@@ -1,4 +1,4 @@
-/* VARIANT "logic" — Buttons page (buttons.html?id=…): what each press of a wall switch does.
+/* Buttons page (buttons.html?id=…): what each press of a wall switch does.
    User, 2026-12-03: giving actions to a 3-key switch became one long list — “Right · 1 click, Right · 2 clicks, …”.
    One row per button (“Left button · Main lights — Twice: Movie time”); tapping it opens that button's presses
    (Press once / twice / Hold) with what each does or “Nothing”. (Tried first: a drawn switch — “strange”; a card per

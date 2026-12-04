@@ -10,7 +10,7 @@
    big word (Ready / Pressed twice / SOS!), then ONE ROW PER BUTTON (“Button 1 · Once: Movie time”) — its presses
    (Press once / twice / Hold …) open in a sheet, each saying what it does. The button just pressed lights its row.
    (A drawing of each remote was tried first; the user found it strange, 2026-12-03.)
-   VARIANT “logic”: uses Scenarios.pressUsers; loaded only by that edition.
+   Uses the scenario engine's press helpers (Scenarios.pressSummary / pressRowsHTML / bindPresses).
    ========================================================================== */
 Devices.remote = (() => {
   const { esc, has, when } = Kit;
@@ -193,7 +193,7 @@ Devices.remote = (() => {
   }
 
   return {
-    label: 'Smart button', F, PRESETS, GROUPS, KIND, create, applyDefaults, defaultName: 'Smart button', kindWord,
+    label: 'Smart button', F, PRESETS, GROUPS, KIND, create, applyDefaults, defaultName: 'Wireless switch', kindWord,
     icon: (d) => (d && d.userIcon) || (d && d.preset ? iconOf(d) : 'dev-buttons'), describe: (p) => `${p.manufacturer} · ${kindName(p).toLowerCase().replace(/^sos/, 'SOS')}${(p.both ? p.keys.length - 1 : p.keys.length) > 1 ? `, ${p.both ? p.keys.length - 1 : p.keys.length} buttons` : ''}`,
     historyValue: (d) => (has(d, 'history') ? (last(d) ? when(last(d).t) : 'Nothing yet') : null),
     keys, presses, noun, press,

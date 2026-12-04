@@ -2327,7 +2327,8 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 /* IR remote Edit sheet: the action rows sit in a card 16 below the name field (same gap as between two fields in the channel Edit) */
 .sheet .ir-edit-rows { margin-top: 16px; }
 
-/* VARIANT "logic" — Concept Logic Builder v2 (js/logic/*, js/devices/remote.js). Only in dist/samo-home-logic.html.
+/* ===== Scenario builder + smart buttons (js/scenarios.js, js/pages/scenario-edit.js, js/devices/remote.js) =====
+   Built first as the “logic” variant (Concept Logic Builder v2); main since 2026-12-04.
    App tokens and the app's own controls only: radio cards, the Timer wheel, list cards, the sensor mark.
    (Tabs inside sheets and drawn switches / remotes were tried and dropped — user, 2026-12-03: they looked strange.) */
 
@@ -3323,7 +3324,7 @@ Devices.sensor = {
 const DEVICE_ICONS = [
   ['Hubs and Network', ['dev-hub', 'dev-router', 'dev-hub-2', 'dev-airdrop']],
   ['Lighting', ['dev-bulb', 'dev-round-led', 'dev-square-led', 'dev-chandelier-01', 'dev-chandelier-02', 'dev-lamp-02', 'dev-wall-lamp', 'dev-lamp', 'dev-study-lamp']],
-  ['Sockets and Switches', ['dev-socket']],
+  ['Sockets and Switches', ['dev-socket', 'dev-buttons']],
   ['Climate and Air', ['dev-ac', 'dev-fan', 'dev-thermostat', 'dev-radiator', 'dev-radiator-mini', 'dev-purifier', 'dev-air']],
   ['Windows and Doors', ['dev-door-open', 'dev-door-02', 'dev-window-2', 'dev-curtains', 'dev-gate', 'dev-garage', 'dev-garage-2', 'dev-barrier-2', 'dev-barrier']],
   ['Security', ['dev-lock-pin', 'dev-lock', 'dev-cctv']],
@@ -10926,7 +10927,7 @@ Devices.ir = (() => {
    big word (Ready / Pressed twice / SOS!), then ONE ROW PER BUTTON (“Button 1 · Once: Movie time”) — its presses
    (Press once / twice / Hold …) open in a sheet, each saying what it does. The button just pressed lights its row.
    (A drawing of each remote was tried first; the user found it strange, 2026-12-03.)
-   VARIANT “logic”: uses Scenarios.pressUsers; loaded only by that edition.
+   Uses the scenario engine's press helpers (Scenarios.pressSummary / pressRowsHTML / bindPresses).
    ========================================================================== */
 Devices.remote = (() => {
   const { esc, has, when } = Kit;
@@ -11109,7 +11110,7 @@ Devices.remote = (() => {
   }
 
   return {
-    label: 'Smart button', F, PRESETS, GROUPS, KIND, create, applyDefaults, defaultName: 'Smart button', kindWord,
+    label: 'Smart button', F, PRESETS, GROUPS, KIND, create, applyDefaults, defaultName: 'Wireless switch', kindWord,
     icon: (d) => (d && d.userIcon) || (d && d.preset ? iconOf(d) : 'dev-buttons'), describe: (p) => `${p.manufacturer} · ${kindName(p).toLowerCase().replace(/^sos/, 'SOS')}${(p.both ? p.keys.length - 1 : p.keys.length) > 1 ? `, ${p.both ? p.keys.length - 1 : p.keys.length} buttons` : ''}`,
     historyValue: (d) => (has(d, 'history') ? (last(d) ? when(last(d).t) : 'Nothing yet') : null),
     keys, presses, noun, press,
@@ -11193,6 +11194,7 @@ const Store = (() => {
     ['vibration', 'aqara', 'Dryer', 'r-kitchen', 'd-vibration'],
     ['meter', 'd5z', 'Home meter', 'r-living', 'd-meter'],
     ['ir', 'zs06', 'Bedroom remote', 'r-bedroom', 'd-ir'],
+    ['remote', 'tuya4', 'Living room switch', 'r-living', 'd-remote'],   // wireless switch: presses start scenarios (2026-12-04)
   ];
   function wave2Seed([type, preset, name, roomId, id]) { const d = Devices[type].create(preset, { name, roomId }); d.id = id; return d; }
   /** Existing data from before curtains existed: add the example curtain once (stays deleted if removed). */
@@ -11287,11 +11289,10 @@ const Store = (() => {
 })();
 
 ;
-/* ===== js/logic/scenarios.js ===== */
-/* VARIANT "logic" (dist/samo-home-logic.html) — fork of js/scenarios.js for the Concept Logic Builder v2
-   (claude.ai artifact JSHAKX2KV3LkpBCM7NTpiW, user 2026-12-03: “build a new scenario variant on this basis”).
-   The main js/scenarios.js is untouched; tools/bundle.py --edition logic swaps this file in.
-   What is new here:
+/* ===== js/scenarios.js ===== */
+/* Scenarios — the engine (main build since 2026-12-04; built first as the “logic” variant from the Concept Logic
+   Builder v2, claude.ai artifact JSHAKX2KV3LkpBCM7NTpiW — user, 2026-12-04: “update the main with it”).
+   What it does:
    · One rule, three layers: How it starts (I tap it / Automatically) → Trigger + Only if → Then do + Close the loop.
    · Measured values are one metric at a time: { k:'dev', id, ch, ev:'above'|'below', m:'t'|'h'|'kw', v } — a sensor's
      temperature and humidity are two rows in the pick list (Apple Home / Google Home / HA), never tabs or one mixed list.
@@ -11599,9 +11600,20 @@ const Scenarios = (() => {
     const st = S();
     if (!st.scenarios) { st.scenarios = (window.SAMO_EDITION && window.SAMO_EDITION.scenarios) ? window.SAMO_EDITION.scenarios(st) : []; Store.save(); }
     if (!st.scenarios.some((x) => x.id === ALL_OFF)) { st.scenarios.unshift({ id: ALL_OFF, sys: true, follow: true, name: 'Turn off all', icon: 'power', manual: true, on: true, home: false, when: [], only: [], do: [], log: [] }); Store.save(); }
+    if (!st.scnV2) { st.scenarios.forEach(migrate); st.scnV2 = true; Store.save(); }
     const ao = st.scenarios.find((x) => x.id === ALL_OFF);
     if (ao.follow) ao.do = allOffDefault();
     return st.scenarios;
+  }
+  /* Scenarios saved by the old editor (before 2026-12-04) said a sensor's value in one word per direction
+     (“above” = warmer than, “humid” = more humid than …) and kept two fixed climate conditions. Rewrite them once
+     into the one-metric form, so they keep running and read right. */
+  const OLD_EV = { climate: { above: ['t', 'above'], below: ['t', 'below'], humid: ['h', 'above'], dry: ['h', 'below'] }, meter: { above: ['kw', 'above'] } };
+  const OLD_ST = { climate: { warm: ['t', 'above', 25], cold: ['t', 'below', 18] } };
+  function migrate(x) {
+    (x.when || []).forEach((t) => { const d = t.k === 'dev' && !t.m && dev(t.id), o = d && (OLD_EV[d.type] || {})[t.ev]; if (o) { t.m = o[0]; t.ev = o[1]; } });
+    if (x.close && x.close.when) { const t = x.close.when, d = t.k === 'dev' && !t.m && dev(t.id), o = d && (OLD_EV[d.type] || {})[t.ev]; if (o) { t.m = o[0]; t.ev = o[1]; } }
+    (x.only || []).forEach((c, i) => { const d = c.k === 'state' && dev(c.id), o = d && (OLD_ST[d.type] || {})[c.is]; if (o) x.only[i] = { k: 'value', id: c.id, ch: 0, m: o[0], op: o[1], v: o[2] }; });
   }
   /** "Show on Home Screen": the scene is a tile in the untitled group at the top of Home (older values count as on) */
   const homeOf = (x) => x.home !== false;
@@ -12846,6 +12858,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
     { at: 26, type: 'vibration', preset: 't1' },
     { at: 27, type: 'meter', preset: 'pc321' },
     { at: 28, type: 'ir', preset: 'ufo' },
+    { at: 29, type: 'remote', preset: 'tuya4' },
   ];
   if (window.SAMO_EDITION && window.SAMO_EDITION.types) {   // edition build: only its device types
     for (let i = DISCOVERY.length - 1; i >= 0; i--) if (!window.SAMO_EDITION.types.includes(DISCOVERY[i].type)) DISCOVERY.splice(i, 1);
@@ -12981,7 +12994,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
 
 },
 "scenarios.html": function () {
-/* VARIANT "logic" — Scenarios page (fork of js/pages/scenarios.js). Differences: “+” opens the builder at once
+/* Scenarios page (main since 2026-12-04; built first as the “logic” variant). New here: “+” opens the builder at once
    (How it starts is its first step), and a Buttons section: every wall switch that reports presses gets one card
    that opens buttons.html — one key at a time, three presses, instead of a long list.
    Original notes — Scenarios page, the second tab:
@@ -13076,7 +13089,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
 
 },
 "scenario.html": function () {
-/* VARIANT "logic" — scenario editor (fork of js/pages/scenario-edit.js; the main editor is untouched).
+/* Scenario editor (main since 2026-12-04; built first as the “logic” variant).
    Concept Logic Builder v2: one rule, three layers, each step shows up only once the one before it is done:
      1 How it starts   — I tap it | Automatically (the only place a scene vs an automation is decided)
      2 Trigger         — any one starts it (OR)         · Only if — all must hold (AND), else skipped + logged why
@@ -13699,7 +13712,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
 
 },
 "buttons.html": function () {
-/* VARIANT "logic" — Buttons page (buttons.html?id=…): what each press of a wall switch does.
+/* Buttons page (buttons.html?id=…): what each press of a wall switch does.
    User, 2026-12-03: giving actions to a 3-key switch became one long list — “Right · 1 click, Right · 2 clicks, …”.
    One row per button (“Left button · Main lights — Twice: Movie time”); tapping it opens that button's presses
    (Press once / twice / Hold) with what each does or “Nothing”. (Tried first: a drawn switch — “strange”; a card per
