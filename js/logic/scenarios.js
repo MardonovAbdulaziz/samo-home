@@ -690,6 +690,13 @@ const Scenarios = (() => {
       return `<button class="cell ${hit(p[0]) ? 'rm-hit' : ''}" data-action="px-press" data-ch="${ch}" data-v="${p[0]}"><span class="cell-main"><span class="cell-title" style="display:block">${PRESS_TITLE[p[0]]}</span>${n ? `<span class="cell-sub" style="display:block">${esc(n)}</span>` : ''}</span>
         <span class="cell-value ${u.length ? 'lg-set' : ''}">${esc(u.length ? doesOf(u[0]) + (u.length > 1 ? ` +${u.length - 1}` : '') : 'Nothing')}</span>${icon('chevron-right', 'chev')}</button>`; }).join('');
   }
+  /** Go back to a previous sheet from an onClose (× / tap outside): keep the sheet up and swap its content in place,
+      so it reads as “back”, not as close + open (used by the editor and the press sheets) */
+  function sheetBack(open) {
+    const el = document.getElementById('sheet'), bg = document.getElementById('sheetBg');
+    if (el) el.classList.add('open'); if (bg) bg.classList.add('open');
+    open();
+  }
   /** wire the rows: a press that does something opens its scenario; an empty one offers your scenes or the builder.
       ctx = { d, title(ch), from ('device' | 'buttons'), note?, redraw } */
   function bindPresses(ctx) {
@@ -697,23 +704,26 @@ const Scenarios = (() => {
     const pick = (ch, v) => {
       const u = pressUsers(d.id, ch, v);
       if (u.length) { UI.go(`scenario.html?id=${u[0].id}&from=${ctx.from}&dev=${d.id}`); return; }
-      const scenes = list().filter((x) => x.manual && !x.sys), t = ctx.title(ch);
-      UI.sheet({ title: `${t ? t + ' · ' : ''}${PRESS_TITLE[v].toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()), render: () =>
+      const scenes = list().filter((x) => x.manual && !x.sys), t = ctx.title(ch), back = fromKey === ch ? () => openKey(ch) : null;
+      fromKey = null;
+      UI.sheet({ onClose: () => { if (!closingAll && back) sheetBack(back); }, title: `${t ? t + ' · ' : ''}${PRESS_TITLE[v].toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()), render: () =>
         (scenes.length ? UI.group('Run a scene', scenes.map((x) => `<button class="cell" data-action="px-run" data-ch="${ch}" data-v="${v}" data-sid="${x.id}"><span class="cell-icon">${ic(x.icon, 'icon')}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(x.name)}</span><span class="cell-sub" style="display:block">${esc(summary(x))}</span></span></button>`).join('')) : '')
         + UI.group('', `<button class="cell" data-action="px-other" data-ch="${ch}" data-v="${v}"><span class="cell-icon">${icon('plus-small', 'icon')}</span><span class="cell-main cell-title">Something else…</span>${icon('chevron-right', 'chev')}</button>`) });
     };
+    let fromKey = null, closingAll = false;   // the button sheet the press came from (× on the next sheet goes back to it)
+    const openKey = (k) => { UI.sheet({ title: ctx.title(k) || d.name, onClose: () => { fromKey = null; }, render: () => `<div class="list">${pressRowsHTML(d, k, (v) => (ctx.note ? ctx.note(k, v) : ''))}</div>` }); fromKey = k; };
     UI.on({
-      'px-key': ({ ch }) => { const k = +ch; UI.sheet({ title: ctx.title(k) || d.name, render: () => `<div class="list">${pressRowsHTML(d, k, (v) => (ctx.note ? ctx.note(k, v) : ''))}</div>` }); },
+      'px-key': ({ ch }) => openKey(+ch),
       'px-press': ({ ch, v }) => pick(+ch, v),
       'px-run': ({ ch, v, sid }) => {
         const t = ctx.title(+ch), sc = get(sid);
         upsert({ id: Store.uid('s'), name: `${t || d.name.replace(/ [rs]$/, '')} · ${PRESS_TITLE[v].toLowerCase()}`, icon: 'hand-stop', manual: false, on: true, when: [{ k: 'dev', id: d.id, ch: +ch, ev: 'press', v }], only: [], do: [{ k: 'run', sid }], log: [] });
-        UI.closeSheet(); ctx.redraw(); UI.toast(`${PRESS_TITLE[v]} → ${sc.name}`); UI.haptic('success');
+        closingAll = true; UI.closeSheet(); closingAll = false; ctx.redraw(); UI.toast(`${PRESS_TITLE[v]} → ${sc.name}`); UI.haptic('success');
       },
       'px-other': ({ ch, v }) => UI.go(`scenario.html?new=auto&press=${d.id}:${ch}:${v}&from=${ctx.from}&dev=${d.id}`),
     });
   }
-  return { PRESS_TITLE, pressSummary, pressRowsHTML, bindPresses, keysOf, pressesOf, pressPhrase, isRemote, METRIC, OPS, PRESS, metricsOf, valText, hasButtons, keyName, devName, pressWord, pressUsers, closeWhenText, closeText, armClose, tilesOf,
+  return { sheetBack, PRESS_TITLE, pressSummary, pressRowsHTML, bindPresses, keysOf, pressesOf, pressPhrase, isRemote, METRIC, OPS, PRESS, metricsOf, valText, hasButtons, keyName, devName, pressWord, pressUsers, closeWhenText, closeText, armClose, tilesOf,
     SUN, DAY, ALL, CAP, cap, pickable, sig, nameOf, iconOf, evOf, findIn,
     backWord, triggerText, condText, actionText, sentence, summary, daysText, list, get, upsert, remove, ideas, builtIn, fire, runScene, isRunning, tapScene, ringHTML, statusText, isBusy, tileHTML, ic, EMOJI, homeOf, ALL_OFF, presence, warnings, next, start, condOk, whyNot };
 })();

@@ -79,6 +79,23 @@ const SHOTS = process.env.SHOTS || '';
   await click('[data-action="trig-done"]', 500);
   ok('trigger saved as one metric', (await txt('[data-key="l-when"] .scn-row .cell-title')) === 'Humidity rises above 70 %' && (await txt('[data-key="l-when"] .scn-row .cell-sub')) === 'Bedroom sensor', await txt('[data-key="l-when"] .scn-row'));
   ok('now Only if and Then do show', (await has('[data-key="h-only"]')) && (await has('[data-key="h-do"]')));
+  await click('[data-action="trig"][data-i="0"]', 500); await click('#sheet [data-action="sheet-close"]', 500);
+  ok('editing a saved row: × just closes (it wasn’t opened from a list)', !(await ev(() => document.getElementById('sheet').classList.contains('open'))));
+
+  // × on a sheet opened from a list goes BACK to that list (no close / reopen); Done closes everything
+  const sheetState = () => ev(() => ({ open: document.getElementById('sheet').classList.contains('open'), title: (document.querySelector('#sheet .sheet-title') || {}).textContent }));
+  await click('[data-action="trig-add"]', 500); await click(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:t"]`, 500);
+  await click('#sheet [data-action="sheet-close"]', 30);
+  const bk1 = await sheetState(); await sl(400); const bk2 = await sheetState();
+  ok('× on Temperature → back to “Add a trigger”, the sheet never closes in between', bk1.open && bk2.open && bk2.title === 'Add a trigger', JSON.stringify([bk1, bk2]));
+  await click(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:t"]`, 500);
+  await click('#sheetBg', 400);
+  ok('a tap outside does the same (back to the list)', (await sheetState()).title === 'Add a trigger' && (await sheetState()).open);
+  await click('#sheet [data-action="sheet-close"]', 500);
+  ok('× on the list itself closes it', !(await sheetState()).open);
+  await click('[data-action="trig-add"]', 500); await click('[data-action="t-time"]', 500); await click('#sheet [data-action="sheet-close"]', 400);
+  ok('…also from “At a time”', (await sheetState()).title === 'Add a trigger');
+  await click('#sheet [data-action="sheet-close"]', 500);
 
   // the wall switch: one row for its buttons; the sheet = one card per button (Apple Home / IKEA), no drawing
   const sw = await id('Kitchen switch');
@@ -106,6 +123,9 @@ const SHOTS = process.env.SHOTS || '';
   // Then do: light → Keep last setting | Customize; then Close the loop
   const hall = await id('Hall light'), lamp = await id('Living room light');
   await click('[data-action="act-add"]', 500); await click(`[data-action="a-dev-pick"][data-id="${lamp}"]`, 500);
+  await click('#sheet [data-action="sheet-close"]', 400);
+  ok('× on a device action → back to “Add an action”', (await sheetState()).title === 'Add an action' && (await sheetState()).open);
+  await click(`[data-action="a-dev-pick"][data-id="${lamp}"]`, 500);
   ok('light action: the main editor’s switch “Set brightness and colour” (off = as it was last time)', (await has('.sheet [data-action="do-set"][aria-checked="false"]')) && /as it was last time/.test(await txt('.sheet [data-action="do-set"]')) && !(await has('.sheet [data-action="do-keep"]')));
   await click('[data-action="act-done"]', 500);
   ok('Close the loop appears once a device is in Then do', await has('[data-action="close-add"]'));
@@ -151,6 +171,9 @@ const SHOTS = process.env.SHOTS || '';
   ok('Right button → its presses (Twice → Movie time, “Also switches Extractor fan”)', (await count('.sheet [data-action="px-press"]')) === 3 && (await txt('.sheet [data-action="px-press"][data-v="double"] .cell-value')) === 'Movie time' && /Also switches Extractor fan/.test(await txt('.sheet [data-action="px-press"][data-v="single"]')));
   await ev(() => UI.closeSheet()); await sl(400);
   await click('[data-action="px-key"][data-ch="0"]', 500); await click('.sheet [data-action="px-press"][data-v="hold"]', 500);
+  await click('#sheet [data-action="sheet-close"]', 400);
+  ok('Buttons page: × on “run a scene” → back to that button’s presses', (await sheetState()).open && (await sheetState()).title === 'Left button · Main lights');
+  await click('.sheet [data-action="px-press"][data-v="hold"]', 500);
   ok('an empty press: run a scene, or something else', (await has('.sheet [data-action="px-run"][data-sid="s-movie"]')) && (await has('.sheet [data-action="px-other"]')));
   await click('.sheet [data-action="px-run"][data-sid="s-movie"]', 600);
   ok('Left · Hold → Movie time (saved as an automation)', /Hold: Movie time/.test(await txt('[data-action="px-key"][data-ch="0"]')) && (await ev(() => Scenarios.pressUsers(Store.state.devices.find((d) => d.name === 'Kitchen switch').id, 0, 'hold').length)) === 1);

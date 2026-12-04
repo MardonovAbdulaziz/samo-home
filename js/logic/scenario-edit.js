@@ -143,23 +143,35 @@
   const repWord = (days) => ({ all: 'Every day', wd: 'Weekdays', we: 'Weekends' }[repKind(days)] || days.map((d) => DAYNAME[d].slice(0, 3)).join(', '));
   const repeatCard = (x, title = 'Repeat') => `<div class="list-header">${title}</div><div class="list"><div class="cell scn-days" role="group" aria-label="${title}">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<button class="scn-day" data-action="rep-day" data-d="${d}" aria-pressed="${x.days.includes(d)}" aria-label="${DAYNAME[d]}">${DAYNAME[d][0]}</button>`).join('')}</div></div>
     <div class="list-footer" data-out="rep">${repWord(x.days)}</div>`;
+  /* ---------- Sheet history (user, 2026-12-04: “× on an inner sheet doesn't go back to the trigger / action sheet —
+     the user has to start over; a rough UX bug”). A sheet opened FROM a list sheet (Add a trigger → Temperature)
+     goes back to that list on × or a tap outside; the sheet stays up and only its content changes (no close / reopen).
+     Done and Remove still close everything. ---------- */
+  let onList = null, backSheet = null, closingAll = false;
+  function showList(fn, cfg) { onList = fn; backSheet = null; return UI.sheet(Object.assign({}, cfg, { onClose: () => { onList = null; } })); }
+  function showDetail(cfg) {
+    if (onList) { backSheet = onList; onList = null; }   // opened from the list on screen → remember it
+    const back = backSheet;
+    return UI.sheet(Object.assign({}, cfg, { onClose: () => { backSheet = null; if (closingAll || !back) return; sh = null; SC.sheetBack(back); } }));
+  }
+  function closeAll() { closingAll = true; onList = null; backSheet = null; UI.closeSheet(); closingAll = false; }
   let sh = null;   // the open sheet's draft: { kind, i, x }
   const reopen = () => sh && sh.open && sh.open();
 
   /* ---------- Trigger ---------- */
   function trigChooser() {
-    UI.sheet({ title: 'Add a trigger', render: () => UI.group('',
+    showList(trigChooser, { title: 'Add a trigger', render: () => UI.group('',
       choice('t-time', 'clock', 'At a time', 'e.g. 07:30 on weekdays') +
       choice('t-sun', 'sunrise', 'At sunrise or sunset', 'Moves with the seasons by itself')) + deviceList('ev', 't-dev-pick') });
   }
   function timeSheet(kind, i, x, title) {
-    sh = { kind, i, x, open: () => UI.sheet({ title, render: () => `<div class="pad">${clockWheels(x.at, 'h', 'm')}</div>${repeatCard(x)}`, footer: done(kind, i != null), onMount: (el) => bindClock(el, x, 'at', 'h', 'm') }) };
+    sh = { kind, i, x, open: () => showDetail({ title, render: () => `<div class="pad">${clockWheels(x.at, 'h', 'm')}</div>${repeatCard(x)}`, footer: done(kind, i != null), onMount: (el) => bindClock(el, x, 'at', 'h', 'm') }) };
     reopen();
   }
   function trigTime(i) { timeSheet('trig', i, i != null ? clone(s.when[i]) : { k: 'time', at: '07:30', days: [1, 2, 3, 4, 5] }, 'At a time'); }
   function trigSun(i) {
     const t = i != null ? clone(s.when[i]) : { k: 'sun', ev: 'sunset', off: 0 };
-    sh = { kind: 'trig', i, x: t, open: () => UI.sheet({ title: 'Sunrise or sunset', render: () => `<div class="list">${Kit.radio('sun-ev', t.ev, [['sunrise', 'Sunrise', `Today ${SC.SUN.sunrise}`], ['sunset', 'Sunset', `Today ${SC.SUN.sunset}`]])}</div>
+    sh = { kind: 'trig', i, x: t, open: () => showDetail({ title: 'Sunrise or sunset', render: () => `<div class="list">${Kit.radio('sun-ev', t.ev, [['sunrise', 'Sunrise', `Today ${SC.SUN.sunrise}`], ['sunset', 'Sunset', `Today ${SC.SUN.sunset}`]])}</div>
         <div class="list" style="margin-top:16px"><div class="cell"><span class="cell-main cell-title">${t.off ? `${Math.abs(t.off)} min ${t.off < 0 ? 'before' : 'after'}` : 'Exactly at it'}</span>${Kit.stepper('sun-off', 'off', t.off ? `${t.off > 0 ? '+' : '−'}${Math.abs(t.off)}` : '0', t.off <= -60, t.off >= 60)}</div></div>`, footer: done('trig', i != null) }) };
     reopen();
   }
@@ -218,7 +230,7 @@
     }
     // the ruler follows the finger (or the mouse) without a re-render; the big number follows the value
     const onMount = (el) => bindRuler(el, (v) => { sh.x.v = v; });
-    sh = { kind: role, i, x: x1, d, role, list, opKey, ui: { open: '' }, open: () => UI.sheet({ title, sub: p0.startsWith('m:') ? esc(SC.devName(id)) : '', render: body, footer: () => done(role, i != null), onMount }) };
+    sh = { kind: role, i, x: x1, d, role, list, opKey, ui: { open: '' }, open: () => showDetail({ title, sub: p0.startsWith('m:') ? esc(SC.devName(id)) : '', render: body, footer: () => done(role, i != null), onMount }) };
     reopen();
   }
   /* ---------- A sideways ruler for a measured value (like a scale's ruler: ticks scroll under a fixed needle) ----------
@@ -265,11 +277,11 @@
 
   /* ---------- Only if ---------- */
   function condChooser() {
-    UI.sheet({ title: 'Add a condition', render: () => UI.group('', choice('c-days', 'clock', 'Days of the week', 'e.g. only on weekdays')) + deviceList('st', 'c-dev-pick') });
+    showList(condChooser, { title: 'Add a condition', render: () => UI.group('', choice('c-days', 'clock', 'Days of the week', 'e.g. only on weekdays')) + deviceList('st', 'c-dev-pick') });
   }
   function condDays(i) {
     const c = i != null ? clone(s.only[i]) : { k: 'days', days: [1, 2, 3, 4, 5] };
-    sh = { kind: 'cond', i, x: c, open: () => UI.sheet({ title: 'Days of the week', render: () => repeatCard(c, 'Only on').replace('<div class="list-header">Only on</div>', ''), footer: done('cond', i != null) }) };
+    sh = { kind: 'cond', i, x: c, open: () => showDetail({ title: 'Days of the week', render: () => repeatCard(c, 'Only on').replace('<div class="list-header">Only on</div>', ''), footer: done('cond', i != null) }) };
     reopen();
   }
   function openCond(i) { const c = s.only[i]; if (c.k === 'days') condDays(i); else devSheet('cond', c.id, c.ch || 0, i, clone(c)); }
@@ -278,7 +290,7 @@
   function actChooser() {
     // a scene can't run another scene (doc: “A scene can’t run another scene”) — only an automation can
     const scenes = s.manual ? [] : SC.list().filter((x) => x.manual && x.id !== s.id && !x.sys);
-    UI.sheet({ title: 'Add an action', render: () => UI.group('',
+    showList(actChooser, { title: 'Add an action', render: () => UI.group('',
       choice('a-notify', 'notification-bell', 'Send a notification', 'To your phone or the whole family') +
       (scenes.length ? choice('a-run', 'tab-scenarios', 'Run a scene', scenes.map((x) => x.name).slice(0, 3).join(', ')) : '')) + deviceList('act', 'a-dev-pick') });
   }
@@ -320,7 +332,7 @@
       if (lc.fx.length) body += valueRow('fx', 'Effect', a.fx ? (lc.fx.find((x) => x[0] === a.fx) || [])[1] : 'None');
       return h + UI.collapse(on, body) + '</div>';
     }
-    sh = { kind: target, i, x: a, open: () => UI.sheet({ title: SC.nameOf(id, ch), render: () => {
+    sh = { kind: target, i, x: a, open: () => showDetail({ title: SC.nameOf(id, ch), render: () => {
       const cur = SC.findIn(acts, a.to) || {};
       const blocked = acts.filter((x) => x.manualOnly && !s.manual);
       const shown = acts.filter((x) => !(x.manualOnly && !s.manual));
@@ -356,14 +368,14 @@
   }
   function actNotify(i) {
     const a = i != null ? clone(s.do[i]) : { k: 'notify', text: s.manual ? `${s.name} is done` : '', critical: false };
-    sh = { kind: 'act', i, x: a, open: () => UI.sheet({ title: 'Send a notification', render: () => `<label class="field"><span class="field-label">Message</span><input data-f="text" value="${esc(a.text)}" maxlength="80" placeholder="e.g. The front door is open" autocomplete="off"></label>
+    sh = { kind: 'act', i, x: a, open: () => showDetail({ title: 'Send a notification', render: () => `<label class="field"><span class="field-label">Message</span><input data-f="text" value="${esc(a.text)}" maxlength="80" placeholder="e.g. The front door is open" autocomplete="off"></label>
       <div class="list" style="margin-top:16px">${Kit.sw('nt-crit', 'c', 'Urgent alert to everyone', 'Rings even on silent phones — for leaks, smoke, break-ins', a.critical)}</div>`, footer: done('act', i != null), onMount: (el) => { const inp = el.querySelector('[data-f="text"]'); inp.addEventListener('input', () => { a.text = inp.value; }); } }) };
     reopen();
   }
   function actRun(i) {
     const scenes = SC.list().filter((x) => x.manual && x.id !== s.id && !x.sys);
     const a = i != null ? clone(s.do[i]) : { k: 'run', sid: (scenes[0] || {}).id };
-    sh = { kind: 'act', i, x: a, open: () => UI.sheet({ title: 'Run a scene', render: () => `<div class="list">${Kit.radio('run-pick', a.sid, scenes.map((x) => [x.id, x.name, `${x.do.length} actions`]))}</div>`, footer: done('act', i != null) }) };
+    sh = { kind: 'act', i, x: a, open: () => showDetail({ title: 'Run a scene', render: () => `<div class="list">${Kit.radio('run-pick', a.sid, scenes.map((x) => [x.id, x.name, `${x.do.length} actions`]))}</div>`, footer: done('act', i != null) }) };
     reopen();
   }
   function openAct(i) { const a = s.do[i]; if (a.k === 'dev') actDeviceDo(a.id, a.ch, i); else if (a.k === 'notify') actNotify(i); else actRun(i); }
@@ -376,7 +388,7 @@
       if (t.ev === 'press') return 'e.g. the same button is pressed again';
       const o = SC.findIn(SC.cap(Store.device(t.id)).ev, OPPOSITE[t.ev]); return o ? `e.g. ${SC.nameOf(t.id, t.ch)} ${typeof o.s === 'function' ? o.s(5) : o.s}` : '';
     };
-    UI.sheet({ title: 'Close the loop', render: () => UI.group('When does it go back?',
+    showList(closeAdd, { title: 'Close the loop', render: () => UI.group('When does it go back?',
       devTrigs.map((t) => choice('cl-dev', t.m ? ({ t: 'temperature', h: 'dev-drop', kw: 'bolt' })[t.m] : SC.iconOf(t.id, t.ch), t.m ? `When ${M(t.m).noun} changes back` : `When ${SC.devName(t.id)} changes back`, example(t), `data-id="${t.id}" data-ch="${t.ch || 0}"`)).join('') +
       choice('cl-time', 'clock', 'At a time', 'e.g. on at 07:00 → off at 09:00') +
       choice('cl-after', 'hourglass', 'After a while', 'e.g. motion → light on → off 5 min later')) + '<div class="list-footer">Next you choose what goes back — only devices this scenario changes.</div>' });
@@ -391,7 +403,7 @@
   const AFTERS = [1, 5, 15, 30, 60, 120];
   function closeAfter(i) {
     const x = i != null ? clone(s.close.when) : { k: 'after', min: 5 };
-    sh = { kind: 'cwhen', i, x, open: () => UI.sheet({ title: 'Go back after', render: () => `<div class="pad scn-after"><div class="tw">${UI.wheelHTML('ah', 23, Math.floor(x.min / 60), 'h')}${UI.wheelHTML('am', 59, Math.round(x.min % 60), 'min')}</div>
+    sh = { kind: 'cwhen', i, x, open: () => showDetail({ title: 'Go back after', render: () => `<div class="pad scn-after"><div class="tw">${UI.wheelHTML('ah', 23, Math.floor(x.min / 60), 'h')}${UI.wheelHTML('am', 59, Math.round(x.min % 60), 'min')}</div>
         <div class="chips scn-after-chips">${AFTERS.map((b) => `<button class="chip" data-action="cl-after-v" data-v="${b}" aria-pressed="${b === x.min}">${SC.backWord(b)}</button>`).join('')}</div></div>
         <div class="list-footer">Counts again from every run — while there is motion, the light stays on.</div>`, footer: done('cwhen', i != null),
       onMount: (el) => UI.bindWheels(el.querySelector('.scn-after'), (k) => (k === 'ah' ? Math.floor(x.min / 60) : Math.round(x.min % 60)), (k, v) => {
@@ -403,7 +415,7 @@
   function openCloseWhen() { const w = s.close.when; if (w.k === 'time') closeTime('w'); else if (w.k === 'after') closeAfter('w'); else devSheet('cwhen', w.id, w.ch || 0, 'w', clone(w)); }
   function closeDevList() {
     const L = ownDevs().filter((a) => !s.close.do.some((x) => x.id === a.id && (x.ch || 0) === (a.ch || 0)));
-    UI.sheet({ title: 'What goes back?', render: () => UI.group('This scenario’s devices', L.map((a) => choice('cdo-pick', SC.iconOf(a.id, a.ch), SC.nameOf(a.id, a.ch), `Now it does: ${SC.actionText(a)}`, `data-id="${a.id}" data-ch="${a.ch || 0}"`)).join('')) });
+    showList(closeDevList, { title: 'What goes back?', render: () => UI.group('This scenario’s devices', L.map((a) => choice('cdo-pick', SC.iconOf(a.id, a.ch), SC.nameOf(a.id, a.ch), `Now it does: ${SC.actionText(a)}`, `data-id="${a.id}" data-ch="${a.ch || 0}"`)).join('')) });
   }
   const backTo = (a) => (a.to === 'on' ? { to: 'off' } : a.to === 'off' ? { to: 'on' } : a.to === 'pos' ? { to: 'off' } : a.to === 'lock' ? { to: 'lock' } : {});
 
@@ -411,18 +423,18 @@
   function commit(kind) {
     if (kind === 'cwhen') {
       const first = !s.close; if (first) s.close = { when: sh.x, do: [] }; else s.close.when = sh.x;
-      sh = null; UI.closeSheet(); touch();
+      sh = null; closeAll(); touch();
       if (!s.close.do.length) setTimeout(closeDevList, 380);   // the second half of the step: what goes back
       return;
     }
     const L = listOf(kind);
     if (sh.i != null) L[sh.i] = sh.x; else L.push(sh.x);
-    sh = null; UI.closeSheet(); touch();
+    sh = null; closeAll(); touch();
   }
   function removeItem(kind) {
     if (kind === 'cwhen') delete s.close; else listOf(kind).splice(sh.i, 1);
     if (kind === 'act' && s.close) s.close.do = s.close.do.filter((x) => s.do.some((a) => a.k === 'dev' && a.id === x.id && (a.ch || 0) === (x.ch || 0)));
-    sh = null; UI.closeSheet(); touch();
+    sh = null; closeAll(); touch();
   }
 
   /* ---------- actions ---------- */
