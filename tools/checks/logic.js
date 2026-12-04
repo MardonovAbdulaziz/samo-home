@@ -37,7 +37,7 @@ const SHOTS = process.env.SHOTS || '';
   ok('+ opens the builder at once', (await ev(() => window.__ROUTE.page)) === 'scenario.html');
 
   // 1 · How it starts — one row, open on a new scenario; nothing else until it is chosen
-  ok('new: “How it starts ⌄” row, open, its 2 choices as a separate radio card under it (icons, nothing chosen); nothing else yet', (await has('[data-action="start-open"][aria-expanded="true"]')) && (await count('.lg-kinds .option[data-action="start"] .radio')) === 2 && (await count('.lg-kinds .option[aria-checked="true"]')) === 0 && (await count('.lg-kinds .lg-kind-ic svg')) === 2 && (await ev(() => getComputedStyle(document.querySelector('.lg-kinds')).backgroundColor !== 'rgba(0, 0, 0, 0)')) && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-do"]')) && !(await has('.footer-cta.shown')));
+  ok('new: ONE card — “How it starts ⌄” row, open, its 2 choices inside it (icons, nothing chosen); nothing else yet', (await has('[data-action="start-open"][aria-expanded="true"]')) && (await count('.lg-kinds .option[data-action="start"] .radio')) === 2 && (await count('.lg-kinds .option[aria-checked="true"]')) === 0 && (await count('.lg-kinds .lg-kind-ic svg')) === 2 && (await count('[data-key="start"] .lg-kinds .option')) === 2 && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-do"]')) && !(await has('.footer-cta.shown')));
   ok('no hand (“stop”) icon on I tap it', !(await has('[data-key="start"] .icon[data-name="hand-stop"]')) && !(await ev(() => document.querySelector('[data-key="start"]').innerHTML.includes('hand'))));
   await shot('new');
   const h0 = await ev(() => document.querySelector('[data-key="start"]').getBoundingClientRect().height);

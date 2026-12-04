@@ -69,13 +69,13 @@
         <button class="pen" data-action="pick-icon" aria-label="Change icon">${icon('pen', 'icon', 'style="width:20px;height:20px"')}</button></div>
       <div class="field static" role="button" tabindex="0" data-action="rename"><span class="field-label">Scenario Name</span><div class="t-lg">${esc(s.name)}</div></div>`;
     // 1 · How it starts
-    // a row that opens and closes (“How it starts — Automatically ⌄”); the choices open as their own radio CARD under it,
-    // like the sheets' radio cards (user, 2026-12-04). Open on a new scenario until something is chosen.
+    // ONE card: the row “How it starts — Automatically ⌄” and, when open, its two radio choices inside the same card
+    // (user, 2026-12-04). Open on a new scenario until something is chosen.
     // icons from Figma Samo-home Icons: “Scenarios/tap-it” 7296:44856, “Scenarios/Rocket” 7129:386 (grey, never blue)
     const KINDS = [['tap', 'I tap it', 'On Home, or by voice', 'start-tap'], ['auto', 'Automatically', 'At a time, or when a device notices something', 'start-auto']];
-    h += `<div class="list lg-start" data-key="start"><button class="cell scn-disclose" data-action="start-open" aria-expanded="${startOpen}"><span class="cell-main cell-title">How it starts</span><span class="cell-value">${kind ? KINDS.find((k) => k[0] === kind)[1] : 'Choose'}</span>${icon('chevron-down', 'chev')}</button></div>
-      ${UI.collapse(startOpen, `<div class="list lg-kinds" role="radiogroup" aria-label="How it starts">${KINDS.map(([v, l, sub, ic]) => `<button class="option lg-kind" role="radio" aria-checked="${kind === v}" data-action="start" data-v="${v}"><span class="lg-kind-ic">${icon(ic, 'icon')}</span>
-        <span class="option-main"><span class="option-title" style="display:block">${l}</span><span class="option-sub" style="display:block">${sub}</span></span><span class="radio">${icon('radio-on')}</span></button>`).join('')}</div>`)}`;
+    h += `<div class="list lg-start" data-key="start"><button class="cell scn-disclose" data-action="start-open" aria-expanded="${startOpen}"><span class="cell-main cell-title">How it starts</span><span class="cell-value">${kind ? KINDS.find((k) => k[0] === kind)[1] : 'Choose'}</span>${icon('chevron-down', 'chev')}</button>
+      ${UI.collapse(startOpen, `<div class="lg-kinds" role="radiogroup" aria-label="How it starts">${KINDS.map(([v, l, sub, ic]) => `<button class="option lg-kind" role="radio" aria-checked="${kind === v}" data-action="start" data-v="${v}"><span class="lg-kind-ic">${icon(ic, 'icon')}</span>
+        <span class="option-main"><span class="option-title" style="display:block">${l}</span><span class="option-sub" style="display:block">${sub}</span></span><span class="radio">${icon('radio-on')}</span></button>`).join('')}</div>`)}</div>`;
     // 2 · Trigger + Only if
     if (kind === 'auto') {
       h += head('when', 'Trigger') + `<div class="list" data-key="l-when">${s.when.map((t, i) => row('trig', i, tIcon(t), ...trigRow(t))).join('')}${addRow('trig-add', 'Add a trigger')}</div>`
