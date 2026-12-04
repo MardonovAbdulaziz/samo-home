@@ -78,7 +78,7 @@ const Scenarios = (() => {
       case 'smoke': case 'gas': return { alarm: live && t.tone === 'danger' && t.status !== 'Offline' };
       case 'lock': return { locked: st.bolt === 'locked' };
       case 'climate': return { t: typeof st.t === 'number' ? st.t : null, h: typeof st.h === 'number' ? st.h : null };
-      case 'air': return { bad: /^(Moderate|Poor|Unhealthy)/.test(t.status || '') };
+      case 'air': { const o = {}; metricsOf(d).forEach((m) => { o[m] = live && d.v && typeof d.v[m] === 'number' ? d.v[m] : null; }); return o; }
       case 'vibration': return { running: !!st.shaking, shaken: !!st.alarmAt };
       case 'meter': return { kw: kwOf(t.status) };
       default: {
@@ -114,8 +114,9 @@ const Scenarios = (() => {
       act: [{ k: 'lock', label: 'Lock', s: 'lock' }, { k: 'unlock', label: 'Unlock', s: 'unlock', manualOnly: true }],
     },
     climate: { ev: [], st: [] },   // temperature / humidity: METRIC below
-    air: { ev: [{ k: 'bad', label: 'Air gets worse', s: 'says the air got worse', test: rise('bad') }, { k: 'good', label: 'Air is good again', s: 'says the air is good again', test: fall('bad') }],
-      st: [{ k: 'good', label: 'Air is good', s: 'says the air is good', test: (c) => !c.bad }, { k: 'bad', label: 'Air is not good', s: 'says the air is not good', test: (c) => c.bad }] },
+    // CO2 / PM2.5 / VOC / formaldehyde: METRIC below. “Air gets worse” said nothing about WHEN (user, 2026-12-04: “we can't
+    // tell what worse or good means”) — the user picks the value instead, one measurement at a time
+    air: { ev: [], st: [] },
     vibration: {
       ev: [{ k: 'running', label: 'Starts running', s: 'starts running', test: rise('running') }, { k: 'finished', label: 'Finishes', s: 'finishes', test: fall('running') },
         { k: 'shaken', label: 'Is shaken or hit', s: 'is shaken', test: rise('shaken') }],
@@ -129,15 +130,21 @@ const Scenarios = (() => {
     t: { label: 'Temperature', noun: 'the temperature', unit: '°C', min: 0, max: 40, step: 0.5, up: 27, down: 18, fmt: (v) => (+v).toFixed(1) },
     h: { label: 'Humidity', noun: 'the humidity', unit: '%', min: 5, max: 95, step: 5, up: 70, down: 30, fmt: (v) => String(Math.round(v)) },
     kw: { label: 'Power', noun: 'the power use', unit: 'kW', min: 0.5, max: 15, step: 0.5, up: 3, down: 0.5, fmt: (v) => (+v).toFixed(1) },
+    // an air monitor (up = where its own word turns from Good to Moderate — js/devices/air.js STEPS)
+    co2: { label: 'CO2', low: 'CO2', noun: 'CO2', unit: 'ppm', min: 400, max: 3000, step: 50, up: 1000, down: 800, fmt: (v) => String(Math.round(v)) },
+    pm: { label: 'PM2.5', low: 'PM2.5', noun: 'PM2.5 (dust and smoke)', unit: 'µg/m³', min: 0, max: 150, step: 5, up: 25, down: 10, fmt: (v) => String(Math.round(v)) },
+    voc: { label: 'VOC', low: 'VOC', noun: 'the VOC index', unit: '', min: 0, max: 500, step: 10, up: 150, down: 100, fmt: (v) => String(Math.round(v)) },
+    hcho: { label: 'Formaldehyde', short: 'HCHO', noun: 'formaldehyde', unit: 'mg/m³', min: 0, max: 0.5, step: 0.01, up: 0.08, down: 0.03, fmt: (v) => (+v).toFixed(2) },
   };
   const OPS = { above: ['Rises above', 'rises above', 'Is above', 'is above'], below: ['Drops below', 'drops below', 'Is below', 'is below'] };
   function metricsOf(d) {
     if (!d) return [];
     if (d.type === 'climate') return ['t', ...(!d.features || d.features.includes('humidity') ? ['h'] : [])];
     if (d.type === 'meter') return ['kw'];
+    if (d.type === 'air') return ['co2', 'pm', 'voc', 'hcho'].filter((k) => !d.features || d.features.includes(k));
     return [];
   }
-  const valText = (m, v) => `${METRIC[m].fmt(v)}\u00a0${METRIC[m].unit}`;   // no line break inside “27.0 °C”
+  const valText = (m, v) => `${METRIC[m].fmt(v)}${METRIC[m].unit ? `\u00a0${METRIC[m].unit}` : ''}`;   // no line break inside “27.0 °C”
   const measured = (m, op) => ({ k: op, m, s: (v) => `${OPS[op][1]} ${valText(m, v)}`,
     test: (a, b, v) => a[m] != null && b[m] != null && (op === 'above' ? a[m] <= v && b[m] > v : a[m] >= v && b[m] < v) });
   /** Buttons: a wall switch that reports presses (z2m “action”) — one key per channel */
@@ -177,14 +184,16 @@ const Scenarios = (() => {
       · part 'press' — the buttons of a wall switch or remote (one row; the sheet groups the presses per button)
       · part 'ev'    — a channel's own events / states (opens, turns on, …) */
   const METRIC_ICON = { t: 'temperature', h: 'dev-drop', kw: 'bolt' };
+  const lowLabel = (m) => METRIC[m].low || METRIC[m].label.toLowerCase();
   function pickable(role) {
     const out = [];
     for (const d of S().devices) {
       if (d.type === 'hub') continue;
       const c = cap(d), room = Store.roomName(d.roomId), off = d.online === false, dn = d.name.replace(/ [rs]$/, '');
       // a sensor that measures several things is ONE row; its sheet has tabs (Temperature | Humidity) — user, 2026-12-04
-      if ((role === 'ev' || role === 'st') && c.metrics.length) { const sg = sig(d, 0), now = c.metrics.map((m) => (sg[m] != null ? valText(m, sg[m]) : null)).filter(Boolean);
-        out.push({ id: d.id, ch: 0, part: 'm:' + c.metrics[0], name: dn, sub: `${cap1(listJoin(c.metrics.map((m) => METRIC[m].label.toLowerCase())))}${now.length ? ` · now ${now.join(', ')}` : ''}`, room, icon: c.metrics.length > 1 || c.metrics[0] === 't' ? 'dev-temperature' : METRIC_ICON[c.metrics[0]], offline: off }); }
+      if ((role === 'ev' || role === 'st') && c.metrics.length) { const sg = sig(d, 0), now = c.metrics.slice(0, 2).map((m) => (sg[m] != null ? valText(m, sg[m]) : null)).filter(Boolean);
+        out.push({ id: d.id, ch: 0, part: 'm:' + c.metrics[0], name: dn, sub: `${cap1(listJoin(c.metrics.map(lowLabel)))}${now.length ? ` · now ${now.slice(0, d.type === 'air' ? 1 : 2).join(', ')}` : ''}`, room,
+          icon: d.type === 'air' ? 'dev-air' : c.metrics.length > 1 || c.metrics[0] === 't' ? 'dev-temperature' : METRIC_ICON[c.metrics[0]], offline: off }); }
       if (role === 'ev' && c.buttons) {
         const nk = keysOf(d).length - (isRemote(d) && Devices[d.type].PRESETS.find((p) => p.id === d.preset && p.both) ? 1 : 0);
         out.push({ id: d.id, ch: 0, part: 'press', name: isRemote(d) ? dn : `${dn} buttons`, sub: nk > 1 ? `${nk} buttons · press once, twice or hold` : 'Press once, twice or hold', room, icon: DeviceAPI(d).icon(0), offline: off });
@@ -308,7 +317,7 @@ const Scenarios = (() => {
     const st = S();
     if (!st.scenarios) { st.scenarios = (window.SAMO_EDITION && window.SAMO_EDITION.scenarios) ? window.SAMO_EDITION.scenarios(st) : []; Store.save(); }
     if (!st.scenarios.some((x) => x.id === ALL_OFF)) { st.scenarios.unshift({ id: ALL_OFF, sys: true, follow: true, name: 'Turn off all', icon: 'power', manual: true, on: true, home: false, when: [], only: [], do: [], log: [] }); Store.save(); }
-    if (!st.scnV2) { st.scenarios.forEach(migrate); st.scnV2 = true; Store.save(); }
+    if (!st.scnV3) { st.scenarios.forEach(migrate); st.scnV2 = st.scnV3 = true; Store.save(); }   // V3: + the air monitor's words → values
     const ao = st.scenarios.find((x) => x.id === ALL_OFF);
     if (ao.follow) ao.do = allOffDefault();
     return st.scenarios;
@@ -318,10 +327,15 @@ const Scenarios = (() => {
      into the one-metric form, so they keep running and read right. */
   const OLD_EV = { climate: { above: ['t', 'above'], below: ['t', 'below'], humid: ['h', 'above'], dry: ['h', 'below'] }, meter: { above: ['kw', 'above'] } };
   const OLD_ST = { climate: { warm: ['t', 'above', 25], cold: ['t', 'below', 18] } };
+  // an air monitor's old “air gets worse / is good again” → its first measurement crossing the Good → Moderate line
+  const airM = (d) => metricsOf(d)[0];
+  const oldEv = (d, k) => (d.type === 'air' ? airM(d) && ({ bad: [airM(d), 'above'], good: [airM(d), 'below'] })[k] : (OLD_EV[d.type] || {})[k]);
+  const oldSt = (d, k) => (d.type === 'air' ? airM(d) && ({ bad: [airM(d), 'above', METRIC[airM(d)].up], good: [airM(d), 'below', METRIC[airM(d)].up] })[k] : (OLD_ST[d.type] || {})[k]);
   function migrate(x) {
-    (x.when || []).forEach((t) => { const d = t.k === 'dev' && !t.m && dev(t.id), o = d && (OLD_EV[d.type] || {})[t.ev]; if (o) { t.m = o[0]; t.ev = o[1]; } });
-    if (x.close && x.close.when) { const t = x.close.when, d = t.k === 'dev' && !t.m && dev(t.id), o = d && (OLD_EV[d.type] || {})[t.ev]; if (o) { t.m = o[0]; t.ev = o[1]; } }
-    (x.only || []).forEach((c, i) => { const d = c.k === 'state' && dev(c.id), o = d && (OLD_ST[d.type] || {})[c.is]; if (o) x.only[i] = { k: 'value', id: c.id, ch: 0, m: o[0], op: o[1], v: o[2] }; });
+    const ev = (t) => { const d = t.k === 'dev' && !t.m && dev(t.id), o = d && oldEv(d, t.ev); if (o) { t.m = o[0]; t.ev = o[1]; if (typeof t.v !== 'number') t.v = METRIC[o[0]].up; } };
+    (x.when || []).forEach(ev);
+    if (x.close && x.close.when) ev(x.close.when);
+    (x.only || []).forEach((c, i) => { const d = c.k === 'state' && dev(c.id), o = d && oldSt(d, c.is); if (o) x.only[i] = { k: 'value', id: c.id, ch: 0, m: o[0], op: o[1], v: o[2] }; });
   }
   /** "Show on Home Screen": the scene is a tile in the untitled group at the top of Home (older values count as on) */
   const homeOf = (x) => x.home !== false;
@@ -336,6 +350,7 @@ const Scenarios = (() => {
   function ideas(all = false) {
     const door = firstOf((d) => d.type === 'contact'), lock = firstOf((d) => d.type === 'lock'), curtain = firstOf((d) => d.type === 'curtain');
     const lights = lightsAll(), lamp = lights.find((l) => (dev(l.id) || {}).type === 'light') || lights[0], dryer = firstOf((d) => d.type === 'vibration'), climate = firstOf((d) => d.type === 'climate');
+    const airWhen = (a) => { const m = metricsOf(a)[0] || 'co2'; return { k: 'dev', id: a.id, ch: 0, m, ev: 'above', v: METRIC[m].up }; };
     const motion = firstOf((d) => d.type === 'motion'), heater = S().devices.find((d) => d.type === 'relay' && /heater/i.test(d.name)), air = firstOf((d) => d.type === 'air');
     const hall = lights.find((l) => /hall/i.test(nameOf(l.id, l.ch))) || lamp;
     const lampIsLight = (l) => { const d = dev(l.id); return d && d.type === 'light' && Devices.light.sceneCaps(d).color; };
@@ -366,7 +381,7 @@ const Scenarios = (() => {
       motion && lamp && { key: 'nightwalk', title: 'Soft light for night walks', sub: `${motion.name} sees motion at night → light for 2 min`, icon: 'dev-motion',
         make: () => base({ name: 'Night walk', icon: 'dev-motion', when: [{ k: 'dev', id: motion.id, ch: 0, ev: 'motion' }], only: [{ k: 'between', from: '23:00', to: '06:00' }], do: [{ k: 'dev', id: lamp.id, ch: lamp.ch, to: 'on', back: 2 }] }) },
       air && { key: 'air', title: 'Stuffy air', sub: `Tell me when ${air.name} says the air got worse`, icon: 'dev-air',
-        make: () => base({ name: 'Stuffy air', icon: 'dev-air', when: [{ k: 'dev', id: air.id, ch: 0, ev: 'bad' }], do: [{ k: 'notify', text: `${air.name}: open a window` }] }) },
+        make: () => base({ name: 'Stuffy air', icon: 'dev-air', when: [airWhen(air)], do: [{ k: 'notify', text: `${air.name}: open a window` }] }) },
     ].filter(Boolean);
     if (all) return L;
     const used = new Set(list().map((s) => s.idea).filter(Boolean));

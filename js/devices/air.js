@@ -187,6 +187,7 @@ Devices.air = (() => {
     label: 'Air quality', F, PRESETS, GROUPS, create, applyDefaults, defaultName: 'Air quality',
     icon: () => 'dev-air', describe: (p) => `${p.manufacturer} · air quality monitor`,
     historyValue: (d) => (has(d, 'history') ? word(d) : null),
+    level: (k, v) => LV[lv(k, v)],   // the device page's word for one value (the scenario sheet: “Now 690 ppm · Good”)
     homeTiles, page, bindPage, live, settings, bindSettings, about, tick, busy: (d) => Object.keys(d.phys).some((k) => Math.abs(d.phys[k] - d.v[k]) > 0.01) || !!d.sim.people,
     protoPanel, bindProto,
   };

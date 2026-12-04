@@ -19,7 +19,7 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
     const cl = st.devices.find((d) => d.type === 'climate');
     st.scenarios = [{ id: 's-old', name: 'Too warm', icon: 'temperature', manual: false, on: true, when: [{ k: 'dev', id: cl.id, ch: 0, ev: 'above', v: 27 }, { k: 'dev', id: cl.id, ch: 0, ev: 'humid', v: 70 }],
       only: [{ k: 'state', id: cl.id, ch: 0, is: 'cold' }], do: [{ k: 'notify', text: 'Hot' }], log: [] }];
-    delete st.scnV2; Store.save();
+    delete st.scnV3; Store.save();
   });
   await go('scenarios.html');
   const old = await ev(() => Scenarios.get('s-old'));
@@ -37,6 +37,16 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   ok('its settings page: Button names', await ev(() => !!document.querySelector('[data-action="rm-names"]')));
   const sw = await ev(() => (Store.state.devices.find((d) => d.type === 'relay' && Scenarios.hasButtons(d) && Scenarios.keysOf(d).length > 1) || {}).id);
   if (sw) { await go(`buttons.html?id=${sw}`); ok('Buttons page of a wall switch opens', (await ev(() => document.querySelectorAll('[data-action="px-key"]').length)) > 1); }
+  // air monitor (user, 2026-12-04): no “gets worse / good again” words — one measurement at a time, with a value
+  await ev(() => { const st = Store.state; st.scenarios.push({ id: 's-air', name: 'Air', icon: 'dev-air', manual: false, on: true, when: [{ k: 'dev', id: 'd-air', ch: 0, ev: 'bad' }], only: [], do: [{ k: 'notify', text: 'x' }], log: [] }); delete st.scnV3; Store.save(); });
+  await go('scenarios.html');
+  ok('old “air gets worse” → CO2 rises above 1000 ppm', /^When CO2 at Bedroom air rises above 1000\sppm/.test(await ev(() => Scenarios.sentence(Scenarios.get('s-air')))), await ev(() => Scenarios.sentence(Scenarios.get('s-air'))));
+  await go('scenario.html?new=auto');
+  await ev(() => document.querySelector('[data-action="trig-add"]').click()); await sl(500);
+  ok('air monitor row says what it measures', /CO2, PM2\.5 and VOC · now \d+\sppm/.test(await ev(() => document.querySelector('[data-action="t-dev-pick"][data-id="d-air"]').innerText)));
+  await ev(() => document.querySelector('[data-action="t-dev-pick"][data-id="d-air"]').click()); await sl(700);
+  ok('its sheet: CO2 | PM2.5 | VOC tabs, a ruler, “Now … · Excellent”', (await ev(() => [...document.querySelectorAll('#sheet .sheet-tabs button')].map((x) => x.textContent).join('|'))) === 'CO2|PM2.5|VOC'
+    && (await ev(() => !!document.querySelector('#sheet .lg-ruler'))) && /^Now \d+\sppm · [A-Z]/.test(await ev(() => document.querySelector('#sheet .lg-now').textContent)));
   await go('add-device.html'); await sl(400);
   ok('Add device page opens', await ev(() => !!document.querySelector('.screen')));
   ok('no page errors', !errs.length, errs.join(' | '));

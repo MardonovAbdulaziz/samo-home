@@ -233,7 +233,7 @@
         const m = x.m, mm = M(m), now = SC.sig(d, 0)[m], ops = role === 'cond' ? [['above', 'Is above'], ['below', 'Is below']] : [['above', 'Rises above'], ['below', 'Drops below']];
         // the value on a sideways ruler (user, 2026-12-03: the tall wheel took too much room) — scroll it left / right
         return `<div class="list">${Kit.radio('lg-op', x[opKey], ops.map(([v, l]) => [v, l, '']))}</div>${ruler(m, x.v)}
-          <div class="list-footer lg-now">${now != null ? `Now ${esc(SC.valText(m, now))}` : 'No reading yet'}</div>`;
+          <div class="list-footer lg-now">${now != null ? `Now ${esc(SC.valText(m, now))}${d.type === 'air' && Devices.air.level ? ` · ${esc(Devices.air.level(m, now))}` : ''}` : 'No reading yet'}</div>`;
       }
       if (part === 'press') {
         // a table (user's pick, 2026-12-04): rows = buttons, columns = presses — one tap picks the button AND the press.
@@ -263,12 +263,13 @@
     }
     // the ruler follows the finger (or the mouse) without a re-render; the big number follows the value
     const onMount = (el) => bindRuler(el, (v) => { sh.x.v = v; });
-    sh = { kind: role, i, x: x1, d, role, list, opKey, ui: { open: '' }, seenT: ((d.events || [])[0] || {}).t, open: () => showDetail({ title, tabs: tabs ? () => seg('lg-part', 'm:' + sh.x.m, metrics.map((m) => ['m:' + m, M(m).label]), 'lg-tabs') : undefined, sub: tabs ? '' : p0.startsWith('m:') ? esc(SC.devName(id)) : p0 === 'press' ? esc(pressSub(d)) : '', render: body, footer: () => done(role, i != null), onMount }) };
+    sh = { kind: role, i, x: x1, d, role, list, opKey, ui: { open: '' }, seenT: ((d.events || [])[0] || {}).t, open: () => showDetail({ title, tabs: tabs ? () => seg('lg-part', 'm:' + sh.x.m, metrics.map((m) => ['m:' + m, metrics.length > 3 && M(m).short ? M(m).short : M(m).label]), 'lg-tabs') : undefined, sub: tabs ? '' : p0.startsWith('m:') ? esc(SC.devName(id)) : p0 === 'press' ? esc(pressSub(d)) : '', render: body, footer: () => done(role, i != null), onMount }) };
     reopen();
   }
   /* ---------- A sideways ruler for a measured value (like a scale's ruler: ticks scroll under a fixed needle) ----------
      px = space per step, major / label = every how many units a tick is long / numbered. Scroll snaps to a step. */
-  const RULER = { t: { px: 10, major: 1, label: 2 }, h: { px: 14, major: 10, label: 10 }, kw: { px: 12, major: 1, label: 1 } };
+  const RULER = { t: { px: 10, major: 1, label: 2 }, h: { px: 14, major: 10, label: 10 }, kw: { px: 12, major: 1, label: 1 },
+    co2: { px: 12, major: 100, label: 200 }, pm: { px: 12, major: 10, label: 20 }, voc: { px: 12, major: 50, label: 50 }, hcho: { px: 12, major: 0.05, label: 0.1 } };
   function ruler(m, v) {
     const mm = M(m), R = RULER[m], n = Math.round((mm.max - mm.min) / mm.step), on = (x, e) => Math.abs(x / e - Math.round(x / e)) < 1e-6;
     let ticks = '';
