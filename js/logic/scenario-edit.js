@@ -10,7 +10,7 @@
      Hold (Apple Home, IKEA) — chunks of three instead of “Right · 1 click, Right · 2 clicks, …” in one long list.
    No tabs and no drawings (user, 2026-12-03: “the buttons look strange, the two tabs look strange”). */
 (() => {
-  UI.mount({ variant: 'elevated' });
+  UI.mount({ variant: 'elevated', panel: true });   // desktop test panel on the right: press the buttons of a switch / remote
   const esc = UI.esc, P = UI.param, SC = Scenarios;
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -109,6 +109,7 @@
     if (!f) { f = document.createElement('div'); f.className = 'footer-cta scn-save'; UI.phone.appendChild(f); }
     f.classList.toggle('shown', !!showSave);
     UI.patch(f, `<button class="btn btn-primary btn-block" data-action="save" ${showSave ? '' : 'tabindex="-1"'}>${isNew ? 'Add scenario' : 'Save'}</button>`);
+    drawPanel();
   }
   function settingsCard() {
     const rows = [];
@@ -149,14 +150,31 @@
      goes back to that list on × or a tap outside; the sheet stays up and only its content changes (no close / reopen).
      Done and Remove still close everything. ---------- */
   let onList = null, backSheet = null, closingAll = false;
-  function showList(fn, cfg) { onList = fn; backSheet = null; return UI.sheet(Object.assign({}, cfg, { onClose: () => { onList = null; } })); }
+  function showList(fn, cfg) { onList = fn; backSheet = null; const r = UI.sheet(Object.assign({}, cfg, { onClose: () => { onList = null; setTimeout(drawPanel, 0); } })); drawPanel(); return r; }
   function showDetail(cfg) {
     if (onList) { backSheet = onList; onList = null; }   // opened from the list on screen → remember it
     const back = backSheet;
-    return UI.sheet(Object.assign({}, cfg, { onClose: () => { backSheet = null; if (closingAll || !back) return; sh = null; SC.sheetBack(back); } }));
+    const r = UI.sheet(Object.assign({}, cfg, { onClose: () => { backSheet = null; setTimeout(drawPanel, 0); if (closingAll || !back) return; sh = null; SC.sheetBack(back); } }));
+    setTimeout(drawPanel, 0);
+    return r;
   }
   function closeAll() { closingAll = true; onList = null; backSheet = null; UI.closeSheet(); closingAll = false; }
   let sh = null;   // the open sheet's draft: { kind, i, x }
+  /* ---------- Desktop test panel (user, 2026-12-04): press a switch's / remote's buttons as if for real, so a button
+     sheet shows which one was pressed. While a button sheet is open only that device is listed. Not part of the app. */
+  function drawPanel() {
+    const panel = document.getElementById('protoPanel'); if (!panel) return;
+    const one = sh && sh.d && sh.x && sh.x.ev === 'press' && UI.sheetOpen ? sh.d : null;
+    const devs = one ? [one] : Store.state.devices.filter((d) => SC.hasButtons(d));
+    UI.patch(panel, `<div class="pp-title">Press a button</div>
+      <p class="pp-note">Not part of the app. Plays a real press on the device — an open button sheet lights up the one you pressed, and scenarios run as they would.</p>
+      ${devs.map((d) => `<h3>${esc(d.name.replace(/ [rs]$/, ''))}</h3>${SC.keysOf(d).map((k, ch) => `<div class="pp-group">${esc(SC.isRemote(d) ? k : `${keyPos(d.id, ch)} · ${k}`)}</div><div class="pp-row">${SC.pressesOf(d).map((p) => `<button class="pp-btn" data-action="pp-press" data-id="${d.id}" data-ch="${ch}" data-v="${p[0]}">${esc(p[1])}</button>`).join('')}</div>`).join('')}`).join('')}`);
+  }
+  function simPress(id, ch, v) {
+    const d = Store.device(id); if (!d) return;
+    if (Devices[d.type].press) { Devices[d.type].press(d, ch, v); Store.save(); return; }   // no toast: the open sheet itself shows it
+    d.events.unshift({ action: v, ch, t: Date.now() }); d.events.length = Math.min(d.events.length, 20); Store.save();
+  }
   const reopen = () => sh && sh.open && sh.open();
 
   /* ---------- Trigger ---------- */
@@ -507,6 +525,7 @@
       if (x.v === mm.up && v === 'below') x.v = mm.down; else if (x.v === mm.down && v === 'above') x.v = mm.up;   // untouched value → the usual one for that way
       reopen();
     },
+    'pp-press': ({ id, ch, v }) => simPress(id, +ch, v),
     'lg-open': ({ v }) => { sh.ui.open = sh.ui.open === v ? '' : v; reopen(); },
     'lg-pv': ({ v }) => { const [k, p] = v.split('|'); sh.x.ch = +k; sh.x.v = p; sh.hit = null; reopen(); },
     'lg-key': ({ v }) => { sh.x.ch = +v; sh.ui.open = ''; reopen(); },
