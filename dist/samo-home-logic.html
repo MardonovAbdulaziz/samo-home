@@ -2334,7 +2334,9 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 /* step headers: "Only if  optional" */
 .lg-step .lg-opt { margin-left: 6px; font: var(--body-sm); color: var(--label-tertiary); }
 
-/* 1 · How it starts — a section like the others: header + the app's radio card (icons grey) */
+/* 1 · How it starts — a row that opens and closes; its choices open as a separate radio card 8 px under it */
+.lg-start { margin-top: 24px; }
+.collapse-inner > .list.lg-kinds { margin-top: 8px; }
 /* the app strips the card off radio lists on a page (.list:has(> .option)); this one keeps the card, like the
    sheets' radio cards and the other sections on this page (user, 2026-12-04) */
 .list.lg-kinds { background: var(--bg-elevation-1-alt) !important; padding: 4px 16px !important; border-radius: 20px !important; overflow: hidden; }
@@ -13093,7 +13095,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
-  let s, isNew = false, dirty = false;
+  let s, isNew = false, dirty = false, startOpen = false;
   if (P('id')) { const o = SC.get(P('id')); if (!o) { UI.go('scenarios.html'); return; } s = clone(o); }
   else {
     isNew = true;
@@ -13105,6 +13107,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
   }
   s = Object.assign({ when: [], only: [], do: [], on: true, log: [] }, s);
   if (isNew) { s.id = Store.uid('s'); s.log = []; }
+  startOpen = s.manual == null;   // a new “+” scenario starts with its first question open
   const touch = () => { dirty = true; render(); };
 
   /* ---------- words ---------- */
@@ -13146,11 +13149,13 @@ if (typeof Store !== 'undefined') Scenarios.start();
         <button class="pen" data-action="pick-icon" aria-label="Change icon">${icon('pen', 'icon', 'style="width:20px;height:20px"')}</button></div>
       <div class="field static" role="button" tabindex="0" data-action="rename"><span class="field-label">Scenario Name</span><div class="t-lg">${esc(s.name)}</div></div>`;
     // 1 · How it starts
-    // a section like the others (header above, a radio card below — user, 2026-12-04: “as a card, like the sheets”);
+    // a row that opens and closes (“How it starts — Automatically ⌄”); the choices open as their own radio CARD under it,
+    // like the sheets' radio cards (user, 2026-12-04). Open on a new scenario until something is chosen.
     // icons from Figma Samo-home Icons: “Scenarios/tap-it” 7296:44856, “Scenarios/Rocket” 7129:386 (grey, never blue)
     const KINDS = [['tap', 'I tap it', 'On Home, or by voice', 'start-tap'], ['auto', 'Automatically', 'At a time, or when a device notices something', 'start-auto']];
-    h += head('start', 'How it starts') + `<div class="list lg-kinds" role="radiogroup" aria-label="How it starts" data-key="start">${KINDS.map(([v, l, sub, ic]) => `<button class="option lg-kind" role="radio" aria-checked="${kind === v}" data-action="start" data-v="${v}"><span class="lg-kind-ic">${icon(ic, 'icon')}</span>
-      <span class="option-main"><span class="option-title" style="display:block">${l}</span><span class="option-sub" style="display:block">${sub}</span></span><span class="radio">${icon('radio-on')}</span></button>`).join('')}</div>`;
+    h += `<div class="list lg-start" data-key="start"><button class="cell scn-disclose" data-action="start-open" aria-expanded="${startOpen}"><span class="cell-main cell-title">How it starts</span><span class="cell-value">${kind ? KINDS.find((k) => k[0] === kind)[1] : 'Choose'}</span>${icon('chevron-down', 'chev')}</button></div>
+      ${UI.collapse(startOpen, `<div class="list lg-kinds" role="radiogroup" aria-label="How it starts">${KINDS.map(([v, l, sub, ic]) => `<button class="option lg-kind" role="radio" aria-checked="${kind === v}" data-action="start" data-v="${v}"><span class="lg-kind-ic">${icon(ic, 'icon')}</span>
+        <span class="option-main"><span class="option-title" style="display:block">${l}</span><span class="option-sub" style="display:block">${sub}</span></span><span class="radio">${icon('radio-on')}</span></button>`).join('')}</div>`)}`;
     // 2 · Trigger + Only if
     if (kind === 'auto') {
       h += head('when', 'Trigger') + `<div class="list" data-key="l-when">${s.when.map((t, i) => row('trig', i, tIcon(t), ...trigRow(t))).join('')}${addRow('trig-add', 'Add a trigger')}</div>`
@@ -13593,8 +13598,9 @@ if (typeof Store !== 'undefined') Scenarios.start();
     'home-toggle': () => { s.home = s.home === false; touch(); },
     'on-toggle': () => { s.on = s.on === false; touch(); },
     history: () => openHistory(),
+    'start-open': () => { startOpen = !startOpen; render(); },
     start: ({ v }) => {
-      const m = v === 'tap'; if (m === s.manual) return;
+      const m = v === 'tap'; startOpen = false; if (m === s.manual) { render(); return; }
       s.manual = m;
       if (m) s.do = s.do.filter((a) => a.k !== 'run');   // a scene can't run a scene
       touch();

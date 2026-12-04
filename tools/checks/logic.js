@@ -37,14 +37,14 @@ const SHOTS = process.env.SHOTS || '';
   ok('+ opens the builder at once', (await ev(() => window.__ROUTE.page)) === 'scenario.html');
 
   // 1 · How it starts — one row, open on a new scenario; nothing else until it is chosen
-  ok('new: “How it starts” is a section with a radio card (2 choices, icons, nothing chosen); nothing else yet', (await has('[data-key="h-start"]')) && (await count('.lg-kinds .option[data-action="start"] .radio')) === 2 && (await count('.lg-kinds .option[aria-checked="true"]')) === 0 && (await count('.lg-kinds .lg-kind-ic svg')) === 2 && (await ev(() => getComputedStyle(document.querySelector('.lg-kinds')).backgroundColor !== 'rgba(0, 0, 0, 0)')) && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-do"]')) && !(await has('.footer-cta.shown')));
+  ok('new: “How it starts ⌄” row, open, its 2 choices as a separate radio card under it (icons, nothing chosen); nothing else yet', (await has('[data-action="start-open"][aria-expanded="true"]')) && (await count('.lg-kinds .option[data-action="start"] .radio')) === 2 && (await count('.lg-kinds .option[aria-checked="true"]')) === 0 && (await count('.lg-kinds .lg-kind-ic svg')) === 2 && (await ev(() => getComputedStyle(document.querySelector('.lg-kinds')).backgroundColor !== 'rgba(0, 0, 0, 0)')) && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-do"]')) && !(await has('.footer-cta.shown')));
   ok('no hand (“stop”) icon on I tap it', !(await has('[data-key="start"] .icon[data-name="hand-stop"]')) && !(await ev(() => document.querySelector('[data-key="start"]').innerHTML.includes('hand'))));
   await shot('new');
   const h0 = await ev(() => document.querySelector('[data-key="start"]').getBoundingClientRect().height);
   await ev(() => document.querySelector('[data-action="start"][data-v="auto"]').click());
   const ys = []; for (let k = 0; k < 10; k++) { await sl(40); ys.push(await ev(() => { const w = document.querySelector('[data-key="h-when"]'); return w ? Math.round(w.getBoundingClientRect().top) : null; })); }
-  ok('picking: the card stays put and Trigger appears under it — never jumps', ys.every((y, k) => y !== null && Math.abs(y - ys[0]) <= 1), ys.join(','));
-  ok('…the card keeps its height and shows the choice', Math.abs((await ev(() => document.querySelector('[data-key="start"]').getBoundingClientRect().height)) - h0) < 1 && (await has('.lg-kinds .option[data-v="auto"][aria-checked="true"]')));
+  ok('picking: the choices card folds away and Trigger rises with it — never jumps down', ys.every((y, k) => y !== null && (k === 0 || y <= ys[k - 1] + 1)), ys.join(','));
+  ok('…then one row: “How it starts — Automatically”', (await txt('[data-action="start-open"] .cell-value')) === 'Automatically' && (await has('[data-action="start-open"][aria-expanded="false"]')));
   ok('Automatically → Trigger shows, Only if / Then do wait for a trigger', (await has('[data-key="h-when"]')) && !(await has('[data-key="h-only"]')) && !(await has('[data-key="h-do"]')));
   ok('create page: no “Turned on” switch (a new automation is simply on)', !(await has('[data-action="on-toggle"]')));
   ok('Trigger sits right under the How it starts card', await ev(() => { const c = document.querySelector('[data-key="start"]').getBoundingClientRect(), w = document.querySelector('[data-key="h-when"]').getBoundingClientRect(); return Math.abs(w.top - c.bottom) < 1; }));

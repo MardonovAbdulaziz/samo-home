@@ -5,7 +5,9 @@
 /* step headers: "Only if  optional" */
 .lg-step .lg-opt { margin-left: 6px; font: var(--body-sm); color: var(--label-tertiary); }
 
-/* 1 · How it starts — a section like the others: header + the app's radio card (icons grey) */
+/* 1 · How it starts — a row that opens and closes; its choices open as a separate radio card 8 px under it */
+.lg-start { margin-top: 24px; }
+.collapse-inner > .list.lg-kinds { margin-top: 8px; }
 /* the app strips the card off radio lists on a page (.list:has(> .option)); this one keeps the card, like the
    sheets' radio cards and the other sections on this page (user, 2026-12-04) */
 .list.lg-kinds { background: var(--bg-elevation-1-alt) !important; padding: 4px 16px !important; border-radius: 20px !important; overflow: hidden; }
