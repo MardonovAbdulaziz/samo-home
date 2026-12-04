@@ -34,7 +34,11 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   await go(`device.html?id=${rid}`);
   ok('wireless switch page: one row per button', (await ev(() => document.querySelectorAll('[data-action="px-key"]').length)) === 4);
   await go(`device-settings.html?id=${rid}`);
-  ok('its settings page: Button names', await ev(() => !!document.querySelector('[data-action="rm-names"]')));
+  ok('its settings page: the button names in General, one row each', (await ev(() => document.querySelectorAll('[data-action="rm-rename"]').length)) === 4);
+  await ev(() => document.querySelector('[data-action="rm-rename"][data-ch="0"]').click()); await sl(500);
+  await ev(() => { const i = document.querySelector('.sheet input, .prompt input, input'); i.value = 'Movie'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  await ev(() => { const b = [...document.querySelectorAll('button')].find((x) => /^(OK|Save|Done)$/.test(x.textContent.trim())); b && b.click(); }); await sl(600);
+  ok('renaming: “Movie” + “Button 1” on the same row', /Movie\s*Button 1/.test(await ev(() => document.querySelector('[data-action="rm-rename"][data-ch="0"]').innerText)), await ev(() => document.querySelector('[data-action="rm-rename"][data-ch="0"]').innerText));
   const sw = await ev(() => (Store.state.devices.find((d) => d.type === 'relay' && Scenarios.hasButtons(d) && Scenarios.keysOf(d).length > 1) || {}).id);
   if (sw) { await go(`buttons.html?id=${sw}`); ok('Buttons page of a wall switch opens', (await ev(() => document.querySelectorAll('[data-action="px-key"]').length)) > 1); }
   // air monitor (user, 2026-12-04): no “gets worse / good again” words — one measurement at a time, with a value

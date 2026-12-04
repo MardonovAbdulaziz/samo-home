@@ -227,9 +227,7 @@ const SHOTS = process.env.SHOTS || '';
   await click('[data-action="rm-ok"]', 500);
   ok('It’s fine → Calm', (await txt('.ct-word')) === 'Calm');
   await go(`device-settings.html?id=${r4}`); await shot('remote-settings');
-  ok('edit page: Button names, Battery low, Event History', (await has('[data-action="rm-names"]')) && /Battery low/.test(await txt('.screen') || await txt('body')) && (await has('[data-action="rs-history"]')));
-  await click('[data-action="rm-names"]', 500);
-  ok('Button names sheet lists the 4 buttons', (await count('.sheet [data-action="rm-rename"]')) === 4);
+  ok('edit page: the 4 button names right in General, Battery low, Event History', (await count('.screen [data-action="rm-rename"]')) === 4 && /Battery low/.test(await txt('.screen') || await txt('body')) && (await has('[data-action="rs-history"]')));
   await go(`device-settings.html?id=${rk}`);
   ok('knob edit page: What a press does, Turning sensitivity', /What a press does/.test(await txt('body')) && /Turning sensitivity/.test(await txt('body')));
   // a remote in the trigger sheet: a card per button, its own presses

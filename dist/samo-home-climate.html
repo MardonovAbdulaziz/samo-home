@@ -10913,7 +10913,7 @@ Devices.remote = (() => {
     battery: { name: 'Battery', grp: 'Device page', short: 'Coin cell, about 2 years' },
     sos: { name: 'SOS alarm', grp: 'Device page', short: 'A press raises an alarm' },
     tamper: { name: 'Tamper', grp: 'Device page', short: 'Cover opened or pulled off the wall' },
-    keyNames: { name: 'Button names', grp: 'General', app: true, short: 'Call each button what it does', row: (d) => (keys(d).length > 1 ? Kit.row('rm-names', 'n', 'Button names', '') : '') },
+    keyNames: { name: 'Button names', grp: 'General', app: true, short: 'Call each button what it does', row: (d) => (keys(d).length > 1 ? nameRows(d) : '') },
     clickMode: { name: 'Button response', grp: 'Setup', type: 'choice', def: 'multi', short: 'Fast, or more kinds of press',
       opts: [['fast', 'Fast', 'Only a single press — sent at once'], ['multi', 'Once, twice and hold', 'Waits a moment to tell them apart']] },
     operationMode: { name: 'What a press does', grp: 'Setup', type: 'choice', def: 'event', short: 'Scenarios, or lights paired with it',
@@ -11049,20 +11049,19 @@ Devices.remote = (() => {
   }
 
   /* ---------- Settings (the edit page) ---------- */
-  const settings = (d) => Kit.settingsHTML(F, GROUPS, d, { foot: { Setup: has(d, 'operationMode') && S(d, 'operationMode') === 'command' ? 'With “Controls paired lights directly”, presses don’t reach your scenarios.' : '' } });
+  // the buttons' names sit right in General, one row each (user, 2026-12-04 — not behind a “Button names” sheet):
+  // the name, and the button it is when renamed (“Movie · Button 1”); tap to rename
+  const nameRows = (d) => keys(d).map((k, i) => `<button class="cell" data-action="rm-rename" data-ch="${i}"><span class="cell-main cell-title">${esc(k)}</span>${P(d).keys[i] === k ? '' : `<span class="cell-value">${esc(P(d).keys[i])}</span>`}${icon('chevron-right', 'chev')}</button>`).join('');
+  const settings = (d) => Kit.settingsHTML(F, GROUPS, d, { foot: { General: has(d, 'keyNames') && keys(d).length > 1 ? 'Name each button after what it does — “Movie”, “Lights off”.' : '', Setup: has(d, 'operationMode') && S(d, 'operationMode') === 'command' ? 'With “Controls paired lights directly”, presses don’t reach your scenarios.' : '' } });
   const EV = { press: 'Pressed', sos: 'SOS pressed', ok: 'Marked as fine', tamper: 'Cover opened', offline: 'Stopped answering', battery: 'New battery' };
   function bindSettings(d, ctx) {
     Kit.bindSettings(F, d, ctx);
     const EVd = Object.assign({}, EV, { press: (e) => `${keys(d).length > 1 ? noun(d, e.ch) + ' · ' : ''}${(PAST[e.kind] || 'Pressed').toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()) });
     UI.on({
       'rs-history': () => Kit.historySheet(d, EVd, 'Every press'),
-      'rm-names': () => {
-        const s = UI.sheet({ title: 'Button names', render: () => `<div class="list">${keys(d).map((k, i) => `<button class="cell" data-action="rm-rename" data-ch="${i}"><span class="cell-main cell-title">${esc(k)}</span><span class="cell-value">${esc(P(d).keys[i] === k ? '' : P(d).keys[i])}</span>${icon('chevron-right', 'chev')}</button>`).join('')}</div>
-          <div class="list-footer">Call each button what it does — “Movie”, “Lights off”. The names show on the picture and in your scenarios.</div>` });
-        UI.on({ 'rm-rename': ({ ch }) => UI.prompt({ title: 'Button name', label: P(d).keys[+ch], value: keys(d)[+ch], onOk: (v) => {
-          d.keyNames = keys(d).slice(); d.keyNames[+ch] = (v || '').trim() || P(d).keys[+ch]; Store.save(); s.refresh(); ctx.render();
-        } }) });
-      },
+      'rm-rename': ({ ch }) => UI.prompt({ title: 'Button name', label: P(d).keys[+ch], value: keys(d)[+ch], onOk: (v) => {
+        d.keyNames = keys(d).slice(); d.keyNames[+ch] = (v || '').trim() || P(d).keys[+ch]; Store.save(); ctx.render();
+      } }),
     });
   }
   const about = (d) => [['Buttons', String(P(d).both ? keys(d).length - 1 : keys(d).length)], ['Presses it sends', presses(d).map((k) => KIND[k].replace('Press ', '')).join(', ')]];
