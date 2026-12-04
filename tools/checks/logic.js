@@ -30,7 +30,7 @@ const SHOTS = process.env.SHOTS || '';
 
   // the Scenarios page: examples of every layer + a Buttons section
   ok('seeded: a scene, three automations', (await ev(() => Scenarios.list().filter((s) => !s.sys).map((s) => s.id).join(','))) === 's-movie,s-warm,s-hall,s-btn,s-rm1,s-rm4');
-  ok('Buttons section: the 3-key switch + 4 remote buttons', (await count('[data-action="buttons"]')) === 5 && /3 buttons · 1 of 9 presses/.test(await txt('[data-action="buttons"]')) && /4 buttons · 2 of 12 presses/.test(await txt('[data-key^="sb-"]:nth-child(2)')), await txt('.scn-cards:last-of-type'));
+  ok('Buttons section: the 3-key switch + 4 remote buttons', (await count('[data-action="buttons"]')) === 5 && /3 buttons · 1 of 9 set/.test(await txt('[data-action="buttons"]')) && /4 buttons · 2 of 12 set/.test(await txt('[data-key^="sb-"]:nth-child(2)')), await txt('.scn-cards:last-of-type'));
   ok('card says Close the loop shortly', /back below 25\.0\s°C\.$/.test(await txt('[data-key="sa-s-warm"] .scn-sent')), await txt('[data-key="sa-s-warm"] .scn-sent'));
   await shot('list');
   await click('[data-action="plus"]', 900);

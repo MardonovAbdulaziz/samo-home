@@ -38,14 +38,16 @@
     const nk = remote && Devices[d.type].PRESETS.find((p) => p.id === d.preset && p.both) ? keys.length - 1 : keys.length;
     return `<div class="scn-card" data-key="sb-${d.id}"><button class="scn-card-main" data-action="buttons" data-id="${d.id}">
         <span class="scn-ic">${icon(DeviceAPI(d).icon(0), 'icon')}</span>
-        <span class="scn-txt"><b>${esc(d.name.replace(/ [rs]$/, ''))}</b><span class="scn-sent">${nk > 1 ? `${nk} buttons · ` : ''}${set ? `${set} of ${total} presses do something` : 'Choose what each press does'}</span></span>
+        <span class="scn-txt"><b>${esc(d.name.replace(/ [rs]$/, ''))}</b><span class="scn-sent">${nk > 1 ? `${nk} buttons · ` : ''}${set ? `${set} of ${total} set` : 'Nothing set yet'}</span></span>
       </button>${icon('chevron-right', 'chev')}</div>`;
   }
   function render() {
     const L = Scenarios.list().filter((s) => !s.sys), scenes = L.filter((s) => s.manual), autos = L.filter((s) => !s.manual);
     let h = `<header class="home-header"><h1 class="scn-h1">Scenarios</h1>
         <button class="icon-btn" data-action="plus" aria-label="New scenario">${icon('plus')}</button></header>`;
-    if (!L.length) h += `<div class="ir-empty scn-empty-state" data-key="empty"><h2>No scenarios yet</h2><p>Make several devices work together — with one tap, or by themselves at a time or when a sensor notices something.</p>
+    // the empty state is centred for an empty page; with a Buttons section under it, it sits at the top instead
+    const hasButtons = Store.state.devices.some((d) => Scenarios.hasButtons(d));
+    if (!L.length) h += `<div class="ir-empty scn-empty-state ${hasButtons ? 'with-more' : ''}" data-key="empty"><h2>No scenarios yet</h2><p>Make several devices work together — with one tap, or by themselves at a time or when a sensor notices something.</p>
       <button class="btn btn-opposite btn-block" data-action="new">${icon('plus')}New scenario</button></div>`;
     if (scenes.length) h += `<div class="section-title">Tap to run</div><div class="tile-grid">${scenes.map(Scenarios.tileHTML).join('')}</div>`;
     if (autos.length) h += `<div class="section-title">Automatic</div><div class="scn-cards">${autos.map(autoCard).join('')}</div>`;

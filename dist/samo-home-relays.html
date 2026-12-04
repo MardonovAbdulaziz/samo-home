@@ -2141,6 +2141,7 @@ html[data-bg="10"] .phone.ambient { background: radial-gradient(95% 48% at 50% 2
 .ir-empty .btn + .btn { margin-top: 12px; }
 .scn-empty-state { padding-top: 140px; }
 .scn-empty-state p { max-width: 300px; }
+.scn-empty-state.with-more { padding-top: 32px; }   /* more content follows (Buttons): no 140 px centring gap */
 .scn-name-chev { display: inline-flex; align-items: center; gap: 2px; }
 .scn-name-chev .icon { width: 16px; height: 16px; color: var(--label-secondary); flex-shrink: 0; }
 /* run finished: blue like the rest of the ring (no green) */
@@ -2356,7 +2357,7 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 
 /* A sideways ruler for a measured value (user, 2026-12-03: the tall wheel took too much room): the big number on
    top, ticks scroll left / right under a fixed blue needle and snap to a step; long ticks + numbers on round values. */
-.lg-ruler { margin: 20px 0 0; }
+.lg-ruler { margin: 26px 0 0; }   /* 24 px from the radio card to the number's ink (a separate control) */
 .lg-ruler-val { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
 .lg-ruler-val b { font: 700 40px/44px var(--font); letter-spacing: -0.5px; font-variant-numeric: tabular-nums; color: var(--label-primary); }
 .lg-ruler-val span { font: var(--body-lg); color: var(--label-secondary); }
@@ -13008,14 +13009,16 @@ if (typeof Store !== 'undefined') Scenarios.start();
     const nk = remote && Devices[d.type].PRESETS.find((p) => p.id === d.preset && p.both) ? keys.length - 1 : keys.length;
     return `<div class="scn-card" data-key="sb-${d.id}"><button class="scn-card-main" data-action="buttons" data-id="${d.id}">
         <span class="scn-ic">${icon(DeviceAPI(d).icon(0), 'icon')}</span>
-        <span class="scn-txt"><b>${esc(d.name.replace(/ [rs]$/, ''))}</b><span class="scn-sent">${nk > 1 ? `${nk} buttons · ` : ''}${set ? `${set} of ${total} presses do something` : 'Choose what each press does'}</span></span>
+        <span class="scn-txt"><b>${esc(d.name.replace(/ [rs]$/, ''))}</b><span class="scn-sent">${nk > 1 ? `${nk} buttons · ` : ''}${set ? `${set} of ${total} set` : 'Nothing set yet'}</span></span>
       </button>${icon('chevron-right', 'chev')}</div>`;
   }
   function render() {
     const L = Scenarios.list().filter((s) => !s.sys), scenes = L.filter((s) => s.manual), autos = L.filter((s) => !s.manual);
     let h = `<header class="home-header"><h1 class="scn-h1">Scenarios</h1>
         <button class="icon-btn" data-action="plus" aria-label="New scenario">${icon('plus')}</button></header>`;
-    if (!L.length) h += `<div class="ir-empty scn-empty-state" data-key="empty"><h2>No scenarios yet</h2><p>Make several devices work together — with one tap, or by themselves at a time or when a sensor notices something.</p>
+    // the empty state is centred for an empty page; with a Buttons section under it, it sits at the top instead
+    const hasButtons = Store.state.devices.some((d) => Scenarios.hasButtons(d));
+    if (!L.length) h += `<div class="ir-empty scn-empty-state ${hasButtons ? 'with-more' : ''}" data-key="empty"><h2>No scenarios yet</h2><p>Make several devices work together — with one tap, or by themselves at a time or when a sensor notices something.</p>
       <button class="btn btn-opposite btn-block" data-action="new">${icon('plus')}New scenario</button></div>`;
     if (scenes.length) h += `<div class="section-title">Tap to run</div><div class="tile-grid">${scenes.map(Scenarios.tileHTML).join('')}</div>`;
     if (autos.length) h += `<div class="section-title">Automatic</div><div class="scn-cards">${autos.map(autoCard).join('')}</div>`;

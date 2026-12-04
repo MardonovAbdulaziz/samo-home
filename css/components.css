@@ -1965,6 +1965,7 @@ html[data-bg="10"] .phone.ambient { background: radial-gradient(95% 48% at 50% 2
 .ir-empty .btn + .btn { margin-top: 12px; }
 .scn-empty-state { padding-top: 140px; }
 .scn-empty-state p { max-width: 300px; }
+.scn-empty-state.with-more { padding-top: 32px; }   /* more content follows (Buttons): no 140 px centring gap */
 .scn-name-chev { display: inline-flex; align-items: center; gap: 2px; }
 .scn-name-chev .icon { width: 16px; height: 16px; color: var(--label-secondary); flex-shrink: 0; }
 /* run finished: blue like the rest of the ring (no green) */
@@ -2180,7 +2181,7 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 
 /* A sideways ruler for a measured value (user, 2026-12-03: the tall wheel took too much room): the big number on
    top, ticks scroll left / right under a fixed blue needle and snap to a step; long ticks + numbers on round values. */
-.lg-ruler { margin: 20px 0 0; }
+.lg-ruler { margin: 26px 0 0; }   /* 24 px from the radio card to the number's ink (a separate control) */
 .lg-ruler-val { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
 .lg-ruler-val b { font: 700 40px/44px var(--font); letter-spacing: -0.5px; font-variant-numeric: tabular-nums; color: var(--label-primary); }
 .lg-ruler-val span { font: var(--body-lg); color: var(--label-secondary); }
