@@ -2399,6 +2399,11 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 @keyframes lg-hit { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes lg-ring { 0% { box-shadow: 0 0 0 0 var(--primary); } 100% { box-shadow: 0 0 0 10px transparent; } }
 @media (prefers-reduced-motion: reduce) { .lg-grid-row.hit::before, .lg-cell.hit .radio { animation: none; } }
+/* the sensor sheet's Temperature | Humidity tabs belong to the card under them: 12 px apart (user, 2026-12-04: “closer”;
+   proximity rule 8–12). Only this sheet — other tab sheets (icon picker…) keep their spacing. */
+.sheet .sheet-tabs:has(> .lg-tabs) { padding-bottom: 4px; }
+.sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
+html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 
 </style>
 </head>
