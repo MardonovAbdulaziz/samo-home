@@ -208,7 +208,10 @@
   function blank(role, d, ch, key) {
     const c = SC.cap(d);
     if (key.startsWith('m:')) { const m = key.slice(2); return role === 'cond' ? { k: 'value', id: d.id, ch: 0, m, op: 'above', v: M(m).up } : { k: 'dev', id: d.id, ch: 0, m, ev: 'above', v: M(m).up }; }
-    if (key === 'press') return { k: 'dev', id: d.id, ch: 0, ev: 'press', v: SC.pressesOf(d)[0][0] };
+    if (key === 'press') {   // start on the first press nothing uses yet (not on one another scenario already has)
+      const P = SC.pressesOf(d); for (let k = 0; k < SC.keysOf(d).length; k++) for (const p of P) if (!SC.pressUsers(d.id, k, p[0], s.id).length) return { k: 'dev', id: d.id, ch: k, ev: 'press', v: p[0] };
+      return { k: 'dev', id: d.id, ch: 0, ev: 'press', v: P[0][0] };
+    }
     if (role === 'cond') return { k: 'state', id: d.id, ch, is: c.st[0].k };
     const e = c.ev[0]; return Object.assign({ k: 'dev', id: d.id, ch, ev: e.k }, e.num ? { v: e.num.def } : {});
   }
@@ -236,15 +239,22 @@
         // Press a real button while it's open and its cell lights up and is chosen (Hue / IKEA “press to identify”).
         const K = SC.keysOf(d), P = SC.pressesOf(d), hit = sh.hit && Date.now() - sh.hit.t < 1600 ? sh.hit : null;
         // what to do is said ONCE, under the title (the sheet's sub line, Figma 6696:5310) — not as a footer after the table
-        if (K.length < 2) return `<div class="list">${Kit.radio('lg-press', x.v, P.map((p) => [p[0], PRESS_TITLE[p[0]], '']))}</div>`
+        // a press another scenario already uses (user, 2026-12-04): said before you pick (under the button's name /
+        // the press) and, if you pick it anyway, one line under the table — both will run
+        const usedBy = (k, v) => SC.pressUsers(d.id, k, v, s.id);
+        const doesWord = (x2) => { const r = x2.do.length === 1 && x2.do[0].k === 'run' && SC.get(x2.do[0].sid); return r ? r.name : x2.name; };
+        const taken = usedBy(x.ch || 0, x.v);
+        const warn = taken.length ? `<div class="banner warn lg-used">${icon('round-info')}<div>This press already starts “${esc(doesWord(taken[0]))}”. Both will run.</div></div>` : '';   // .sheet .banner has the gutter
+        if (K.length < 2) return `<div class="list">${Kit.radio('lg-press', x.v, P.map((p) => { const u = usedBy(0, p[0]); return [p[0], PRESS_TITLE[p[0]], u.length ? `Starts “${doesWord(u[0])}”` : '']; }))}</div>${warn}`
           .replace(/(<button class="option)([^>]*data-v="([a-z]+)")/g, (m, a, b, v) => (hit && hit.v === v ? `${a} rm-hit${b}` : m));
-        const label = (k) => { if (SC.isRemote(d)) return [K[k], '']; return [keyPos(d.id, k), SC.nameOf(d.id, k)]; };
+        const used = (k) => P.map((p) => { const u = usedBy(k, p[0]); return u.length ? `${p[1]}: ${doesWord(u[0])}` : ''; }).filter(Boolean).join(' · ');
+        const label = (k) => [SC.isRemote(d) ? K[k] : keyPos(d.id, k), [SC.isRemote(d) ? '' : SC.nameOf(d.id, k), used(k)].filter(Boolean).join(' · ')];
         return `<div class="list lg-grid" role="radiogroup" aria-label="Button and press" style="--cols:${P.length}">
           <div class="lg-grid-row lg-grid-head" aria-hidden="true"><span></span>${P.map((p) => `<span>${esc(p[1])}</span>`).join('')}</div>
           ${K.map((n, k) => { const [t, sub] = label(k);
             return `<div class="lg-grid-row ${hit && hit.ch === k ? 'hit' : ''}"><span class="lg-grid-key"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${P.map((p) => { const on = (x.ch || 0) === k && x.v === p[0];
-              return `<button class="lg-cell ${hit && hit.ch === k && hit.v === p[0] ? 'hit' : ''}" role="radio" aria-checked="${on}" data-action="lg-pv" data-v="${k}|${p[0]}" aria-label="${esc(t)} · ${esc(p[1])}"><span class="radio">${icon('radio-on')}</span></button>`; }).join('')}</div>`; }).join('')}
-        </div>`;
+              return `<button class="lg-cell ${hit && hit.ch === k && hit.v === p[0] ? 'hit' : ''} ${usedBy(k, p[0]).length ? 'used' : ''}" role="radio" aria-checked="${on}" data-action="lg-pv" data-v="${k}|${p[0]}" aria-label="${esc(t)} · ${esc(p[1])}"><span class="radio">${icon('radio-on')}</span></button>`; }).join('')}</div>`; }).join('')}
+        </div>${warn}`;
       }
       const k = role === 'cond' ? 'is' : 'ev', cur = x[k], e = SC.findIn(list, cur);
       return `<div class="list">${Kit.radio('lg-ev', cur, list.map((o) => [o.k, o.label + (o.num ? '…' : ''), '']))}</div>
