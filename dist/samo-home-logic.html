@@ -2334,9 +2334,11 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 /* step headers: "Only if  optional" */
 .lg-step .lg-opt { margin-left: 6px; font: var(--body-sm); color: var(--label-tertiary); }
 
-/* 1 · How it starts — one card: the row, and when open its two radio choices inside it under a line */
+/* 1 · How it starts — a card inside a card (user, 2026-12-04): the outer card holds the row; when open, the two
+   radio choices are an inner card (elevation-2 on elevation-1, like a sheet's card on the sheet) 8 px in from its sides */
 .lg-start { margin-top: 24px; }
-.lg-kinds { border-top: 1px solid var(--separator); }
+.lg-start .scn-disclose { border-bottom: 0; }
+.lg-kinds { margin: 0 -8px 12px; padding: 4px 16px; border-radius: 16px; background: var(--bg-elevation-2); }
 .lg-kinds .option:last-child { border-bottom: 0; }   /* no line under the last row (the app's list rule) */
 .lg-kind-ic { flex: none; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; margin-right: -4px; color: var(--label-secondary); }   /* the app's row icon slot (.cell-icon: 24 px icon in a 28 px box) — lines up with every other list; label/secondary */
 .lg-kind-ic .icon { width: 24px; height: 24px; }
