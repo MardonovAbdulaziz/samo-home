@@ -37,17 +37,17 @@ const SHOTS = process.env.SHOTS || '';
   ok('+ opens the builder at once', (await ev(() => window.__ROUTE.page)) === 'scenario.html');
 
   // 1 · How it starts — one row, open on a new scenario; nothing else until it is chosen
-  ok('new: one “How it starts” row, open with its 2 choices; nothing else yet', (await has('[data-action="start-open"][aria-expanded="true"]')) && (await count('.lg-kinds .option[data-action="start"] .radio')) === 2 && (await count('.lg-kinds .option[aria-checked="true"]')) === 0 && !(await has('.lg-start-card')) && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-do"]')) && !(await has('.footer-cta.shown')));
+  ok('new: “How it starts” is a section with a radio card (2 choices, icons, nothing chosen); nothing else yet', (await has('[data-key="h-start"]')) && (await count('.lg-kinds .option[data-action="start"] .radio')) === 2 && (await count('.lg-kinds .option[aria-checked="true"]')) === 0 && (await count('.lg-kinds .lg-kind-ic svg')) === 2 && (await ev(() => getComputedStyle(document.querySelector('.lg-kinds')).backgroundColor !== 'rgba(0, 0, 0, 0)')) && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-do"]')) && !(await has('.footer-cta.shown')));
   ok('no hand (“stop”) icon on I tap it', !(await has('[data-key="start"] .icon[data-name="hand-stop"]')) && !(await ev(() => document.querySelector('[data-key="start"]').innerHTML.includes('hand'))));
   await shot('new');
   const h0 = await ev(() => document.querySelector('[data-key="start"]').getBoundingClientRect().height);
   await ev(() => document.querySelector('[data-action="start"][data-v="auto"]').click());
   const ys = []; for (let k = 0; k < 10; k++) { await sl(40); ys.push(await ev(() => { const w = document.querySelector('[data-key="h-when"]'); return w ? Math.round(w.getBoundingClientRect().top) : null; })); }
-  ok('picking: the row folds up and Trigger rises with it — never jumps down', ys.every((y, k) => y !== null && (k === 0 || y <= ys[k - 1] + 1)), ys.join(','));
-  ok('…then the row is one line (much smaller than the two cards were) and says “Automatically”', (await ev(() => document.querySelector('[data-key="start"]').getBoundingClientRect().height)) < 80 && h0 > 150 && (await txt('[data-action="start-open"] .cell-value')) === 'Automatically');
+  ok('picking: the card stays put and Trigger appears under it — never jumps', ys.every((y, k) => y !== null && Math.abs(y - ys[0]) <= 1), ys.join(','));
+  ok('…the card keeps its height and shows the choice', Math.abs((await ev(() => document.querySelector('[data-key="start"]').getBoundingClientRect().height)) - h0) < 1 && (await has('.lg-kinds .option[data-v="auto"][aria-checked="true"]')));
   ok('Automatically → Trigger shows, Only if / Then do wait for a trigger', (await has('[data-key="h-when"]')) && !(await has('[data-key="h-only"]')) && !(await has('[data-key="h-do"]')));
   ok('create page: no “Turned on” switch (a new automation is simply on)', !(await has('[data-action="on-toggle"]')));
-  ok('Trigger sits right under the How it starts row', await ev(() => { const c = document.querySelector('[data-key="start"]').getBoundingClientRect(), w = document.querySelector('[data-key="h-when"]').getBoundingClientRect(); return Math.abs(w.top - c.bottom) < 1; }));
+  ok('Trigger sits right under the How it starts card', await ev(() => { const c = document.querySelector('[data-key="start"]').getBoundingClientRect(), w = document.querySelector('[data-key="h-when"]').getBoundingClientRect(); return Math.abs(w.top - c.bottom) < 1; }));
 
   // the sensor: temperature and humidity are two ROWS in the list (Apple Home / Google Home / HA) — no tabs in the sheet
   const sensor = await id('Bedroom climate');
@@ -108,6 +108,7 @@ const SHOTS = process.env.SHOTS || '';
   const sel = () => ev(() => { const c = document.querySelector('.sheet .lg-cell[aria-checked="true"]'); return c ? c.dataset.v : null; });
   const heads = await ev(() => [...document.querySelectorAll('.sheet .lg-grid-head span')].map((x) => x.textContent).join('|'));
   ok('switch sheet: a table — rows Left / Middle / Right (+ their lights), columns Once | Twice | Hold', (await count('.sheet .lg-grid .lg-cell')) === 9 && heads === '|Once|Twice|Hold' && /Left\s*Main lights/.test(await txt('.sheet .lg-grid-row:nth-child(2) .lg-grid-key')) && !(await has('.sheet .scn-disclose')) && !(await has('.sheet .segmented')), heads);
+  ok('no line under the Once / Twice / Hold header', (await ev(() => getComputedStyle(document.querySelector('.sheet .lg-grid-head')).borderBottomWidth)) === '0px');
   ok('…Left · Once chosen to start, with the app’s radio circles', (await sel()) === '0|single' && (await count('.sheet .lg-cell .radio')) === 9);
   ok('what to do is said once, under the title (no footer after the table)', (await txt('#sheet .sheet-sub')) === 'Choose which press starts it, or just press it on the switch.' && !(await has('.sheet .lg-hint')));
   await click('.sheet [data-action="lg-pv"][data-v="1|hold"]');
@@ -187,11 +188,11 @@ const SHOTS = process.env.SHOTS || '';
   ok('Left · Hold → Movie time (saved as an automation)', /Hold: Movie time/.test(await txt('[data-action="px-key"][data-ch="0"]')) && (await ev(() => Scenarios.pressUsers(Store.state.devices.find((d) => d.name === 'Kitchen switch').id, 0, 'hold').length)) === 1);
   await click('[data-action="px-key"][data-ch="0"]', 500); await click('.sheet [data-action="px-press"][data-v="double"]', 500);
   await click('.sheet [data-action="px-other"]', 900);
-  ok('Something else → the builder with that key and press filled in', (await ev(() => window.__ROUTE.page)) === 'scenario.html' && (await txt('[data-key="l-when"] .scn-row .cell-title')) === 'Left button pressed twice' && (await txt('[data-action="start-open"] .cell-value')) === 'Automatically');
+  ok('Something else → the builder with that key and press filled in', (await ev(() => window.__ROUTE.page)) === 'scenario.html' && (await txt('[data-key="l-when"] .scn-row .cell-title')) === 'Left button pressed twice' && (await has('.lg-kinds .option[data-v="auto"][aria-checked="true"]')));
 
   // a scene: no Trigger, no “Run a scene” (a scene can't run a scene), Close the loop after a while
   await go('scenario.html?id=s-movie');
-  ok('scene: I tap it, no Trigger / Only if', (await txt('[data-action="start-open"] .cell-value')) === 'I tap it' && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-only"]')));
+  ok('scene: I tap it, no Trigger / Only if', (await has('.lg-kinds .option[data-v="tap"][aria-checked="true"]')) && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-only"]')));
   await click('[data-action="act-add"]', 500);
   ok('a scene can’t run another scene', !(await has('.sheet [data-action="a-run"]')));
   await ev(() => UI.closeSheet()); await sl(400);

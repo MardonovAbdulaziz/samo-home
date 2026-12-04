@@ -5,9 +5,10 @@
 /* step headers: "Only if  optional" */
 .lg-step .lg-opt { margin-left: 6px; font: var(--body-sm); color: var(--label-tertiary); }
 
-/* 1 · How it starts — one disclosure row; its two choices open in place, each with a one-line hint */
-.lg-start { margin-top: 24px; }
-.lg-kinds { border-top: 1px solid var(--separator); }
+/* 1 · How it starts — a section like the others: header + the app's radio card (icons grey) */
+/* the app strips the card off radio lists on a page (.list:has(> .option)); this one keeps the card, like the
+   sheets' radio cards and the other sections on this page (user, 2026-12-04) */
+.list.lg-kinds { background: var(--bg-elevation-1-alt) !important; padding: 4px 16px !important; border-radius: 20px !important; overflow: hidden; }
 .lg-kinds .option:last-child { border-bottom: 0; }   /* no line under the last row (the app's list rule) */
 .lg-kind-ic { flex: none; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; margin-right: -4px; color: var(--label-secondary); }   /* the app's row icon slot (.cell-icon: 24 px icon in a 28 px box) — lines up with every other list; label/secondary */
 .lg-kind-ic .icon { width: 24px; height: 24px; }
@@ -46,7 +47,7 @@
 .lg-grid { padding-top: 0; padding-bottom: 0; }
 .lg-grid-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--cols), minmax(44px, 60px)); align-items: center; min-height: 56px; border-bottom: 1px solid var(--separator); position: relative; }
 .lg-grid-row:last-child { border-bottom: 0; }
-.lg-grid-head { min-height: 40px; }
+.lg-grid-head { min-height: 40px; border-bottom: 0; }   /* no line under Once / Twice / Hold (user, 2026-12-04) */
 .lg-grid-head span { text-align: center; font: var(--body-sm); color: var(--label-secondary); }
 .lg-grid-key { display: flex; flex-direction: column; min-width: 0; padding: 8px 8px 8px 0; }
 .lg-grid-key b { font: var(--body-lg); letter-spacing: var(--body-lg-ls); font-weight: 400; color: var(--label-primary); }
