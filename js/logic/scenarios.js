@@ -718,7 +718,7 @@ const Scenarios = (() => {
       'px-press': ({ ch, v }) => pick(+ch, v),
       'px-run': ({ ch, v, sid }) => {
         const t = ctx.title(+ch), sc = get(sid);
-        upsert({ id: Store.uid('s'), name: `${t || d.name.replace(/ [rs]$/, '')} · ${PRESS_TITLE[v].toLowerCase()}`, icon: 'hand-stop', manual: false, on: true, when: [{ k: 'dev', id: d.id, ch: +ch, ev: 'press', v }], only: [], do: [{ k: 'run', sid }], log: [] });
+        upsert({ id: Store.uid('s'), name: `${t || d.name.replace(/ [rs]$/, '')} · ${PRESS_TITLE[v].toLowerCase()}`, icon: 'dev-buttons', manual: false, on: true, when: [{ k: 'dev', id: d.id, ch: +ch, ev: 'press', v }], only: [], do: [{ k: 'run', sid }], log: [] });
         closingAll = true; UI.closeSheet(); closingAll = false; ctx.redraw(); UI.toast(`${PRESS_TITLE[v]} → ${sc.name}`); UI.haptic('success');
       },
       'px-other': ({ ch, v }) => UI.go(`scenario.html?new=auto&press=${d.id}:${ch}:${v}&from=${ctx.from}&dev=${d.id}`),

@@ -20,9 +20,9 @@
   else {
     isNew = true;
     const k = P('new'), manual = k === 'tap' ? true : k === 'auto' ? false : null;   // "+" leaves it open: How it starts comes first
-    s = { name: 'New scenario', icon: manual ? 'tab-scenarios' : 'clock', manual, on: true, when: [], only: [], do: [] };
+    s = { name: 'New scenario', icon: 'start-auto', manual, on: true, when: [], only: [], do: [] };   // the rocket by default (user, 2026-12-04)
     const pr = /^([\w-]+):(\d+):(\w+)$/.exec(P('press') || '');   // from the Buttons page / a remote's page: this key, this press
-    if (pr) { s.manual = false; s.icon = 'hand-stop'; s.when = [{ k: 'dev', id: pr[1], ch: +pr[2], ev: 'press', v: pr[3] }]; const rd = Store.device(pr[1]);
+    if (pr) { s.manual = false; s.icon = 'dev-buttons'; s.when = [{ k: 'dev', id: pr[1], ch: +pr[2], ev: 'press', v: pr[3] }]; const rd = Store.device(pr[1]);
       s.name = SC.isRemote(rd) ? `${SC.keysOf(rd).length > 1 ? SC.keyName(pr[1], +pr[2]) : rd.name} · ${pressLabel(pr[3])}` : `${keyPos(pr[1], +pr[2])} button · ${pressLabel(pr[3])}`; }
   }
   s = Object.assign({ when: [], only: [], do: [], on: true, log: [] }, s);
@@ -51,7 +51,7 @@
   }
 
   /* ---------- rows ---------- */
-  const tIcon = (t) => (t.k === 'time' ? 'clock' : t.k === 'after' ? 'hourglass' : t.k === 'sun' ? (t.ev === 'sunrise' ? 'sunrise' : 'sunset') : t.k === 'dev' ? (t.ev === 'press' ? 'hand-stop' : SC.iconOf(t.id, t.ch)) : 'my-location');
+  const tIcon = (t) => (t.k === 'time' ? 'clock' : t.k === 'after' ? 'hourglass' : t.k === 'sun' ? (t.ev === 'sunrise' ? 'sunrise' : 'sunset') : t.k === 'dev' ? (t.ev === 'press' ? 'dev-buttons' : SC.iconOf(t.id, t.ch)) : 'my-location');
   const cIcon = (c) => (c.k === 'days' ? 'clock' : SC.iconOf(c.id, c.ch));
   const aIcon = (a) => (a.k === 'dev' ? SC.iconOf(a.id, a.ch) : a.k === 'notify' ? 'notification-bell' : 'tab-scenarios');
   const row = (act, i, ic, text, sub = '') => `<button class="cell scn-row" data-action="${act}" data-i="${i}">
@@ -475,7 +475,7 @@
 
   /* ---------- actions ---------- */
   const SCN_ICONS = [
-    ['Scenarios', ['tab-scenarios', 'moon-fill', 'sun', 'sunrise', 'sunset', 'tab-home', 'lock', 'notification-bell', 'clock', 'power', 'shield-check', 'temperature', 'hand-stop', 'my-location']],
+    ['Scenarios', ['start-auto', 'tab-scenarios', 'moon-fill', 'sun', 'sunrise', 'sunset', 'tab-home', 'lock', 'notification-bell', 'clock', 'power', 'shield-check', 'temperature', 'dev-buttons', 'my-location']],
     ['Devices', ['dev-bulb', 'dev-lamp', 'dev-curtains', 'dev-door-02', 'dev-tv-1', 'dev-washing', 'dev-radiator', 'dev-drop', 'dev-motion', 'dev-fan', 'dev-ac', 'dev-kettle']],
   ];
   function leave() { UI.go(s.sys ? 'index.html' : P('from') === 'buttons' && P('dev') ? `buttons.html?id=${P('dev')}` : P('from') === 'device' && P('dev') ? `device.html?id=${P('dev')}` : 'scenarios.html'); }
@@ -520,7 +520,7 @@
     'start-open': () => { startOpen = !startOpen; render(); },
     start: ({ v }) => {
       const m = v === 'tap'; startOpen = false; if (m === s.manual) { render(); return; }
-      s.manual = m; if (isNew && /^(tab-scenarios|clock)$/.test(s.icon)) s.icon = m ? 'tab-scenarios' : 'clock';
+      s.manual = m;
       if (m) s.do = s.do.filter((a) => a.k !== 'run');   // a scene can't run a scene
       touch();
     },

@@ -2338,7 +2338,7 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 .lg-start { margin-top: 24px; }
 .lg-kinds { border-top: 1px solid var(--separator); }
 .lg-kinds .option:last-child { border-bottom: 0; }   /* no line under the last row (the app's list rule) */
-.lg-kind-ic { flex: none; width: 24px; height: 24px; display: flex; color: var(--label-secondary); }   /* row icons: label/secondary (Figma rule) */
+.lg-kind-ic { flex: none; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; margin-right: -4px; color: var(--label-secondary); }   /* the app's row icon slot (.cell-icon: 24 px icon in a 28 px box) — lines up with every other list; label/secondary */
 .lg-kind-ic .icon { width: 24px; height: 24px; }
 /* the icon stays grey when chosen — the radio says it (user, 2026-12-04) */
 
@@ -2440,7 +2440,7 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 
 </script>
 <script>
-window.SAMO_EDITION = { id: "logic", v: 3, types: ["light", "relay", "plug", "curtain", "contact", "motion", "climate", "remote"], seed: () => {
+window.SAMO_EDITION = { id: "logic", v: 4, types: ["light", "relay", "plug", "curtain", "contact", "motion", "climate", "remote"], seed: () => {
       const rooms = [{ id: 'r-living', name: 'Living Room' }, { id: 'r-kitchen', name: 'Kitchen' }, { id: 'r-bedroom', name: 'Bedroom' }];
       const L = Devices.light, R = Devices.relay, P = Devices.plug, C = Devices.curtain;
       const lamp = L.create('hue', { name: 'Living room light', roomId: 'r-living' });
@@ -2452,7 +2452,7 @@ window.SAMO_EDITION = { id: "logic", v: 3, types: ["light", "relay", "plug", "cu
       const hall = R.create('tuya1', { name: 'Hall light', roomId: 'r-living', channelNames: ['Hall light'] });
       // the 3-key wall switch of the doc's example: one key per light / fan, presses once, twice or held
       const sw = R.create('touch3', { name: 'Kitchen switch', roomId: 'r-kitchen', channelNames: ['Main lights', 'Under-cabinet', 'Extractor fan'] });
-      const sensor = Devices.climate.create('aqara', { name: 'Bedroom sensor', roomId: 'r-bedroom' }); Devices.climate.applyDefaults(sensor);
+      const sensor = Devices.climate.create('aqara', { name: 'Bedroom climate', roomId: 'r-bedroom' }); Devices.climate.applyDefaults(sensor);
       const fan = P.create('sonoff', { name: 'Fan', roomId: 'r-bedroom' });
       // remote buttons, one of each shape people meet most (catalog: 1 button 277, 4 buttons 64, knobs 43, SOS)
       const RM = Devices.remote;
@@ -2467,7 +2467,7 @@ window.SAMO_EDITION = { id: "logic", v: 3, types: ["light", "relay", "plug", "cu
       return { home: { name: 'My Home' }, rooms, devices: [hub, ...devs], notifications: 0 };
     }, scenarios: (st) => {
       const by = (n) => st.devices.find((d) => d.name === n) || {};
-      const lamp = by('Living room light'), desk = by('Desk lamp'), curtain = by('Curtain'), tv = by('TV'), motion = by('Hall motion'), hall = by('Hall light'), sw = by('Kitchen switch'), sensor = by('Bedroom sensor'), fan = by('Fan');
+      const lamp = by('Living room light'), desk = by('Desk lamp'), curtain = by('Curtain'), tv = by('TV'), motion = by('Hall motion'), hall = by('Hall light'), sw = by('Kitchen switch'), sensor = by('Bedroom climate'), fan = by('Fan');
       return [
         { id: 's-movie', name: 'Movie time', icon: 'dev-tv-1', manual: true, on: true, home: true, when: [], only: [], log: [],
           do: [{ k: 'dev', id: curtain.id, ch: 0, to: 'pos', pos: 10 }, { k: 'dev', id: lamp.id, ch: 0, to: 'on', br: 20, col: '#ff2563', mode: 'hs' }, { k: 'dev', id: desk.id, ch: 0, to: 'off' }, { k: 'dev', id: tv.id, ch: 0, to: 'on' }] },
@@ -2477,11 +2477,11 @@ window.SAMO_EDITION = { id: "logic", v: 3, types: ["light", "relay", "plug", "cu
         { id: 's-hall', name: 'Hall light', icon: 'dev-motion', manual: false, on: true, only: [], log: [],
           when: [{ k: 'dev', id: motion.id, ch: 0, ev: 'motion' }], do: [{ k: 'dev', id: hall.id, ch: 0, to: 'on' }],
           close: { when: { k: 'after', min: 5 }, do: [{ k: 'dev', id: hall.id, ch: 0, to: 'off' }] } },
-        { id: 's-btn', name: 'Right button · twice', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
+        { id: 's-btn', name: 'Right button · twice', icon: 'dev-buttons', manual: false, on: true, only: [], log: [],
           when: [{ k: 'dev', id: sw.id, ch: 2, ev: 'press', v: 'double' }], do: [{ k: 'run', sid: 's-movie' }] },
-        { id: 's-rm1', name: 'Button 1 · press once', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
+        { id: 's-rm1', name: 'Button 1 · press once', icon: 'dev-buttons', manual: false, on: true, only: [], log: [],
           when: [{ k: 'dev', id: by('Living room switch').id, ch: 0, ev: 'press', v: 'single' }], do: [{ k: 'run', sid: 's-movie' }] },
-        { id: 's-rm4', name: 'Everything off', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
+        { id: 's-rm4', name: 'Everything off', icon: 'dev-buttons', manual: false, on: true, only: [], log: [],
           when: [{ k: 'dev', id: by('Living room switch').id, ch: 3, ev: 'press', v: 'hold' }], do: [{ k: 'dev', id: lamp.id, ch: 0, to: 'off' }, { k: 'dev', id: desk.id, ch: 0, to: 'off' }, { k: 'dev', id: tv.id, ch: 0, to: 'off' }] },
       ];
     } };
@@ -12007,7 +12007,7 @@ const Scenarios = (() => {
       'px-press': ({ ch, v }) => pick(+ch, v),
       'px-run': ({ ch, v, sid }) => {
         const t = ctx.title(+ch), sc = get(sid);
-        upsert({ id: Store.uid('s'), name: `${t || d.name.replace(/ [rs]$/, '')} · ${PRESS_TITLE[v].toLowerCase()}`, icon: 'hand-stop', manual: false, on: true, when: [{ k: 'dev', id: d.id, ch: +ch, ev: 'press', v }], only: [], do: [{ k: 'run', sid }], log: [] });
+        upsert({ id: Store.uid('s'), name: `${t || d.name.replace(/ [rs]$/, '')} · ${PRESS_TITLE[v].toLowerCase()}`, icon: 'dev-buttons', manual: false, on: true, when: [{ k: 'dev', id: d.id, ch: +ch, ev: 'press', v }], only: [], do: [{ k: 'run', sid }], log: [] });
         closingAll = true; UI.closeSheet(); closingAll = false; ctx.redraw(); UI.toast(`${PRESS_TITLE[v]} → ${sc.name}`); UI.haptic('success');
       },
       'px-other': ({ ch, v }) => UI.go(`scenario.html?new=auto&press=${d.id}:${ch}:${v}&from=${ctx.from}&dev=${d.id}`),
@@ -13097,9 +13097,9 @@ if (typeof Store !== 'undefined') Scenarios.start();
   else {
     isNew = true;
     const k = P('new'), manual = k === 'tap' ? true : k === 'auto' ? false : null;   // "+" leaves it open: How it starts comes first
-    s = { name: 'New scenario', icon: manual ? 'tab-scenarios' : 'clock', manual, on: true, when: [], only: [], do: [] };
+    s = { name: 'New scenario', icon: 'start-auto', manual, on: true, when: [], only: [], do: [] };   // the rocket by default (user, 2026-12-04)
     const pr = /^([\w-]+):(\d+):(\w+)$/.exec(P('press') || '');   // from the Buttons page / a remote's page: this key, this press
-    if (pr) { s.manual = false; s.icon = 'hand-stop'; s.when = [{ k: 'dev', id: pr[1], ch: +pr[2], ev: 'press', v: pr[3] }]; const rd = Store.device(pr[1]);
+    if (pr) { s.manual = false; s.icon = 'dev-buttons'; s.when = [{ k: 'dev', id: pr[1], ch: +pr[2], ev: 'press', v: pr[3] }]; const rd = Store.device(pr[1]);
       s.name = SC.isRemote(rd) ? `${SC.keysOf(rd).length > 1 ? SC.keyName(pr[1], +pr[2]) : rd.name} · ${pressLabel(pr[3])}` : `${keyPos(pr[1], +pr[2])} button · ${pressLabel(pr[3])}`; }
   }
   s = Object.assign({ when: [], only: [], do: [], on: true, log: [] }, s);
@@ -13128,7 +13128,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
   }
 
   /* ---------- rows ---------- */
-  const tIcon = (t) => (t.k === 'time' ? 'clock' : t.k === 'after' ? 'hourglass' : t.k === 'sun' ? (t.ev === 'sunrise' ? 'sunrise' : 'sunset') : t.k === 'dev' ? (t.ev === 'press' ? 'hand-stop' : SC.iconOf(t.id, t.ch)) : 'my-location');
+  const tIcon = (t) => (t.k === 'time' ? 'clock' : t.k === 'after' ? 'hourglass' : t.k === 'sun' ? (t.ev === 'sunrise' ? 'sunrise' : 'sunset') : t.k === 'dev' ? (t.ev === 'press' ? 'dev-buttons' : SC.iconOf(t.id, t.ch)) : 'my-location');
   const cIcon = (c) => (c.k === 'days' ? 'clock' : SC.iconOf(c.id, c.ch));
   const aIcon = (a) => (a.k === 'dev' ? SC.iconOf(a.id, a.ch) : a.k === 'notify' ? 'notification-bell' : 'tab-scenarios');
   const row = (act, i, ic, text, sub = '') => `<button class="cell scn-row" data-action="${act}" data-i="${i}">
@@ -13552,7 +13552,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
 
   /* ---------- actions ---------- */
   const SCN_ICONS = [
-    ['Scenarios', ['tab-scenarios', 'moon-fill', 'sun', 'sunrise', 'sunset', 'tab-home', 'lock', 'notification-bell', 'clock', 'power', 'shield-check', 'temperature', 'hand-stop', 'my-location']],
+    ['Scenarios', ['start-auto', 'tab-scenarios', 'moon-fill', 'sun', 'sunrise', 'sunset', 'tab-home', 'lock', 'notification-bell', 'clock', 'power', 'shield-check', 'temperature', 'dev-buttons', 'my-location']],
     ['Devices', ['dev-bulb', 'dev-lamp', 'dev-curtains', 'dev-door-02', 'dev-tv-1', 'dev-washing', 'dev-radiator', 'dev-drop', 'dev-motion', 'dev-fan', 'dev-ac', 'dev-kettle']],
   ];
   function leave() { UI.go(s.sys ? 'index.html' : P('from') === 'buttons' && P('dev') ? `buttons.html?id=${P('dev')}` : P('from') === 'device' && P('dev') ? `device.html?id=${P('dev')}` : 'scenarios.html'); }
@@ -13597,7 +13597,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
     'start-open': () => { startOpen = !startOpen; render(); },
     start: ({ v }) => {
       const m = v === 'tap'; startOpen = false; if (m === s.manual) { render(); return; }
-      s.manual = m; if (isNew && /^(tab-scenarios|clock)$/.test(s.icon)) s.icon = m ? 'tab-scenarios' : 'clock';
+      s.manual = m;
       if (m) s.do = s.do.filter((a) => a.k !== 'run');   // a scene can't run a scene
       touch();
     },

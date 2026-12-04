@@ -291,7 +291,7 @@ EDITIONS['logic'] = {
     # builder — How it starts → Trigger + Only if → Then do + Close the loop; one metric at a time for sensors that
     # measure several things; a drawn wall switch + Once | Twice | Hold for button presses; a Buttons page per switch.
     # Forks: js/logic/*.js replace js/scenarios.js and the Scenarios pages here only — the main build is untouched.
-    'out': 'samo-home-logic.html', 'v': 3, 'title': 'Samo-home · Scenario builder (variant)', 'types': ['light', 'relay', 'plug', 'curtain', 'contact', 'motion', 'climate', 'remote'],
+    'out': 'samo-home-logic.html', 'v': 4, 'title': 'Samo-home · Scenario builder (variant)', 'types': ['light', 'relay', 'plug', 'curtain', 'contact', 'motion', 'climate', 'remote'],
     'js': ['js/devices/remote.js'],   # remote buttons (Device_Catalog.html “Remote Button”) — device page + settings, presses start scenarios
     'swap': {'js/scenarios.js': 'js/logic/scenarios.js'},
     'pages': {'scenarios.html': 'js/logic/scenarios-page.js', 'scenario.html': 'js/logic/scenario-edit.js', 'buttons.html': 'js/logic/buttons.js'},
@@ -308,7 +308,7 @@ EDITIONS['logic'] = {
       const hall = R.create('tuya1', { name: 'Hall light', roomId: 'r-living', channelNames: ['Hall light'] });
       // the 3-key wall switch of the doc's example: one key per light / fan, presses once, twice or held
       const sw = R.create('touch3', { name: 'Kitchen switch', roomId: 'r-kitchen', channelNames: ['Main lights', 'Under-cabinet', 'Extractor fan'] });
-      const sensor = Devices.climate.create('aqara', { name: 'Bedroom sensor', roomId: 'r-bedroom' }); Devices.climate.applyDefaults(sensor);
+      const sensor = Devices.climate.create('aqara', { name: 'Bedroom climate', roomId: 'r-bedroom' }); Devices.climate.applyDefaults(sensor);
       const fan = P.create('sonoff', { name: 'Fan', roomId: 'r-bedroom' });
       // remote buttons, one of each shape people meet most (catalog: 1 button 277, 4 buttons 64, knobs 43, SOS)
       const RM = Devices.remote;
@@ -325,7 +325,7 @@ EDITIONS['logic'] = {
     # a few examples of every layer: a scene, Close the loop by a sensor value and by a timer, a button press
     'scenarios': r'''(st) => {
       const by = (n) => st.devices.find((d) => d.name === n) || {};
-      const lamp = by('Living room light'), desk = by('Desk lamp'), curtain = by('Curtain'), tv = by('TV'), motion = by('Hall motion'), hall = by('Hall light'), sw = by('Kitchen switch'), sensor = by('Bedroom sensor'), fan = by('Fan');
+      const lamp = by('Living room light'), desk = by('Desk lamp'), curtain = by('Curtain'), tv = by('TV'), motion = by('Hall motion'), hall = by('Hall light'), sw = by('Kitchen switch'), sensor = by('Bedroom climate'), fan = by('Fan');
       return [
         { id: 's-movie', name: 'Movie time', icon: 'dev-tv-1', manual: true, on: true, home: true, when: [], only: [], log: [],
           do: [{ k: 'dev', id: curtain.id, ch: 0, to: 'pos', pos: 10 }, { k: 'dev', id: lamp.id, ch: 0, to: 'on', br: 20, col: '#ff2563', mode: 'hs' }, { k: 'dev', id: desk.id, ch: 0, to: 'off' }, { k: 'dev', id: tv.id, ch: 0, to: 'on' }] },
@@ -335,11 +335,11 @@ EDITIONS['logic'] = {
         { id: 's-hall', name: 'Hall light', icon: 'dev-motion', manual: false, on: true, only: [], log: [],
           when: [{ k: 'dev', id: motion.id, ch: 0, ev: 'motion' }], do: [{ k: 'dev', id: hall.id, ch: 0, to: 'on' }],
           close: { when: { k: 'after', min: 5 }, do: [{ k: 'dev', id: hall.id, ch: 0, to: 'off' }] } },
-        { id: 's-btn', name: 'Right button · twice', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
+        { id: 's-btn', name: 'Right button · twice', icon: 'dev-buttons', manual: false, on: true, only: [], log: [],
           when: [{ k: 'dev', id: sw.id, ch: 2, ev: 'press', v: 'double' }], do: [{ k: 'run', sid: 's-movie' }] },
-        { id: 's-rm1', name: 'Button 1 · press once', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
+        { id: 's-rm1', name: 'Button 1 · press once', icon: 'dev-buttons', manual: false, on: true, only: [], log: [],
           when: [{ k: 'dev', id: by('Living room switch').id, ch: 0, ev: 'press', v: 'single' }], do: [{ k: 'run', sid: 's-movie' }] },
-        { id: 's-rm4', name: 'Everything off', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
+        { id: 's-rm4', name: 'Everything off', icon: 'dev-buttons', manual: false, on: true, only: [], log: [],
           when: [{ k: 'dev', id: by('Living room switch').id, ch: 3, ev: 'press', v: 'hold' }], do: [{ k: 'dev', id: lamp.id, ch: 0, to: 'off' }, { k: 'dev', id: desk.id, ch: 0, to: 'off' }, { k: 'dev', id: tv.id, ch: 0, to: 'off' }] },
       ];
     }''',

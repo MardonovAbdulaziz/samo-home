@@ -9,7 +9,7 @@
 .lg-start { margin-top: 24px; }
 .lg-kinds { border-top: 1px solid var(--separator); }
 .lg-kinds .option:last-child { border-bottom: 0; }   /* no line under the last row (the app's list rule) */
-.lg-kind-ic { flex: none; width: 24px; height: 24px; display: flex; color: var(--label-secondary); }   /* row icons: label/secondary (Figma rule) */
+.lg-kind-ic { flex: none; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; margin-right: -4px; color: var(--label-secondary); }   /* the app's row icon slot (.cell-icon: 24 px icon in a 28 px box) — lines up with every other list; label/secondary */
 .lg-kind-ic .icon { width: 24px; height: 24px; }
 /* the icon stays grey when chosen — the radio says it (user, 2026-12-04) */
 

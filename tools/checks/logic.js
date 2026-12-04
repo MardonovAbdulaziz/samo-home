@@ -50,13 +50,13 @@ const SHOTS = process.env.SHOTS || '';
   ok('Trigger sits right under the How it starts row', await ev(() => { const c = document.querySelector('[data-key="start"]').getBoundingClientRect(), w = document.querySelector('[data-key="h-when"]').getBoundingClientRect(); return Math.abs(w.top - c.bottom) < 1; }));
 
   // the sensor: temperature and humidity are two ROWS in the list (Apple Home / Google Home / HA) — no tabs in the sheet
-  const sensor = await id('Bedroom sensor');
+  const sensor = await id('Bedroom climate');
   const wheel = () => txt('.sheet [data-out="rv"]');   // the ruler's big number
   const wheelTo = (v) => ev((x) => { const r = document.querySelector('.sheet .lg-ruler'), t = r.querySelector('.lg-ruler-track'), px = parseFloat(getComputedStyle(r).getPropertyValue('--px')); t.scrollLeft = Math.round((x - +r.dataset.min) / +r.dataset.step) * px; t.dispatchEvent(new Event('scroll')); }, v);
   await click('[data-action="trig-add"]', 500);
   ok('trigger list: no sunrise / sunset; the sensor is ONE row (temperature and humidity, the reading now)', !(await has('[data-action="t-sun"]')) && (await count(`[data-action="t-dev-pick"][data-id="${sensor}"]`)) === 1 && /Temperature and humidity · now \d/.test(await txt(`[data-action="t-dev-pick"][data-id="${sensor}"]`)), await txt(`[data-action="t-dev-pick"][data-id="${sensor}"]`));
   await click(`[data-action="t-dev-pick"][data-id="${sensor}"]`, 600);
-  ok('one sheet for the sensor: tabs Temperature | Humidity on top, Temperature first', (await txt('.sheet-title')) === 'Bedroom sensor' && (await ev(() => [...document.querySelectorAll('.sheet .sheet-tabs [data-action="lg-part"]')].map((x) => x.textContent).join('|'))) === 'Temperature|Humidity' && (await has('.sheet .sheet-tabs [data-action="lg-part"][data-v="m:t"].on')));
+  ok('one sheet for the sensor: tabs Temperature | Humidity on top, Temperature first', (await txt('.sheet-title')) === 'Bedroom climate' && (await ev(() => [...document.querySelectorAll('.sheet .sheet-tabs [data-action="lg-part"]')].map((x) => x.textContent).join('|'))) === 'Temperature|Humidity' && (await has('.sheet .sheet-tabs [data-action="lg-part"][data-v="m:t"].on')));
   ok('Rises above / Drops below as a radio card', (await ev(() => [...document.querySelectorAll('.sheet .option[data-action="lg-op"]')].map((x) => x.textContent.trim()).join('|'))) === 'Rises above|Drops below');
   ok('value on a sideways ruler (27.0, needle + ticks), the reading now under it', (await wheel()) === '27.0' && (await has('.sheet .lg-ruler-needle')) && (await count('.sheet .lg-ruler-track i')) === 81 && /^Now \d/.test(await txt('.sheet .lg-now')) && !(await has('.sheet .tw-wheel')), await wheel());
   await shot('temp');
@@ -80,7 +80,7 @@ const SHOTS = process.env.SHOTS || '';
   await wheelTo(70); await sl(250);
   await shot('hum');
   await click('[data-action="trig-done"]', 500);
-  ok('trigger saved as one metric', (await txt('[data-key="l-when"] .scn-row .cell-title')) === 'Humidity rises above 70 %' && (await txt('[data-key="l-when"] .scn-row .cell-sub')) === 'Bedroom sensor', await txt('[data-key="l-when"] .scn-row'));
+  ok('trigger saved as one metric', (await txt('[data-key="l-when"] .scn-row .cell-title')) === 'Humidity rises above 70 %' && (await txt('[data-key="l-when"] .scn-row .cell-sub')) === 'Bedroom climate', await txt('[data-key="l-when"] .scn-row'));
   ok('now Only if and Then do show', (await has('[data-key="h-only"]')) && (await has('[data-key="h-do"]')));
   await click('[data-action="trig"][data-i="0"]', 500); await click('#sheet [data-action="sheet-close"]', 500);
   ok('editing a saved row: × just closes (it wasn’t opened from a list)', !(await ev(() => document.getElementById('sheet').classList.contains('open'))));
@@ -140,7 +140,7 @@ const SHOTS = process.env.SHOTS || '';
   await click('[data-action="close-add"]', 500);
   ok('closing step: back by the trigger device, at a time, after a while', (await has(`[data-action="cl-dev"][data-id="${sensor}"]`)) && (await has('[data-action="cl-time"]')) && (await has('[data-action="cl-after"]')));
   await click(`[data-action="cl-dev"][data-id="${sensor}"]`, 500);
-  ok('back by the sensor: the other way, a little lower (Drops below 60 %)', (await has('.sheet .option[data-action="lg-op"][data-v="below"][aria-checked="true"]')) && (await wheel()) === '60' && (await txt('.sheet-title')) === 'Bedroom sensor' && (await has('.sheet .sheet-tabs [data-action="lg-part"][data-v="m:h"].on')), await wheel());
+  ok('back by the sensor: the other way, a little lower (Drops below 60 %)', (await has('.sheet .option[data-action="lg-op"][data-v="below"][aria-checked="true"]')) && (await wheel()) === '60' && (await txt('.sheet-title')) === 'Bedroom climate' && (await has('.sheet .sheet-tabs [data-action="lg-part"][data-v="m:h"].on')), await wheel());
   await click('[data-action="cwhen-done"]', 900);
   ok('then: “What goes back?” lists only this scenario’s devices', (await txt('.sheet-title')) === 'What goes back?' && (await count('.sheet [data-action="cdo-pick"]')) === 1);
   await click('.sheet [data-action="cdo-pick"]', 500);
@@ -157,9 +157,9 @@ const SHOTS = process.env.SHOTS || '';
   await ev(() => { const d = Store.state.devices.find((x) => x.name === 'Kitchen switch'); d.events.unshift({ action: 'double', ch: 2, t: Date.now() }); Store.save(); }); await sl(2400);
   const movie = await ev(() => { const S = (n) => Store.state.devices.find((d) => d.name === n); return { tv: S('TV').channels[0].on, lamp: S('Living room light').channels[0].on, log: (Scenarios.get('s-btn').log[0] || {}).ok }; });
   ok('press Right twice → runs “Movie time” (TV and the light on)', movie.tv && movie.lamp && movie.log, JSON.stringify(movie));
-  await ev(() => { const d = Store.state.devices.find((x) => x.name === 'Bedroom sensor'); d.st.t = 28; Store.save(); }); await sl(300);
+  await ev(() => { const d = Store.state.devices.find((x) => x.name === 'Bedroom climate'); d.st.t = 28; Store.save(); }); await sl(300);
   const fanOn = await ev(() => Store.state.devices.find((d) => d.name === 'Fan').channels[0].on);
-  await ev(() => { const d = Store.state.devices.find((x) => x.name === 'Bedroom sensor'); d.st.t = 24.5; Store.save(); }); await sl(300);
+  await ev(() => { const d = Store.state.devices.find((x) => x.name === 'Bedroom climate'); d.st.t = 24.5; Store.save(); }); await sl(300);
   const fanOff = await ev(() => ({ on: Store.state.devices.find((d) => d.name === 'Fan').channels[0].on, log: Scenarios.get('s-warm').log[0].cause }));
   ok('temperature 28 °C → Fan on; 24.5 °C → Close the loop turns it off', fanOn && !fanOff.on && /^Back/.test(fanOff.log), JSON.stringify([fanOn, fanOff]));
   await ev(() => { const d = Store.state.devices.find((x) => x.name === 'Hall motion'); d.st.occ = true; Store.save(); }); await sl(300);
@@ -170,7 +170,7 @@ const SHOTS = process.env.SHOTS || '';
   const nw = await ev(() => Scenarios.list().find((s) => s.name === 'New scenario').id);
   await ev(() => { const d = Store.state.devices.find((x) => x.name === 'Kitchen switch'); d.events.unshift({ action: 'hold', ch: 1, t: Date.now() }); Store.save(); }); await sl(300);
   const sk = await ev((i) => Scenarios.get(i).log[0], nw);
-  ok('Only if not met → skipped, the history says why', sk && !sk.ok && /^Skipped — the temperature at Bedroom sensor is/.test(sk.text), JSON.stringify(sk));
+  ok('Only if not met → skipped, the history says why', sk && !sk.ok && /^Skipped — the temperature at Bedroom climate is/.test(sk.text), JSON.stringify(sk));
 
   // the Buttons page: one row per button; its presses open in a sheet
   await go(`buttons.html?id=${sw}`); await shot('buttons');
