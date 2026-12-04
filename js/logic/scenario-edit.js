@@ -71,11 +71,10 @@
     // 1 · How it starts
     // ONE row that opens its two choices in place (user, 2026-12-04: the two big cards took too much room, and the
     // hand icon on “I tap it” read as “stop”) — the same row as Button ⌄ / Press ⌄; open until something is chosen
-    // icons: ▶ = the scene tile's own run button (tap to run), clock = automations (Apple Home's Automation tab)
-    const KINDS = [['tap', 'I tap it', 'On Home, or by voice', 'play-fill'], ['auto', 'Automatically', 'At a time, or when a device notices something', 'clock']];
+    // no icons (user, 2026-12-04: tried ▶ / clock, then “remove the icons”)
+    const KINDS = [['tap', 'I tap it', 'On Home, or by voice'], ['auto', 'Automatically', 'At a time, or when a device notices something']];
     h += `<div class="list lg-start" data-key="start"><button class="cell scn-disclose" data-action="start-open" aria-expanded="${startOpen}"><span class="cell-main cell-title">How it starts</span><span class="cell-value">${kind ? KINDS.find((k) => k[0] === kind)[1] : 'Choose'}</span>${icon('chevron-down', 'chev')}</button>
-      ${UI.collapse(startOpen, `<div class="lg-kinds" role="radiogroup" aria-label="How it starts">${KINDS.map(([v, l, sub, ic]) => `<button class="option lg-kind" role="radio" aria-checked="${kind === v}" data-action="start" data-v="${v}"><span class="lg-kind-ic ${ic === 'play-fill' ? 'disc' : ''}">${icon(ic, 'icon')}</span>
-        <span class="option-main"><span class="option-title" style="display:block">${l}</span><span class="option-sub" style="display:block">${sub}</span></span><span class="radio">${icon('radio-on')}</span></button>`).join('')}</div>`)}</div>`;   // the app's radio rows: an empty circle shows it can be picked (user, 2026-12-04)
+      ${UI.collapse(startOpen, `<div class="lg-kinds" role="radiogroup" aria-label="How it starts">${KINDS.map(([v, l, sub]) => `<button class="option lg-kind" role="radio" aria-checked="${kind === v}" data-action="start" data-v="${v}"><span class="option-main"><span class="option-title" style="display:block">${l}</span><span class="option-sub" style="display:block">${sub}</span></span><span class="radio">${icon('radio-on')}</span></button>`).join('')}</div>`)}</div>`;   // the app's radio rows: an empty circle shows it can be picked (user, 2026-12-04)
     // 2 · Trigger + Only if
     if (kind === 'auto') {
       h += head('when', 'Trigger') + `<div class="list" data-key="l-when">${s.when.map((t, i) => row('trig', i, tIcon(t), ...trigRow(t))).join('')}${addRow('trig-add', 'Add a trigger')}</div>`

@@ -9,12 +9,6 @@
 .lg-start { margin-top: 24px; }
 .lg-kinds { border-top: 1px solid var(--separator); }
 .lg-kinds .option:last-child { border-bottom: 0; }   /* no line under the last row (the app's list rule) */
-.lg-kind-ic { flex: none; width: 24px; height: 24px; display: flex; color: var(--label-secondary); }   /* row icons: label/secondary (Figma rule) */
-.lg-kind-ic .icon { width: 24px; height: 24px; }
-.lg-kind[aria-checked="true"] .lg-kind-ic { color: var(--primary); }
-/* ▶ sits in a disc of its own colour so it weighs the same as the clock (itself a disc) */
-.lg-kind-ic.disc { width: 20px; height: 20px; margin: 2px; align-items: center; justify-content: center; border-radius: 50%; background: currentColor; }
-.lg-kind-ic.disc .icon { width: 11px; height: 11px; margin-left: 2px; color: var(--bg-elevation-1-alt); }
 
 /* the device sheet: a radio card, then the value on the Timer's wheel, "Now …" under it, the sentence last */
 .lg-wheel { margin-top: 16px; }
