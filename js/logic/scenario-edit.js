@@ -71,10 +71,10 @@
     // 1 · How it starts
     // ONE row that opens its two choices in place (user, 2026-12-04: the two big cards took too much room, and the
     // hand icon on “I tap it” read as “stop”) — the same row as Button ⌄ / Press ⌄; open until something is chosen
-    // no icons (user, 2026-12-04: tried ▶ / clock, then “remove the icons”)
-    const KINDS = [['tap', 'I tap it', 'On Home, or by voice'], ['auto', 'Automatically', 'At a time, or when a device notices something']];
+    // icons from Figma Samo-home Icons (user, 2026-12-04): “Scenarios/tap-it” 7296:44856, “Scenarios/Rocket” 7129:386
+    const KINDS = [['tap', 'I tap it', 'On Home, or by voice', 'start-tap'], ['auto', 'Automatically', 'At a time, or when a device notices something', 'start-auto']];
     h += `<div class="list lg-start" data-key="start"><button class="cell scn-disclose" data-action="start-open" aria-expanded="${startOpen}"><span class="cell-main cell-title">How it starts</span><span class="cell-value">${kind ? KINDS.find((k) => k[0] === kind)[1] : 'Choose'}</span>${icon('chevron-down', 'chev')}</button>
-      ${UI.collapse(startOpen, `<div class="lg-kinds" role="radiogroup" aria-label="How it starts">${KINDS.map(([v, l, sub]) => `<button class="option lg-kind" role="radio" aria-checked="${kind === v}" data-action="start" data-v="${v}"><span class="option-main"><span class="option-title" style="display:block">${l}</span><span class="option-sub" style="display:block">${sub}</span></span><span class="radio">${icon('radio-on')}</span></button>`).join('')}</div>`)}</div>`;   // the app's radio rows: an empty circle shows it can be picked (user, 2026-12-04)
+      ${UI.collapse(startOpen, `<div class="lg-kinds" role="radiogroup" aria-label="How it starts">${KINDS.map(([v, l, sub, ic]) => `<button class="option lg-kind" role="radio" aria-checked="${kind === v}" data-action="start" data-v="${v}"><span class="lg-kind-ic">${icon(ic, 'icon')}</span><span class="option-main"><span class="option-title" style="display:block">${l}</span><span class="option-sub" style="display:block">${sub}</span></span><span class="radio">${icon('radio-on')}</span></button>`).join('')}</div>`)}</div>`;   // the app's radio rows: an empty circle shows it can be picked (user, 2026-12-04)
     // 2 · Trigger + Only if
     if (kind === 'auto') {
       h += head('when', 'Trigger') + `<div class="list" data-key="l-when">${s.when.map((t, i) => row('trig', i, tIcon(t), ...trigRow(t))).join('')}${addRow('trig-add', 'Add a trigger')}</div>`
@@ -180,8 +180,7 @@
   /* ---------- Trigger ---------- */
   function trigChooser() {
     showList(trigChooser, { title: 'Add a trigger', render: () => UI.group('',
-      choice('t-time', 'clock', 'At a time', 'e.g. 07:30 on weekdays') +
-      choice('t-sun', 'sunrise', 'At sunrise or sunset', 'Moves with the seasons by itself')) + deviceList('ev', 't-dev-pick') });
+      choice('t-time', 'clock', 'At a time', 'e.g. 07:30 on weekdays')) + deviceList('ev', 't-dev-pick') });   // no sunrise / sunset (user, 2026-12-04)
   }
   function timeSheet(kind, i, x, title) {
     sh = { kind, i, x, open: () => showDetail({ title, render: () => `<div class="pad">${clockWheels(x.at, 'h', 'm')}</div>${repeatCard(x)}`, footer: done(kind, i != null), onMount: (el) => bindClock(el, x, 'at', 'h', 'm') }) };
@@ -225,7 +224,8 @@
     const d = Store.device(id), list = role === 'cond' ? SC.cap(d).st : SC.cap(d).ev;
     const x1 = x0 || blank(role, d, ch, part), p0 = partOf(x1);
     const opKey = role === 'cond' ? 'op' : 'ev';
-    const title = p0.startsWith('m:') ? M(x1.m).label : p0 === 'press' ? SC.devName(id) : SC.nameOf(id, ch);
+    const metrics = SC.metricsOf(d), tabs = p0.startsWith('m:') && metrics.length > 1;   // temperature AND humidity → one sheet, tabs on top
+    const title = tabs ? SC.devName(id) : p0.startsWith('m:') ? M(x1.m).label : p0 === 'press' ? SC.devName(id) : SC.nameOf(id, ch);
     function body() {
       const x = sh.x, part = partOf(x);
       if (part.startsWith('m:')) {
@@ -262,7 +262,7 @@
     }
     // the ruler follows the finger (or the mouse) without a re-render; the big number follows the value
     const onMount = (el) => bindRuler(el, (v) => { sh.x.v = v; });
-    sh = { kind: role, i, x: x1, d, role, list, opKey, ui: { open: '' }, seenT: ((d.events || [])[0] || {}).t, open: () => showDetail({ title, sub: p0.startsWith('m:') ? esc(SC.devName(id)) : p0 === 'press' ? esc(pressSub(d)) : '', render: body, footer: () => done(role, i != null), onMount }) };
+    sh = { kind: role, i, x: x1, d, role, list, opKey, ui: { open: '' }, seenT: ((d.events || [])[0] || {}).t, open: () => showDetail({ title, tabs: tabs ? () => seg('lg-part', 'm:' + sh.x.m, metrics.map((m) => ['m:' + m, M(m).label]), 'lg-tabs') : undefined, sub: tabs ? '' : p0.startsWith('m:') ? esc(SC.devName(id)) : p0 === 'press' ? esc(pressSub(d)) : '', render: body, footer: () => done(role, i != null), onMount }) };
     reopen();
   }
   /* ---------- A sideways ruler for a measured value (like a scale's ruler: ticks scroll under a fixed needle) ----------
@@ -279,20 +279,21 @@
   function bindRuler(el, onChange) {
     const r = el.querySelector('.lg-ruler'); if (!r) return;
     const tr = r.querySelector('.lg-ruler-track'), min = +r.dataset.min, step = +r.dataset.step, n = +r.dataset.n, px = parseFloat(getComputedStyle(r).getPropertyValue('--px'));
-    // a re-render (Rises above ↔ Drops below) keeps the same element: refresh its state, attach the listeners once
-    tr._lg = { cur: Math.round((sh.x.v - min) / step), onChange, fmt: M(sh.x.m).fmt, out: r.querySelector('[data-out="rv"]') };
+    // a re-render (Rises above ↔ Drops below, Temperature ↔ Humidity) keeps the same element: refresh its state
+    // (incl. the scale) and attach the listeners once — they read everything from tr._lg
+    tr._lg = { cur: Math.round((sh.x.v - min) / step), onChange, fmt: M(sh.x.m).fmt, out: r.querySelector('[data-out="rv"]'), min, step, n, px };
     tr.scrollLeft = tr._lg.cur * px;
     if (tr._bound) return; tr._bound = true;
     tr.addEventListener('scroll', () => {
-      const st = tr._lg, i = Math.max(0, Math.min(n, Math.round(tr.scrollLeft / px))); if (i === st.cur) return;
-      st.cur = i; const v = +(min + i * step).toFixed(2);
+      const st = tr._lg, i = Math.max(0, Math.min(st.n, Math.round(tr.scrollLeft / st.px))); if (i === st.cur) return;
+      st.cur = i; const v = +(st.min + i * st.step).toFixed(2);
       st.out.textContent = st.fmt(v); tr.setAttribute('aria-valuenow', v); UI.haptic('selection'); st.onChange(v);
     }, { passive: true });
     // a mouse can't swipe a scroll strip: drag it (grab → follow → snap to the nearest step on release), or use the wheel
     let drag = null;
     tr.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button) return; e.preventDefault(); drag = { x: e.clientX, left: tr.scrollLeft, moved: false }; try { tr.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } tr.classList.add('dragging'); });
     tr.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true; tr.scrollLeft = drag.left - dx; });
-    const endDrag = () => { if (!drag) return; tr._moved = drag.moved; drag = null; tr.classList.remove('dragging'); tr.scrollTo({ left: tr._lg.cur * px, behavior: 'smooth' }); setTimeout(() => { tr._moved = false; }, 0); };
+    const endDrag = () => { if (!drag) return; tr._moved = drag.moved; drag = null; tr.classList.remove('dragging'); tr.scrollTo({ left: tr._lg.cur * tr._lg.px, behavior: 'smooth' }); setTimeout(() => { tr._moved = false; }, 0); };
     tr.addEventListener('pointerup', endDrag); tr.addEventListener('pointercancel', endDrag);
     // the wheel moves in whole steps: one mouse notch (~100) = 2 steps; a trackpad's small deltas add up the same way
     // (goal: quick notches add up even before the ruler has caught up with the last one)
@@ -300,9 +301,9 @@
     tr.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); acc += e.deltaY;
       const k = Math.trunc(acc / 50); if (!k) return; acc -= k * 50;
       if (goal === null || Date.now() - at > 400) goal = tr._lg.cur; at = Date.now();
-      goal = Math.max(0, Math.min(n, goal + k)); tr.scrollTo({ left: goal * px }); }, { passive: false });
-    tr.addEventListener('click', (e) => { if (tr._moved) return; const t = e.target.closest('i[data-i]'); if (t) tr.scrollTo({ left: +t.dataset.i * px, behavior: 'smooth' }); });
-    tr.addEventListener('keydown', (e) => { const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!dir) return; e.preventDefault(); tr.scrollTo({ left: Math.max(0, Math.min(n, tr._lg.cur + dir)) * px }); });
+      goal = Math.max(0, Math.min(tr._lg.n, goal + k)); tr.scrollTo({ left: goal * tr._lg.px }); }, { passive: false });
+    tr.addEventListener('click', (e) => { if (tr._moved) return; const t = e.target.closest('i[data-i]'); if (t) tr.scrollTo({ left: +t.dataset.i * tr._lg.px, behavior: 'smooth' }); });
+    tr.addEventListener('keydown', (e) => { const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!dir) return; e.preventDefault(); tr.scrollTo({ left: Math.max(0, Math.min(tr._lg.n, tr._lg.cur + dir)) * tr._lg.px }); });
   }
   /** the button sheet's one-line help under its title: what to tap — or just press the real thing */
   // the goal first (which press starts it), then the shortcut (press the real thing) — in the user's words, not the UI's
@@ -538,6 +539,8 @@
       reopen();
     },
     'pp-press': ({ id, ch, v }) => simPress(id, +ch, v),
+    'lg-part': ({ v }) => { const x = sh.x; if ('m:' + x.m === v) return; const op = x[sh.opKey], nx = blank(sh.role, sh.d, 0, v), mm = M(nx.m);
+      nx[sh.opKey] = op; nx.v = op === 'below' ? mm.down : mm.up; sh.x = nx; reopen(); },
     'lg-open': ({ v }) => { sh.ui.open = sh.ui.open === v ? '' : v; reopen(); },
     'lg-pv': ({ v }) => { const [k, p] = v.split('|'); sh.x.ch = +k; sh.x.v = p; sh.hit = null; reopen(); },
     'lg-key': ({ v }) => { sh.x.ch = +v; sh.ui.open = ''; reopen(); },

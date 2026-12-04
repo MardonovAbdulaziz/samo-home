@@ -54,9 +54,9 @@ const SHOTS = process.env.SHOTS || '';
   const wheel = () => txt('.sheet [data-out="rv"]');   // the ruler's big number
   const wheelTo = (v) => ev((x) => { const r = document.querySelector('.sheet .lg-ruler'), t = r.querySelector('.lg-ruler-track'), px = parseFloat(getComputedStyle(r).getPropertyValue('--px')); t.scrollLeft = Math.round((x - +r.dataset.min) / +r.dataset.step) * px; t.dispatchEvent(new Event('scroll')); }, v);
   await click('[data-action="trig-add"]', 500);
-  ok('trigger list: Temperature and Humidity are separate rows with the reading now', (await has(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:t"]`)) && (await has(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:h"]`)) && /Bedroom sensor · now \d/.test(await txt(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:t"]`)));
-  await click(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:t"]`, 600);
-  ok('Temperature sheet: no tabs, no segmented controls', (await txt('.sheet-title')) === 'Temperature' && !(await has('.sheet .sheet-tabs .segmented')) && !(await has('.sheet .segmented')));
+  ok('trigger list: no sunrise / sunset; the sensor is ONE row (temperature and humidity, the reading now)', !(await has('[data-action="t-sun"]')) && (await count(`[data-action="t-dev-pick"][data-id="${sensor}"]`)) === 1 && /Temperature and humidity · now \d/.test(await txt(`[data-action="t-dev-pick"][data-id="${sensor}"]`)), await txt(`[data-action="t-dev-pick"][data-id="${sensor}"]`));
+  await click(`[data-action="t-dev-pick"][data-id="${sensor}"]`, 600);
+  ok('one sheet for the sensor: tabs Temperature | Humidity on top, Temperature first', (await txt('.sheet-title')) === 'Bedroom sensor' && (await ev(() => [...document.querySelectorAll('.sheet .sheet-tabs [data-action="lg-part"]')].map((x) => x.textContent).join('|'))) === 'Temperature|Humidity' && (await has('.sheet .sheet-tabs [data-action="lg-part"][data-v="m:t"].on')));
   ok('Rises above / Drops below as a radio card', (await ev(() => [...document.querySelectorAll('.sheet .option[data-action="lg-op"]')].map((x) => x.textContent.trim()).join('|'))) === 'Rises above|Drops below');
   ok('value on a sideways ruler (27.0, needle + ticks), the reading now under it', (await wheel()) === '27.0' && (await has('.sheet .lg-ruler-needle')) && (await count('.sheet .lg-ruler-track i')) === 81 && /^Now \d/.test(await txt('.sheet .lg-now')) && !(await has('.sheet .tw-wheel')), await wheel());
   await shot('temp');
@@ -72,9 +72,12 @@ const SHOTS = process.env.SHOTS || '';
     await wheelTo(17.5); await sl(300);
   }
   ok('slide the ruler → the number follows (17.5); no repeated sentence under it', (await wheel()) === '17.5' && !(await has('.sheet .lg-say')), await wheel());
-  await ev(() => UI.closeSheet()); await sl(400);
-  await click('[data-action="trig-add"]', 500); await click(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:h"]`, 600);
-  ok('Humidity sheet: % on the ruler (70)', (await txt('.sheet-title')) === 'Humidity' && (await wheel()) === '70', await wheel());
+  await click('.sheet .sheet-tabs [data-action="lg-part"][data-v="m:h"]', 500);
+  ok('Humidity tab: same way (Drops below), its own value on the ruler (30 %)', (await wheel()) === '30' && (await has('.sheet .option[data-action="lg-op"][data-v="below"][aria-checked="true"]')), await wheel());
+  await wheelTo(25); await sl(250);
+  ok('…the ruler works after switching tabs (25 %)', (await wheel()) === '25', await wheel());
+  await click('.sheet [data-action="lg-op"][data-v="above"]', 400);
+  await wheelTo(70); await sl(250);
   await shot('hum');
   await click('[data-action="trig-done"]', 500);
   ok('trigger saved as one metric', (await txt('[data-key="l-when"] .scn-row .cell-title')) === 'Humidity rises above 70 %' && (await txt('[data-key="l-when"] .scn-row .cell-sub')) === 'Bedroom sensor', await txt('[data-key="l-when"] .scn-row'));
@@ -84,11 +87,11 @@ const SHOTS = process.env.SHOTS || '';
 
   // × on a sheet opened from a list goes BACK to that list (no close / reopen); Done closes everything
   const sheetState = () => ev(() => ({ open: document.getElementById('sheet').classList.contains('open'), title: (document.querySelector('#sheet .sheet-title') || {}).textContent }));
-  await click('[data-action="trig-add"]', 500); await click(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:t"]`, 500);
+  await click('[data-action="trig-add"]', 500); await click(`[data-action="t-dev-pick"][data-id="${sensor}"]`, 500);
   await click('#sheet [data-action="sheet-close"]', 30);
   const bk1 = await sheetState(); await sl(400); const bk2 = await sheetState();
   ok('× on Temperature → back to “Add a trigger”, the sheet never closes in between', bk1.open && bk2.open && bk2.title === 'Add a trigger', JSON.stringify([bk1, bk2]));
-  await click(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:t"]`, 500);
+  await click(`[data-action="t-dev-pick"][data-id="${sensor}"]`, 500);
   await click('#sheetBg', 400);
   ok('a tap outside does the same (back to the list)', (await sheetState()).title === 'Add a trigger' && (await sheetState()).open);
   await click('#sheet [data-action="sheet-close"]', 500);
@@ -121,7 +124,7 @@ const SHOTS = process.env.SHOTS || '';
   await ev(() => UI.closeSheet()); await sl(400);
 
   // Only if: a measured value with Is above | Is below
-  await click('[data-action="cond-add"]', 500); await click(`[data-action="c-dev-pick"][data-id="${sensor}"][data-part="m:t"]`, 500);
+  await click('[data-action="cond-add"]', 500); await click(`[data-action="c-dev-pick"][data-id="${sensor}"]`, 500);
   ok('Only if sheet: Is above / Is below (radio card)', (await ev(() => [...document.querySelectorAll('.sheet .option[data-action="lg-op"]')].map((x) => x.textContent.trim()).join('|'))) === 'Is above|Is below');
   await click('[data-action="cond-done"]', 500);
 
@@ -137,7 +140,7 @@ const SHOTS = process.env.SHOTS || '';
   await click('[data-action="close-add"]', 500);
   ok('closing step: back by the trigger device, at a time, after a while', (await has(`[data-action="cl-dev"][data-id="${sensor}"]`)) && (await has('[data-action="cl-time"]')) && (await has('[data-action="cl-after"]')));
   await click(`[data-action="cl-dev"][data-id="${sensor}"]`, 500);
-  ok('back by the sensor: the other way, a little lower (Drops below 60 %)', (await has('.sheet .option[data-action="lg-op"][data-v="below"][aria-checked="true"]')) && (await wheel()) === '60' && (await txt('.sheet-title')) === 'Humidity', await wheel());
+  ok('back by the sensor: the other way, a little lower (Drops below 60 %)', (await has('.sheet .option[data-action="lg-op"][data-v="below"][aria-checked="true"]')) && (await wheel()) === '60' && (await txt('.sheet-title')) === 'Bedroom sensor' && (await has('.sheet .sheet-tabs [data-action="lg-part"][data-v="m:h"].on')), await wheel());
   await click('[data-action="cwhen-done"]', 900);
   ok('then: “What goes back?” lists only this scenario’s devices', (await txt('.sheet-title')) === 'What goes back?' && (await count('.sheet [data-action="cdo-pick"]')) === 1);
   await click('.sheet [data-action="cdo-pick"]', 500);

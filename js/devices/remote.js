@@ -57,6 +57,8 @@ Devices.remote = (() => {
       wall, a smart button, a knob, a dimmer switch, an SOS button (the makers' own words: Tuya “wireless switch”,
       Aqara “wireless mini switch”, IKEA “shortcut button”, Hue “dimmer switch”) */
   const kindName = (p) => ({ sos: 'SOS button', knob: 'Knob', hue: 'Dimmer switch', round: 'Smart button' })[p.shape] || 'Wireless switch';
+  /** Figma Samo-home Icons “Buttons-square” 7296:44831 (user, 2026-12-04) — not the TV remote; SOS keeps its shield */
+  const iconOf = (d) => (P(d).shape === 'sos' || (d.features || []).includes('sos') ? 'shield-exclamation' : 'dev-buttons');
   const kindWord = (d) => kindName(P(d)).toLowerCase().replace(/^sos/, 'SOS');
   /** the buttons' names (the user can rename them: “Movie”, “Lights off”) */
   const keys = (d) => P(d).keys.map((k, i) => ((d.keyNames || [])[i] || k));
@@ -120,7 +122,7 @@ Devices.remote = (() => {
     if (has(d, 'battery') && d.battery <= 20) return { text: 'Battery low', tone: 'warn' };
     const e = last(d); return { text: recent(d) ? PAST[e.action] : e ? `Last press ${when(e.t)}` : 'Ready' };
   }
-  const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: d.userIcon || 'dev-remote', on: false, status: s.text, tone: s.tone, alert: d.online && !!d.st.alarmAt, controllable: false, offline: !d.online }]; };
+  const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: d.userIcon || iconOf(d), on: false, status: s.text, tone: s.tone, alert: d.online && !!d.st.alarmAt, controllable: false, offline: !d.online }]; };
 
   /* ---------- Device page ---------- */
   /** the press that just arrived lights its row for a moment (feedback: you see which button it was) */
@@ -132,7 +134,7 @@ Devices.remote = (() => {
     if (st.tamper) h += Kit.banner('ban-tamper', 'danger', 'banner-error', 'Cover opened · Someone opened it or pulled it off the wall');
     if (has(d, 'battery') && d.battery <= 20) h += Kit.banner('ban-batt', 'warn', 'battery', `Battery low · ${d.battery} %`);
     if (has(d, 'operationMode') && S(d, 'operationMode') === 'command') h += Kit.banner('ban-cmd', 'info', 'round-info', 'Controls its paired lights directly · Scenarios don’t hear its presses');
-    h += Kit.mark(d, has(d, 'sos') ? 'shield-exclamation' : 'dev-remote', !d.online ? 'calm' : st.alarmAt ? 'alarm' : recent(d) ? 'on' : 'calm', `${d.name}: ${word(d)}`);
+    h += Kit.mark(d, iconOf(d), !d.online ? 'calm' : st.alarmAt ? 'alarm' : recent(d) ? 'on' : 'calm', `${d.name}: ${word(d)}`);
     h += Kit.readout(word(d), d.online && st.alarmAt ? 'alarm' : 'closed', subText(d), '');
     if (st.alarmAt) h += `<div class="pad sm-acts" data-key="acts"><button class="btn btn-opposite" data-action="rm-ok">${icon('check')}It’s fine</button></div>`;
     // one row per button, its presses one tap away (user, 2026-12-03: a card per button with every press was far too long);
@@ -192,7 +194,7 @@ Devices.remote = (() => {
 
   return {
     label: 'Smart button', F, PRESETS, GROUPS, KIND, create, applyDefaults, defaultName: 'Smart button', kindWord,
-    icon: (d) => (d && d.userIcon) || 'dev-remote', describe: (p) => `${p.manufacturer} · ${kindName(p).toLowerCase().replace(/^sos/, 'SOS')}${(p.both ? p.keys.length - 1 : p.keys.length) > 1 ? `, ${p.both ? p.keys.length - 1 : p.keys.length} buttons` : ''}`,
+    icon: (d) => (d && d.userIcon) || (d && d.preset ? iconOf(d) : 'dev-buttons'), describe: (p) => `${p.manufacturer} · ${kindName(p).toLowerCase().replace(/^sos/, 'SOS')}${(p.both ? p.keys.length - 1 : p.keys.length) > 1 ? `, ${p.both ? p.keys.length - 1 : p.keys.length} buttons` : ''}`,
     historyValue: (d) => (has(d, 'history') ? (last(d) ? when(last(d).t) : 'Nothing yet') : null),
     keys, presses, noun, press,
     homeTiles, page, bindPage, live, settings, bindSettings, about, tick, busy: (d) => recent(d) || !!d.st.alarmAt,

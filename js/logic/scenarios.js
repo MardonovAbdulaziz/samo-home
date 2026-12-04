@@ -183,8 +183,9 @@ const Scenarios = (() => {
     for (const d of S().devices) {
       if (d.type === 'hub') continue;
       const c = cap(d), room = Store.roomName(d.roomId), off = d.online === false, dn = d.name.replace(/ [rs]$/, '');
-      if (role === 'ev' || role === 'st') c.metrics.forEach((m) => { const now = sig(d, 0)[m];
-        out.push({ id: d.id, ch: 0, part: 'm:' + m, name: METRIC[m].label, sub: `${dn}${now != null ? ` · now ${valText(m, now)}` : ''}`, room, icon: METRIC_ICON[m], offline: off }); });
+      // a sensor that measures several things is ONE row; its sheet has tabs (Temperature | Humidity) — user, 2026-12-04
+      if ((role === 'ev' || role === 'st') && c.metrics.length) { const sg = sig(d, 0), now = c.metrics.map((m) => (sg[m] != null ? valText(m, sg[m]) : null)).filter(Boolean);
+        out.push({ id: d.id, ch: 0, part: 'm:' + c.metrics[0], name: dn, sub: `${cap1(listJoin(c.metrics.map((m) => METRIC[m].label.toLowerCase())))}${now.length ? ` · now ${now.join(', ')}` : ''}`, room, icon: c.metrics.length > 1 || c.metrics[0] === 't' ? 'dev-temperature' : METRIC_ICON[c.metrics[0]], offline: off }); }
       if (role === 'ev' && c.buttons) {
         const nk = keysOf(d).length - (isRemote(d) && Devices[d.type].PRESETS.find((p) => p.id === d.preset && p.both) ? 1 : 0);
         out.push({ id: d.id, ch: 0, part: 'press', name: isRemote(d) ? dn : `${dn} buttons`, sub: nk > 1 ? `${nk} buttons · press once, twice or hold` : 'Press once, twice or hold', room, icon: DeviceAPI(d).icon(0), offline: off });
