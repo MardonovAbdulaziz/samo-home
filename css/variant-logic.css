@@ -9,6 +9,12 @@
 .lg-start { margin-top: 24px; }
 .lg-kinds { border-top: 1px solid var(--separator); }
 .lg-kinds .option:last-child { border-bottom: 0; }   /* no line under the last row (the app's list rule) */
+.lg-kind-ic { flex: none; width: 24px; height: 24px; display: flex; color: var(--label-secondary); }   /* row icons: label/secondary (Figma rule) */
+.lg-kind-ic .icon { width: 24px; height: 24px; }
+.lg-kind[aria-checked="true"] .lg-kind-ic { color: var(--primary); }
+/* ▶ sits in a disc of its own colour so it weighs the same as the clock (itself a disc) */
+.lg-kind-ic.disc { width: 20px; height: 20px; margin: 2px; align-items: center; justify-content: center; border-radius: 50%; background: currentColor; }
+.lg-kind-ic.disc .icon { width: 11px; height: 11px; margin-left: 2px; color: var(--bg-elevation-1-alt); }
 
 /* the device sheet: a radio card, then the value on the Timer's wheel, "Now …" under it, the sentence last */
 .lg-wheel { margin-top: 16px; }
@@ -37,3 +43,28 @@
 .lg-ruler-track i b { position: absolute; top: 32px; left: 50%; transform: translateX(-50%); font: var(--body-sm); font-variant-numeric: tabular-nums; color: var(--label-secondary); white-space: nowrap; }
 .lg-ruler-needle { position: absolute; top: 0; left: 50%; width: 3px; height: 30px; margin-left: -1.5px; border-radius: 2px; background: var(--primary); pointer-events: none; }
 .lg-ruler-track:focus-visible + .lg-ruler-needle { box-shadow: 0 0 0 3px var(--primary-soft); }
+
+/* Buttons as a table (user's pick, 2026-12-04): rows = buttons, columns = presses; one tap picks both.
+   The app's radio circle in each cell; a real press lights its row and cell (and chooses it). */
+.lg-grid { padding-top: 0; padding-bottom: 0; }
+.lg-grid-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--cols), minmax(44px, 60px)); align-items: center; min-height: 56px; border-bottom: 1px solid var(--separator); position: relative; }
+.lg-grid-row:last-child { border-bottom: 0; }
+.lg-grid-head { min-height: 40px; }
+.lg-grid-head span { text-align: center; font: var(--body-sm); color: var(--label-secondary); }
+.lg-grid-key { display: flex; flex-direction: column; min-width: 0; padding: 8px 8px 8px 0; }
+.lg-grid-key b { font: var(--body-lg); letter-spacing: var(--body-lg-ls); font-weight: 400; color: var(--label-primary); }
+.lg-grid-key small { font: var(--body-sm); color: var(--label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-cell { height: 56px; display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
+.lg-cell .radio { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+.lg-cell .radio::before { content: ""; width: 26.67px; height: 26.67px; border-radius: 50%; background: var(--fill-tertiary); }
+.lg-cell .radio svg { display: none; }
+.lg-cell[aria-checked="true"] .radio::before { display: none; }
+.lg-cell[aria-checked="true"] .radio svg { display: block; animation: check-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.lg-cell:active .radio { transform: scale(0.92); }
+/* a real press: its row glows for a moment, its cell rings */
+.lg-grid-row.hit::before { content: ''; position: absolute; inset: 2px -10px; border-radius: 14px; background: var(--primary-soft); animation: lg-hit 1600ms cubic-bezier(.32, .72, 0, 1) forwards; pointer-events: none; }
+.lg-cell.hit .radio { animation: lg-ring 900ms cubic-bezier(.32, .72, 0, 1); }
+@keyframes lg-hit { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes lg-ring { 0% { box-shadow: 0 0 0 0 var(--primary); } 100% { box-shadow: 0 0 0 10px transparent; } }
+.lg-hint { text-align: center; }
+@media (prefers-reduced-motion: reduce) { .lg-grid-row.hit::before, .lg-cell.hit .radio { animation: none; } }

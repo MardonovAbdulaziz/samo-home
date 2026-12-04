@@ -71,9 +71,11 @@
     // 1 · How it starts
     // ONE row that opens its two choices in place (user, 2026-12-04: the two big cards took too much room, and the
     // hand icon on “I tap it” read as “stop”) — the same row as Button ⌄ / Press ⌄; open until something is chosen
-    const KINDS = [['tap', 'I tap it', 'On Home, or by voice'], ['auto', 'Automatically', 'At a time, or when a device notices something']];
+    // icons: ▶ = the scene tile's own run button (tap to run), clock = automations (Apple Home's Automation tab)
+    const KINDS = [['tap', 'I tap it', 'On Home, or by voice', 'play-fill'], ['auto', 'Automatically', 'At a time, or when a device notices something', 'clock']];
     h += `<div class="list lg-start" data-key="start"><button class="cell scn-disclose" data-action="start-open" aria-expanded="${startOpen}"><span class="cell-main cell-title">How it starts</span><span class="cell-value">${kind ? KINDS.find((k) => k[0] === kind)[1] : 'Choose'}</span>${icon('chevron-down', 'chev')}</button>
-      ${UI.collapse(startOpen, `<div class="lg-kinds" role="radiogroup" aria-label="How it starts">${Kit.radio('start', kind, KINDS)}</div>`)}</div>`;   // the app's radio rows: an empty circle shows it can be picked (user, 2026-12-04)
+      ${UI.collapse(startOpen, `<div class="lg-kinds" role="radiogroup" aria-label="How it starts">${KINDS.map(([v, l, sub, ic]) => `<button class="option lg-kind" role="radio" aria-checked="${kind === v}" data-action="start" data-v="${v}"><span class="lg-kind-ic ${ic === 'play-fill' ? 'disc' : ''}">${icon(ic, 'icon')}</span>
+        <span class="option-main"><span class="option-title" style="display:block">${l}</span><span class="option-sub" style="display:block">${sub}</span></span><span class="radio">${icon('radio-on')}</span></button>`).join('')}</div>`)}</div>`;   // the app's radio rows: an empty circle shows it can be picked (user, 2026-12-04)
     // 2 · Trigger + Only if
     if (kind === 'auto') {
       h += head('when', 'Trigger') + `<div class="list" data-key="l-when">${s.when.map((t, i) => row('trig', i, tIcon(t), ...trigRow(t))).join('')}${addRow('trig-add', 'Add a trigger')}</div>`
@@ -213,16 +215,20 @@
           <div class="list-footer lg-now">${now != null ? `Now ${esc(SC.valText(m, now))}` : 'No reading yet'}</div>`;
       }
       if (part === 'press') {
-        // two rows — Button ⌄ and Press ⌄ — each opening its choices in place (the main editor's Effect / From / To rows);
-        // a one-button remote just lists its presses (user, 2026-12-03: a card per button was far too long)
-        const K = SC.keysOf(d), P = SC.pressesOf(d), open = sh.ui.open;
-        const opt = (act, v, l, on) => `<button class="scn-inline-opt" data-action="${act}" data-v="${v}" role="radio" aria-checked="${on}"><span>${esc(l)}</span>${icon('check', 'icon')}</button>`;
-        const row = (k, t, v) => `<button class="cell scn-disclose" data-action="lg-open" data-v="${k}" aria-expanded="${open === k}"><span class="cell-main cell-title">${t}</span><span class="cell-value">${esc(v)}</span>${icon('chevron-down', 'chev')}</button>`;
-        const list2 = K.length > 1
-          ? `<div class="list">${row('key', 'Button', keyTitle(d, x.ch || 0))}${UI.collapse(open === 'key', `<div class="scn-inline">${K.map((n, k) => opt('lg-key', k, keyTitle(d, k), k === (x.ch || 0))).join('')}</div>`)}
-              ${row('press', 'Press', (P.find((p) => p[0] === x.v) || P[0])[1])}${UI.collapse(open === 'press', `<div class="scn-inline">${P.map((p) => opt('lg-press', p[0], p[1], p[0] === x.v)).join('')}</div>`)}</div>`
-          : `<div class="list">${Kit.radio('lg-press', x.v, P.map((p) => [p[0], PRESS_TITLE[p[0]], '']))}</div>`;
-        return list2;
+        // a table (user's pick, 2026-12-04): rows = buttons, columns = presses — one tap picks the button AND the press.
+        // Press a real button while it's open and its cell lights up and is chosen (Hue / IKEA “press to identify”).
+        const K = SC.keysOf(d), P = SC.pressesOf(d), hit = sh.hit && Date.now() - sh.hit.t < 1600 ? sh.hit : null;
+        const where = SC.isRemote(d) ? 'the remote' : 'the switch';
+        const hint = `<div class="list-footer lg-hint">Or press a button on ${where} — it lights up here.</div>`;
+        if (K.length < 2) return `<div class="list">${Kit.radio('lg-press', x.v, P.map((p) => [p[0], PRESS_TITLE[p[0]], '']))}</div>${hint}`
+          .replace(/(<button class="option)([^>]*data-v="([a-z]+)")/g, (m, a, b, v) => (hit && hit.v === v ? `${a} rm-hit${b}` : m));
+        const label = (k) => { if (SC.isRemote(d)) return [K[k], '']; return [keyPos(d.id, k), SC.nameOf(d.id, k)]; };
+        return `<div class="list lg-grid" role="radiogroup" aria-label="Button and press" style="--cols:${P.length}">
+          <div class="lg-grid-row lg-grid-head" aria-hidden="true"><span></span>${P.map((p) => `<span>${esc(p[1])}</span>`).join('')}</div>
+          ${K.map((n, k) => { const [t, sub] = label(k);
+            return `<div class="lg-grid-row ${hit && hit.ch === k ? 'hit' : ''}"><span class="lg-grid-key"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${P.map((p) => { const on = (x.ch || 0) === k && x.v === p[0];
+              return `<button class="lg-cell ${hit && hit.ch === k && hit.v === p[0] ? 'hit' : ''}" role="radio" aria-checked="${on}" data-action="lg-pv" data-v="${k}|${p[0]}" aria-label="${esc(t)} · ${esc(p[1])}"><span class="radio">${icon('radio-on')}</span></button>`; }).join('')}</div>`; }).join('')}
+        </div>${hint}`;
       }
       const k = role === 'cond' ? 'is' : 'ev', cur = x[k], e = SC.findIn(list, cur);
       return `<div class="list">${Kit.radio('lg-ev', cur, list.map((o) => [o.k, o.label + (o.num ? '…' : ''), '']))}</div>
@@ -230,7 +236,7 @@
     }
     // the ruler follows the finger (or the mouse) without a re-render; the big number follows the value
     const onMount = (el) => bindRuler(el, (v) => { sh.x.v = v; });
-    sh = { kind: role, i, x: x1, d, role, list, opKey, ui: { open: '' }, open: () => showDetail({ title, sub: p0.startsWith('m:') ? esc(SC.devName(id)) : '', render: body, footer: () => done(role, i != null), onMount }) };
+    sh = { kind: role, i, x: x1, d, role, list, opKey, ui: { open: '' }, seenT: ((d.events || [])[0] || {}).t, open: () => showDetail({ title, sub: p0.startsWith('m:') ? esc(SC.devName(id)) : '', render: body, footer: () => done(role, i != null), onMount }) };
     reopen();
   }
   /* ---------- A sideways ruler for a measured value (like a scale's ruler: ticks scroll under a fixed needle) ----------
@@ -503,6 +509,7 @@
       reopen();
     },
     'lg-open': ({ v }) => { sh.ui.open = sh.ui.open === v ? '' : v; reopen(); },
+    'lg-pv': ({ v }) => { const [k, p] = v.split('|'); sh.x.ch = +k; sh.x.v = p; sh.hit = null; reopen(); },
     'lg-key': ({ v }) => { sh.x.ch = +v; sh.ui.open = ''; reopen(); },
     'lg-press': ({ v }) => { sh.x.v = v; sh.ui.open = ''; reopen(); },
     'lg-ev': ({ v }) => {
@@ -568,4 +575,12 @@
 
   render();
   Store.subscribe(() => { if (!UI.sheetOpen) render(); });
+  // a real press while a button sheet is open: choose that button + press and light its cell
+  Store.subscribe(() => {
+    if (!sh || !sh.d || !sh.x || sh.x.ev !== 'press' || !UI.sheetOpen) return;
+    const e = (sh.d.events || [])[0];
+    if (!e || e.t === sh.seenT) return; sh.seenT = e.t;   // only presses that come after the sheet opened
+    if (!SC.pressesOf(sh.d).some((p) => p[0] === e.action)) return;
+    sh.x.ch = e.ch || 0; sh.x.v = e.action; sh.hit = { ch: e.ch || 0, v: e.action, t: Date.now() }; UI.haptic('selection'); reopen();
+  });
 })();
