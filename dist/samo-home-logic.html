@@ -13357,7 +13357,8 @@ if (typeof Store !== 'undefined') Scenarios.start();
     tr.addEventListener('keydown', (e) => { const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!dir) return; e.preventDefault(); tr.scrollTo({ left: Math.max(0, Math.min(n, tr._lg.cur + dir)) * px }); });
   }
   /** the button sheet's one-line help under its title: what to tap — or just press the real thing */
-  const pressSub = (d) => (SC.keysOf(d).length > 1 ? 'Tap a circle, or press the real button' : 'Tap one, or press the real button');   // one short line
+  // the goal first (which press starts it), then the shortcut (press the real thing) — in the user's words, not the UI's
+  const pressSub = (d) => `Choose which press starts it, or just press it on\u00a0the\u00a0${SC.isRemote(d) ? (Devices[d.type].PRESETS.find((p) => p.id === d.preset) || {}).shape === 'knob' ? 'knob' : 'remote' : 'switch'}.`;
   const PRESS_TITLE = { single: 'Press once', double: 'Press twice', triple: 'Press 3 times', hold: 'Hold', shake: 'Shake', rotr: 'Turn right', rotl: 'Turn left' };
   function openTrig(i) { const t = s.when[i]; if (t.k === 'time') trigTime(i); else if (t.k === 'sun') trigSun(i); else devSheet('trig', t.id, t.ch || 0, i, clone(t)); }
 
