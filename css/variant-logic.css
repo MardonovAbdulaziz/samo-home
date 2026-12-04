@@ -11,7 +11,7 @@
 .lg-kinds .option:last-child { border-bottom: 0; }   /* no line under the last row (the app's list rule) */
 .lg-kind-ic { flex: none; width: 24px; height: 24px; display: flex; color: var(--label-secondary); }   /* row icons: label/secondary (Figma rule) */
 .lg-kind-ic .icon { width: 24px; height: 24px; }
-.lg-kind[aria-checked="true"] .lg-kind-ic { color: var(--primary); }
+/* the icon stays grey when chosen — the radio says it (user, 2026-12-04) */
 
 /* the device sheet: a radio card, then the value on the Timer's wheel, "Now …" under it, the sentence last */
 .lg-wheel { margin-top: 16px; }
