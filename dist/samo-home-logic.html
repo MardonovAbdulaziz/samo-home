@@ -2336,10 +2336,8 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 
 /* 1 · How it starts — one disclosure row; its two choices open in place, each with a one-line hint */
 .lg-start { margin-top: 24px; }
-.lg-kind { min-height: 60px; padding-top: 8px; padding-bottom: 8px; }
-.lg-kind > span { display: flex; flex-direction: column; gap: 2px; }
-.lg-kind b { font: var(--body-lg); letter-spacing: var(--body-lg-ls); font-weight: 400; }
-.lg-kind small { font: var(--body-sm); color: var(--label-secondary); }
+.lg-kinds { border-top: 1px solid var(--separator); }
+.lg-kinds .option:last-child { border-bottom: 0; }   /* no line under the last row (the app's list rule) */
 
 /* the device sheet: a radio card, then the value on the Timer's wheel, "Now …" under it, the sentence last */
 .lg-wheel { margin-top: 16px; }
@@ -13103,7 +13101,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
     // hand icon on “I tap it” read as “stop”) — the same row as Button ⌄ / Press ⌄; open until something is chosen
     const KINDS = [['tap', 'I tap it', 'On Home, or by voice'], ['auto', 'Automatically', 'At a time, or when a device notices something']];
     h += `<div class="list lg-start" data-key="start"><button class="cell scn-disclose" data-action="start-open" aria-expanded="${startOpen}"><span class="cell-main cell-title">How it starts</span><span class="cell-value">${kind ? KINDS.find((k) => k[0] === kind)[1] : 'Choose'}</span>${icon('chevron-down', 'chev')}</button>
-      ${UI.collapse(startOpen, `<div class="scn-inline" role="radiogroup" aria-label="How it starts">${KINDS.map(([v, l, sub]) => `<button class="scn-inline-opt lg-kind" data-action="start" data-v="${v}" role="radio" aria-checked="${kind === v}"><span><b>${l}</b><small>${sub}</small></span>${icon('check', 'icon')}</button>`).join('')}</div>`)}</div>`;
+      ${UI.collapse(startOpen, `<div class="lg-kinds" role="radiogroup" aria-label="How it starts">${Kit.radio('start', kind, KINDS)}</div>`)}</div>`;   // the app's radio rows: an empty circle shows it can be picked (user, 2026-12-04)
     // 2 · Trigger + Only if
     if (kind === 'auto') {
       h += head('when', 'Trigger') + `<div class="list" data-key="l-when">${s.when.map((t, i) => row('trig', i, tIcon(t), ...trigRow(t))).join('')}${addRow('trig-add', 'Add a trigger')}</div>`

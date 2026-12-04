@@ -28,7 +28,7 @@ const SHOTS = process.env.SHOTS || '';
   ok('+ opens the builder at once', (await ev(() => window.__ROUTE.page)) === 'scenario.html');
 
   // 1 · How it starts — one row, open on a new scenario; nothing else until it is chosen
-  ok('new: one “How it starts” row, open with its 2 choices; nothing else yet', (await has('[data-action="start-open"][aria-expanded="true"]')) && (await count('.lg-kind')) === 2 && !(await has('.lg-start-card')) && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-do"]')) && !(await has('.footer-cta.shown')));
+  ok('new: one “How it starts” row, open with its 2 choices; nothing else yet', (await has('[data-action="start-open"][aria-expanded="true"]')) && (await count('.lg-kinds .option[data-action="start"] .radio')) === 2 && (await count('.lg-kinds .option[aria-checked="true"]')) === 0 && !(await has('.lg-start-card')) && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-do"]')) && !(await has('.footer-cta.shown')));
   ok('no hand (“stop”) icon on I tap it', !(await has('[data-key="start"] .icon[data-name="hand-stop"]')) && !(await ev(() => document.querySelector('[data-key="start"]').innerHTML.includes('hand'))));
   await shot('new');
   const h0 = await ev(() => document.querySelector('[data-key="start"]').getBoundingClientRect().height);

@@ -7,10 +7,8 @@
 
 /* 1 · How it starts — one disclosure row; its two choices open in place, each with a one-line hint */
 .lg-start { margin-top: 24px; }
-.lg-kind { min-height: 60px; padding-top: 8px; padding-bottom: 8px; }
-.lg-kind > span { display: flex; flex-direction: column; gap: 2px; }
-.lg-kind b { font: var(--body-lg); letter-spacing: var(--body-lg-ls); font-weight: 400; }
-.lg-kind small { font: var(--body-sm); color: var(--label-secondary); }
+.lg-kinds { border-top: 1px solid var(--separator); }
+.lg-kinds .option:last-child { border-bottom: 0; }   /* no line under the last row (the app's list rule) */
 
 /* the device sheet: a radio card, then the value on the Timer's wheel, "Now …" under it, the sentence last */
 .lg-wheel { margin-top: 16px; }

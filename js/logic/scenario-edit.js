@@ -73,7 +73,7 @@
     // hand icon on “I tap it” read as “stop”) — the same row as Button ⌄ / Press ⌄; open until something is chosen
     const KINDS = [['tap', 'I tap it', 'On Home, or by voice'], ['auto', 'Automatically', 'At a time, or when a device notices something']];
     h += `<div class="list lg-start" data-key="start"><button class="cell scn-disclose" data-action="start-open" aria-expanded="${startOpen}"><span class="cell-main cell-title">How it starts</span><span class="cell-value">${kind ? KINDS.find((k) => k[0] === kind)[1] : 'Choose'}</span>${icon('chevron-down', 'chev')}</button>
-      ${UI.collapse(startOpen, `<div class="scn-inline" role="radiogroup" aria-label="How it starts">${KINDS.map(([v, l, sub]) => `<button class="scn-inline-opt lg-kind" data-action="start" data-v="${v}" role="radio" aria-checked="${kind === v}"><span><b>${l}</b><small>${sub}</small></span>${icon('check', 'icon')}</button>`).join('')}</div>`)}</div>`;
+      ${UI.collapse(startOpen, `<div class="lg-kinds" role="radiogroup" aria-label="How it starts">${Kit.radio('start', kind, KINDS)}</div>`)}</div>`;   // the app's radio rows: an empty circle shows it can be picked (user, 2026-12-04)
     // 2 · Trigger + Only if
     if (kind === 'auto') {
       h += head('when', 'Trigger') + `<div class="list" data-key="l-when">${s.when.map((t, i) => row('trig', i, tIcon(t), ...trigRow(t))).join('')}${addRow('trig-add', 'Add a trigger')}</div>`
