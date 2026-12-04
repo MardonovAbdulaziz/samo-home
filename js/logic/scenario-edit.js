@@ -15,7 +15,7 @@
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
-  let s, isNew = false, dirty = false;
+  let s, isNew = false, dirty = false, startOpen = false;
   if (P('id')) { const o = SC.get(P('id')); if (!o) { UI.go('scenarios.html'); return; } s = clone(o); }
   else {
     isNew = true;
@@ -27,6 +27,7 @@
   }
   s = Object.assign({ when: [], only: [], do: [], on: true, log: [] }, s);
   if (isNew) { s.id = Store.uid('s'); s.log = []; }
+  startOpen = s.manual == null;   // a new “+” scenario starts with its first question open
   const touch = () => { dirty = true; render(); };
 
   /* ---------- words ---------- */
@@ -68,10 +69,11 @@
         <button class="pen" data-action="pick-icon" aria-label="Change icon">${icon('pen', 'icon', 'style="width:20px;height:20px"')}</button></div>
       <div class="field static" role="button" tabindex="0" data-action="rename"><span class="field-label">Scenario Name</span><div class="t-lg">${esc(s.name)}</div></div>`;
     // 1 · How it starts
-    const card = (k, ic, t, sub) => `<button class="lg-start-card" role="radio" aria-checked="${kind === k}" data-action="start" data-v="${k}">${icon(ic, 'icon')}<b>${t}</b><span>${sub}</span></button>`;
-    h += head('start', 'How it starts') + `<div class="lg-start" role="radiogroup" aria-label="How it starts" data-key="start">
-        ${card('tap', 'hand-stop', 'I tap it', 'On Home, or by voice')}${card('auto', 'clock', 'Automatically', 'At a time, or when a device notices something')}</div>`;
-    // no hint under the cards: removing it when a card is picked made the next step slide up from 24 px lower (user: “it jumps”)
+    // ONE row that opens its two choices in place (user, 2026-12-04: the two big cards took too much room, and the
+    // hand icon on “I tap it” read as “stop”) — the same row as Button ⌄ / Press ⌄; open until something is chosen
+    const KINDS = [['tap', 'I tap it', 'On Home, or by voice'], ['auto', 'Automatically', 'At a time, or when a device notices something']];
+    h += `<div class="list lg-start" data-key="start"><button class="cell scn-disclose" data-action="start-open" aria-expanded="${startOpen}"><span class="cell-main cell-title">How it starts</span><span class="cell-value">${kind ? KINDS.find((k) => k[0] === kind)[1] : 'Choose'}</span>${icon('chevron-down', 'chev')}</button>
+      ${UI.collapse(startOpen, `<div class="scn-inline" role="radiogroup" aria-label="How it starts">${KINDS.map(([v, l, sub]) => `<button class="scn-inline-opt lg-kind" data-action="start" data-v="${v}" role="radio" aria-checked="${kind === v}"><span><b>${l}</b><small>${sub}</small></span>${icon('check', 'icon')}</button>`).join('')}</div>`)}</div>`;
     // 2 · Trigger + Only if
     if (kind === 'auto') {
       h += head('when', 'Trigger') + `<div class="list" data-key="l-when">${s.when.map((t, i) => row('trig', i, tIcon(t), ...trigRow(t))).join('')}${addRow('trig-add', 'Add a trigger')}</div>`
@@ -190,35 +192,32 @@
     const x1 = x0 || blank(role, d, ch, part), p0 = partOf(x1);
     const opKey = role === 'cond' ? 'op' : 'ev';
     const title = p0.startsWith('m:') ? M(x1.m).label : p0 === 'press' ? SC.devName(id) : SC.nameOf(id, ch);
-    const sayText = () => { const x = sh.x, t = role === 'cond' ? SC.condText(x).replace(/^only if /, '') : SC.triggerText(x).replace(/^when /, '');
-      return `${role === 'cond' ? 'Runs only if' : role === 'cwhen' ? 'Puts things back when' : 'Starts when'} ${t}.`; };
-    const say = () => `<p class="lg-say" data-out="say">${esc(sayText())}</p>`;
     function body() {
       const x = sh.x, part = partOf(x);
       if (part.startsWith('m:')) {
         const m = x.m, mm = M(m), now = SC.sig(d, 0)[m], ops = role === 'cond' ? [['above', 'Is above'], ['below', 'Is below']] : [['above', 'Rises above'], ['below', 'Drops below']];
         // the value on a sideways ruler (user, 2026-12-03: the tall wheel took too much room) — scroll it left / right
         return `<div class="list">${Kit.radio('lg-op', x[opKey], ops.map(([v, l]) => [v, l, '']))}</div>${ruler(m, x.v)}
-          <div class="list-footer lg-now">${now != null ? `Now ${esc(SC.valText(m, now))}` : 'No reading yet'}</div>${say()}`;
+          <div class="list-footer lg-now">${now != null ? `Now ${esc(SC.valText(m, now))}` : 'No reading yet'}</div>`;
       }
       if (part === 'press') {
         // two rows — Button ⌄ and Press ⌄ — each opening its choices in place (the main editor's Effect / From / To rows);
         // a one-button remote just lists its presses (user, 2026-12-03: a card per button was far too long)
-        const used = SC.pressUsers(id, x.ch || 0, x.v, s.id), K = SC.keysOf(d), P = SC.pressesOf(d), open = sh.ui.open;
+        const K = SC.keysOf(d), P = SC.pressesOf(d), open = sh.ui.open;
         const opt = (act, v, l, on) => `<button class="scn-inline-opt" data-action="${act}" data-v="${v}" role="radio" aria-checked="${on}"><span>${esc(l)}</span>${icon('check', 'icon')}</button>`;
         const row = (k, t, v) => `<button class="cell scn-disclose" data-action="lg-open" data-v="${k}" aria-expanded="${open === k}"><span class="cell-main cell-title">${t}</span><span class="cell-value">${esc(v)}</span>${icon('chevron-down', 'chev')}</button>`;
         const list2 = K.length > 1
           ? `<div class="list">${row('key', 'Button', keyTitle(d, x.ch || 0))}${UI.collapse(open === 'key', `<div class="scn-inline">${K.map((n, k) => opt('lg-key', k, keyTitle(d, k), k === (x.ch || 0))).join('')}</div>`)}
               ${row('press', 'Press', (P.find((p) => p[0] === x.v) || P[0])[1])}${UI.collapse(open === 'press', `<div class="scn-inline">${P.map((p) => opt('lg-press', p[0], p[1], p[0] === x.v)).join('')}</div>`)}</div>`
           : `<div class="list">${Kit.radio('lg-press', x.v, P.map((p) => [p[0], PRESS_TITLE[p[0]], '']))}</div>`;
-        return list2 + say() + (used.length ? `<div class="pad"><div class="banner lg-used">${icon('round-info')}<div>This press already starts “${esc(used[0].name)}”. Both will run.</div></div></div>` : '');
+        return list2;
       }
       const k = role === 'cond' ? 'is' : 'ev', cur = x[k], e = SC.findIn(list, cur);
       return `<div class="list">${Kit.radio('lg-ev', cur, list.map((o) => [o.k, o.label + (o.num ? '…' : ''), '']))}</div>
-        ${e && e.num ? `<div class="list" style="margin-top:16px"><div class="cell"><span class="cell-main"><span class="cell-title" style="display:block">${esc(e.label)}</span>${e.num.hint ? `<span class="cell-sub" style="display:block">${esc(e.num.hint)}</span>` : ''}</span>${Kit.stepper('ev-v', 'v', `${x.v} ${e.num.unit}`, x.v <= e.num.min, x.v >= e.num.max)}</div></div>` : ''}${say()}`;
+        ${e && e.num ? `<div class="list" style="margin-top:16px"><div class="cell"><span class="cell-main"><span class="cell-title" style="display:block">${esc(e.label)}</span>${e.num.hint ? `<span class="cell-sub" style="display:block">${esc(e.num.hint)}</span>` : ''}</span>${Kit.stepper('ev-v', 'v', `${x.v} ${e.num.unit}`, x.v <= e.num.min, x.v >= e.num.max)}</div></div>` : ''}`;
     }
-    // the ruler follows the finger without a re-render; the big number and the sentence follow the value
-    const onMount = (el) => bindRuler(el, (v) => { sh.x.v = v; const o = el.querySelector('[data-out="say"]'); if (o) o.textContent = sayText(); });
+    // the ruler follows the finger (or the mouse) without a re-render; the big number follows the value
+    const onMount = (el) => bindRuler(el, (v) => { sh.x.v = v; });
     sh = { kind: role, i, x: x1, d, role, list, opKey, ui: { open: '' }, open: () => UI.sheet({ title, sub: p0.startsWith('m:') ? esc(SC.devName(id)) : '', render: body, footer: () => done(role, i != null), onMount }) };
     reopen();
   }
@@ -245,7 +244,20 @@
       st.cur = i; const v = +(min + i * step).toFixed(2);
       st.out.textContent = st.fmt(v); tr.setAttribute('aria-valuenow', v); UI.haptic('selection'); st.onChange(v);
     }, { passive: true });
-    tr.addEventListener('click', (e) => { const t = e.target.closest('i[data-i]'); if (t) tr.scrollTo({ left: +t.dataset.i * px, behavior: 'smooth' }); });
+    // a mouse can't swipe a scroll strip: drag it (grab → follow → snap to the nearest step on release), or use the wheel
+    let drag = null;
+    tr.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button) return; e.preventDefault(); drag = { x: e.clientX, left: tr.scrollLeft, moved: false }; try { tr.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } tr.classList.add('dragging'); });
+    tr.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true; tr.scrollLeft = drag.left - dx; });
+    const endDrag = () => { if (!drag) return; tr._moved = drag.moved; drag = null; tr.classList.remove('dragging'); tr.scrollTo({ left: tr._lg.cur * px, behavior: 'smooth' }); setTimeout(() => { tr._moved = false; }, 0); };
+    tr.addEventListener('pointerup', endDrag); tr.addEventListener('pointercancel', endDrag);
+    // the wheel moves in whole steps: one mouse notch (~100) = 2 steps; a trackpad's small deltas add up the same way
+    // (goal: quick notches add up even before the ruler has caught up with the last one)
+    let acc = 0, goal = null, at = 0;
+    tr.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); acc += e.deltaY;
+      const k = Math.trunc(acc / 50); if (!k) return; acc -= k * 50;
+      if (goal === null || Date.now() - at > 400) goal = tr._lg.cur; at = Date.now();
+      goal = Math.max(0, Math.min(n, goal + k)); tr.scrollTo({ left: goal * px }); }, { passive: false });
+    tr.addEventListener('click', (e) => { if (tr._moved) return; const t = e.target.closest('i[data-i]'); if (t) tr.scrollTo({ left: +t.dataset.i * px, behavior: 'smooth' }); });
     tr.addEventListener('keydown', (e) => { const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!dir) return; e.preventDefault(); tr.scrollTo({ left: Math.max(0, Math.min(n, tr._lg.cur + dir)) * px }); });
   }
   const PRESS_TITLE = { single: 'Press once', double: 'Press twice', triple: 'Press 3 times', hold: 'Hold', shake: 'Shake', rotr: 'Turn right', rotl: 'Turn left' };
@@ -457,8 +469,9 @@
     'home-toggle': () => { s.home = s.home === false; touch(); },
     'on-toggle': () => { s.on = s.on === false; touch(); },
     history: () => openHistory(),
+    'start-open': () => { startOpen = !startOpen; render(); },
     start: ({ v }) => {
-      const m = v === 'tap'; if (m === s.manual) return;
+      const m = v === 'tap'; startOpen = false; if (m === s.manual) { render(); return; }
       s.manual = m; if (isNew && /^(tab-scenarios|clock)$/.test(s.icon)) s.icon = m ? 'tab-scenarios' : 'clock';
       if (m) s.do = s.do.filter((a) => a.k !== 'run');   // a scene can't run a scene
       touch();

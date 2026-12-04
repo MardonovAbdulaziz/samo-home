@@ -5,28 +5,22 @@
 /* step headers: "Only if  optional" */
 .lg-step .lg-opt { margin-left: 6px; font: var(--body-sm); color: var(--label-tertiary); }
 
-/* 1 · How it starts — two cards side by side; chosen = primary-soft + 2 px primary ring (the icon picker's rule) */
-.lg-start { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 var(--screen-pad); }
-.lg-start-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 112px; padding: 14px; border-radius: var(--radius-md);
-  background: var(--fill-tertiary); text-align: left; color: var(--label-primary); transition: background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), transform 120ms var(--ease-out); }
-.lg-start-card .icon { width: 24px; height: 24px; color: var(--label-secondary); margin-bottom: 6px; }
-.lg-start-card b { font: var(--body-md-accent); letter-spacing: var(--body-md-ls); }
-.lg-start-card span { font: var(--body-sm); color: var(--label-secondary); }
-.lg-start-card:active { transform: scale(0.97); }
-.lg-start-card[aria-checked="true"] { background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--primary); }
-.lg-start-card[aria-checked="true"] .icon { color: var(--primary); }
+/* 1 · How it starts — one disclosure row; its two choices open in place, each with a one-line hint */
+.lg-start { margin-top: 24px; }
+.lg-kind { min-height: 60px; padding-top: 8px; padding-bottom: 8px; }
+.lg-kind > span { display: flex; flex-direction: column; gap: 2px; }
+.lg-kind b { font: var(--body-lg); letter-spacing: var(--body-lg-ls); font-weight: 400; }
+.lg-kind small { font: var(--body-sm); color: var(--label-secondary); }
 
 /* the device sheet: a radio card, then the value on the Timer's wheel, "Now …" under it, the sentence last */
 .lg-wheel { margin-top: 16px; }
 .lg-now { text-align: center; padding-top: 4px; }
-.lg-say { margin: 20px calc(var(--screen-pad) + 4px) 0; text-align: center; font: var(--body-sm); color: var(--label-secondary); }
-.lg-used { margin-top: 12px; }
 .cell-value.lg-set { color: var(--label-primary); }
 
 /* Remote button page: the press that just came in lights its row for a moment */
 .cell.rm-hit { animation: rm-hit 1500ms cubic-bezier(.32, .72, 0, 1); }
 @keyframes rm-hit { 0%, 30% { background-color: var(--primary-soft); } 100% { background-color: transparent; } }
-@media (prefers-reduced-motion: reduce) { .lg-start-card { transition: none; } .cell.rm-hit { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cell.rm-hit { animation: none; } }
 
 /* A sideways ruler for a measured value (user, 2026-12-03: the tall wheel took too much room): the big number on
    top, ticks scroll left / right under a fixed blue needle and snap to a step; long ticks + numbers on round values. */
@@ -35,7 +29,8 @@
 .lg-ruler-val b { font: 700 40px/44px var(--font); letter-spacing: -0.5px; font-variant-numeric: tabular-nums; color: var(--label-primary); }
 .lg-ruler-val span { font: var(--body-lg); color: var(--label-secondary); }
 .lg-ruler-win { position: relative; margin-top: 8px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
-.lg-ruler-track { display: flex; align-items: flex-start; height: 56px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; outline: none; touch-action: pan-x; }
+.lg-ruler-track.dragging { scroll-snap-type: none; cursor: grabbing; }
+.lg-ruler-track { cursor: grab; display: flex; align-items: flex-start; height: 56px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; outline: none; touch-action: pan-x; }
 .lg-ruler-track::-webkit-scrollbar { display: none; }
 .lg-ruler-track .sp { flex: none; width: calc(50% - var(--px) / 2); }
 .lg-ruler-track i { position: relative; flex: none; width: var(--px); height: 100%; scroll-snap-align: center; cursor: pointer; }

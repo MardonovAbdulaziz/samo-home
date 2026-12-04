@@ -27,17 +27,18 @@ const SHOTS = process.env.SHOTS || '';
   await click('[data-action="plus"]', 900);
   ok('+ opens the builder at once', (await ev(() => window.__ROUTE.page)) === 'scenario.html');
 
-  // 1 · How it starts — nothing else until it is chosen
-  ok('new: only How it starts is shown', (await count('.lg-start-card')) === 2 && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-do"]')) && !(await has('.footer-cta.shown')));
+  // 1 · How it starts — one row, open on a new scenario; nothing else until it is chosen
+  ok('new: one “How it starts” row, open with its 2 choices; nothing else yet', (await has('[data-action="start-open"][aria-expanded="true"]')) && (await count('.lg-kind')) === 2 && !(await has('.lg-start-card')) && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-do"]')) && !(await has('.footer-cta.shown')));
+  ok('no hand (“stop”) icon on I tap it', !(await has('[data-key="start"] .icon[data-name="hand-stop"]')) && !(await ev(() => document.querySelector('[data-key="start"]').innerHTML.includes('hand'))));
   await shot('new');
-  const y0 = await ev(() => document.querySelector('.lg-start').getBoundingClientRect().bottom);
-  await ev(() => document.querySelector('[data-action="start"][data-v="auto"]').click()); await sl(20);
-  const y1 = await ev(() => document.querySelector('[data-key="h-when"]').getBoundingClientRect().top);
-  await sl(350);
-  ok('…from the first frame (no slide up)', Math.abs(y1 - y0) < 1, `${y0} → ${y1}`);
+  const h0 = await ev(() => document.querySelector('[data-key="start"]').getBoundingClientRect().height);
+  await ev(() => document.querySelector('[data-action="start"][data-v="auto"]').click());
+  const ys = []; for (let k = 0; k < 10; k++) { await sl(40); ys.push(await ev(() => { const w = document.querySelector('[data-key="h-when"]'); return w ? Math.round(w.getBoundingClientRect().top) : null; })); }
+  ok('picking: the row folds up and Trigger rises with it — never jumps down', ys.every((y, k) => y !== null && (k === 0 || y <= ys[k - 1] + 1)), ys.join(','));
+  ok('…then the row is one line (much smaller than the two cards were) and says “Automatically”', (await ev(() => document.querySelector('[data-key="start"]').getBoundingClientRect().height)) < 80 && h0 > 150 && (await txt('[data-action="start-open"] .cell-value')) === 'Automatically');
   ok('Automatically → Trigger shows, Only if / Then do wait for a trigger', (await has('[data-key="h-when"]')) && !(await has('[data-key="h-only"]')) && !(await has('[data-key="h-do"]')));
   ok('create page: no “Turned on” switch (a new automation is simply on)', !(await has('[data-action="on-toggle"]')));
-  ok('picking a card doesn’t move the new step: Trigger opens right under the cards', await ev(() => { const c = document.querySelector('.lg-start').getBoundingClientRect(), w = document.querySelector('[data-key="h-when"]').getBoundingClientRect(); return Math.abs(w.top - c.bottom) < 1; }));
+  ok('Trigger sits right under the How it starts row', await ev(() => { const c = document.querySelector('[data-key="start"]').getBoundingClientRect(), w = document.querySelector('[data-key="h-when"]').getBoundingClientRect(); return Math.abs(w.top - c.bottom) < 1; }));
 
   // the sensor: temperature and humidity are two ROWS in the list (Apple Home / Google Home / HA) — no tabs in the sheet
   const sensor = await id('Bedroom sensor');
@@ -51,12 +52,20 @@ const SHOTS = process.env.SHOTS || '';
   ok('value on a sideways ruler (27.0, needle + ticks), the reading now under it', (await wheel()) === '27.0' && (await has('.sheet .lg-ruler-needle')) && (await count('.sheet .lg-ruler-track i')) === 81 && /^Now \d/.test(await txt('.sheet .lg-now')) && !(await has('.sheet .tw-wheel')), await wheel());
   await shot('temp');
   await click('.sheet [data-action="lg-op"][data-v="below"]', 500);
-  ok('Drops below → its own value (18.0)', (await wheel()) === '18.0' && /drops below 18\.0/.test(await txt('.lg-say')), await txt('.lg-say'));
+  ok('Drops below → its own value (18.0)', (await wheel()) === '18.0' && !(await has('.sheet .lg-say')), await wheel());
   await wheelTo(17.5); await sl(200);
-  ok('slide the ruler → the number and the sentence follow (17.5)', (await wheel()) === '17.5' && /drops below 17\.5/.test(await txt('.lg-say')), await txt('.lg-say'));
+  if (!process.env.PUPPETEER) {   // a real mouse drag (Chrome): grab the ruler, pull it 40 px left → 2 °C up, snaps on release
+    const r = await ev(() => { const e = document.querySelector('.sheet .lg-ruler-track').getBoundingClientRect(); return { x: e.left + e.width / 2, y: e.top + 20 }; });
+    await pg.mouse.move(r.x, r.y); await pg.mouse.down(); for (let k = 1; k <= 8; k++) { await pg.mouse.move(r.x - k * 5, r.y); await sl(16); } await pg.mouse.up(); await sl(700);
+    ok('PC: the ruler drags with the mouse (17.5 → 19.5)', (await wheel()) === '19.5', await wheel());
+    await pg.mouse.wheel({ deltaY: -100 }); await sl(700);
+    ok('PC: the mouse wheel moves it in whole steps (19.5 → lower, on a 0.5 step)', +(await wheel()) < 19.5 && +(await wheel()) >= 18 && (+(await wheel()) * 2) % 1 === 0, await wheel());
+    await wheelTo(17.5); await sl(300);
+  }
+  ok('slide the ruler → the number follows (17.5); no repeated sentence under it', (await wheel()) === '17.5' && !(await has('.sheet .lg-say')), await wheel());
   await ev(() => UI.closeSheet()); await sl(400);
   await click('[data-action="trig-add"]', 500); await click(`[data-action="t-dev-pick"][data-id="${sensor}"][data-part="m:h"]`, 600);
-  ok('Humidity sheet: % on the ruler (70)', (await txt('.sheet-title')) === 'Humidity' && (await wheel()) === '70' && /humidity/.test(await txt('.lg-say')), await wheel());
+  ok('Humidity sheet: % on the ruler (70)', (await txt('.sheet-title')) === 'Humidity' && (await wheel()) === '70', await wheel());
   await shot('hum');
   await click('[data-action="trig-done"]', 500);
   ok('trigger saved as one metric', (await txt('[data-key="l-when"] .scn-row .cell-title')) === 'Humidity rises above 70 %' && (await txt('[data-key="l-when"] .scn-row .cell-sub')) === 'Bedroom sensor', await txt('[data-key="l-when"] .scn-row'));
@@ -71,7 +80,7 @@ const SHOTS = process.env.SHOTS || '';
   await click('.sheet [data-action="lg-open"][data-v="key"]');
   ok('Button ⌄ opens its 3 buttons in place', (await count('.sheet [data-action="lg-key"]')) === 3);
   await click('.sheet [data-action="lg-key"][data-v="1"]'); await click('.sheet [data-action="lg-open"][data-v="press"]'); await click('.sheet [data-action="lg-press"][data-v="hold"]');
-  ok('pick Middle · Hold', (await txt('.sheet [data-action="lg-open"][data-v="key"] .cell-value')) === 'Middle button · Under-cabinet' && (await txt('.sheet [data-action="lg-open"][data-v="press"] .cell-value')) === 'Hold' && /Middle \(Under-cabinet\) button on Kitchen switch is held/.test(await txt('.lg-say')), await txt('.lg-say'));
+  ok('pick Middle · Hold', (await txt('.sheet [data-action="lg-open"][data-v="key"] .cell-value')) === 'Middle button · Under-cabinet' && (await txt('.sheet [data-action="lg-open"][data-v="press"] .cell-value')) === 'Hold' && !(await has('.sheet .lg-say')) && !(await has('.sheet .lg-used')));
   await shot('switch');
   await click('[data-action="trig-done"]', 500);
   const rows = await ev(() => [...document.querySelectorAll('[data-key="l-when"] .scn-row .cell-title')].map((x) => x.textContent.replace(/\s+/g, ' ')).join('|'));
@@ -82,7 +91,7 @@ const SHOTS = process.env.SHOTS || '';
 
   // Only if: a measured value with Is above | Is below
   await click('[data-action="cond-add"]', 500); await click(`[data-action="c-dev-pick"][data-id="${sensor}"][data-part="m:t"]`, 500);
-  ok('Only if sheet: Is above / Is below (radio card)', (await ev(() => [...document.querySelectorAll('.sheet .option[data-action="lg-op"]')].map((x) => x.textContent.trim()).join('|'))) === 'Is above|Is below' && /^Runs only if the temperature/.test(await txt('.lg-say')));
+  ok('Only if sheet: Is above / Is below (radio card)', (await ev(() => [...document.querySelectorAll('.sheet .option[data-action="lg-op"]')].map((x) => x.textContent.trim()).join('|'))) === 'Is above|Is below');
   await click('[data-action="cond-done"]', 500);
 
   // Then do: light → Keep last setting | Customize; then Close the loop
@@ -94,7 +103,7 @@ const SHOTS = process.env.SHOTS || '';
   await click('[data-action="close-add"]', 500);
   ok('closing step: back by the trigger device, at a time, after a while', (await has(`[data-action="cl-dev"][data-id="${sensor}"]`)) && (await has('[data-action="cl-time"]')) && (await has('[data-action="cl-after"]')));
   await click(`[data-action="cl-dev"][data-id="${sensor}"]`, 500);
-  ok('back by the sensor: the other way, a little lower (Drops below 60 %)', (await has('.sheet .option[data-action="lg-op"][data-v="below"][aria-checked="true"]')) && (await wheel()) === '60' && /^Puts things back when/.test(await txt('.lg-say')), await wheel());
+  ok('back by the sensor: the other way, a little lower (Drops below 60 %)', (await has('.sheet .option[data-action="lg-op"][data-v="below"][aria-checked="true"]')) && (await wheel()) === '60' && (await txt('.sheet-title')) === 'Humidity', await wheel());
   await click('[data-action="cwhen-done"]', 900);
   ok('then: “What goes back?” lists only this scenario’s devices', (await txt('.sheet-title')) === 'What goes back?' && (await count('.sheet [data-action="cdo-pick"]')) === 1);
   await click('.sheet [data-action="cdo-pick"]', 500);
@@ -138,11 +147,11 @@ const SHOTS = process.env.SHOTS || '';
   ok('Left · Hold → Movie time (saved as an automation)', /Hold: Movie time/.test(await txt('[data-action="px-key"][data-ch="0"]')) && (await ev(() => Scenarios.pressUsers(Store.state.devices.find((d) => d.name === 'Kitchen switch').id, 0, 'hold').length)) === 1);
   await click('[data-action="px-key"][data-ch="0"]', 500); await click('.sheet [data-action="px-press"][data-v="double"]', 500);
   await click('.sheet [data-action="px-other"]', 900);
-  ok('Something else → the builder with that key and press filled in', (await ev(() => window.__ROUTE.page)) === 'scenario.html' && (await txt('[data-key="l-when"] .scn-row .cell-title')) === 'Left button pressed twice' && (await has('.lg-start-card[data-v="auto"][aria-checked="true"]')));
+  ok('Something else → the builder with that key and press filled in', (await ev(() => window.__ROUTE.page)) === 'scenario.html' && (await txt('[data-key="l-when"] .scn-row .cell-title')) === 'Left button pressed twice' && (await txt('[data-action="start-open"] .cell-value')) === 'Automatically');
 
   // a scene: no Trigger, no “Run a scene” (a scene can't run a scene), Close the loop after a while
   await go('scenario.html?id=s-movie');
-  ok('scene: I tap it, no Trigger / Only if', (await has('.lg-start-card[data-v="tap"][aria-checked="true"]')) && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-only"]')));
+  ok('scene: I tap it, no Trigger / Only if', (await txt('[data-action="start-open"] .cell-value')) === 'I tap it' && !(await has('[data-key="h-when"]')) && !(await has('[data-key="h-only"]')));
   await click('[data-action="act-add"]', 500);
   ok('a scene can’t run another scene', !(await has('.sheet [data-action="a-run"]')));
   await ev(() => UI.closeSheet()); await sl(400);
@@ -189,12 +198,12 @@ const SHOTS = process.env.SHOTS || '';
   await click(`[data-action="t-dev-pick"][data-id="${r4}"]`, 500);
   ok('trigger sheet: Button ⌄ (4) and Press ⌄ rows', (await count('.sheet .scn-disclose')) === 2 && (await txt('.sheet [data-action="lg-open"][data-v="key"] .cell-value')) === 'Button 1');
   await click('.sheet [data-action="lg-open"][data-v="key"]'); await click('.sheet [data-action="lg-key"][data-v="2"]'); await click('.sheet [data-action="lg-open"][data-v="press"]'); await click('.sheet [data-action="lg-press"][data-v="double"]');
-  ok('…Button 3 twice', /Button 3 on Living room remote is pressed twice/.test(await txt('.lg-say')), await txt('.lg-say')); await shot('remote-trigger');
+  ok('…Button 3 · Twice', (await txt('.sheet [data-action="lg-open"][data-v="key"] .cell-value')) === 'Button 3' && (await txt('.sheet [data-action="lg-open"][data-v="press"] .cell-value')) === 'Twice'); await shot('remote-trigger');
   await click('[data-action="trig-done"]', 500);
   await click('[data-action="trig-add"]', 500); await click(`[data-action="t-dev-pick"][data-id="${rk}"]`, 500);
   ok('knob: one button → its 5 kinds as a radio list', (await count('.sheet .option[data-action="lg-press"]')) === 5 && !(await has('.sheet .scn-disclose')));
   await click('.sheet [data-action="lg-press"][data-v="rotl"]');
-  ok('…turned left', /Kitchen knob is turned left/.test(await txt('.lg-say')), await txt('.lg-say'));
+  ok('…Turn left chosen', await has('.sheet .option[data-action="lg-press"][data-v="rotl"][aria-checked="true"]'));
   await click('[data-action="trig-done"]', 500);
   const rows2 = await ev(() => [...document.querySelectorAll('[data-key="l-when"] .scn-row .cell-title')].map((x) => x.textContent).join('|'));
   ok('rows: “Button 3 pressed twice”, “Turned left”', rows2 === 'Button 3 pressed twice|Turned left', rows2);
