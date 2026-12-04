@@ -235,9 +235,8 @@
         // a table (user's pick, 2026-12-04): rows = buttons, columns = presses — one tap picks the button AND the press.
         // Press a real button while it's open and its cell lights up and is chosen (Hue / IKEA “press to identify”).
         const K = SC.keysOf(d), P = SC.pressesOf(d), hit = sh.hit && Date.now() - sh.hit.t < 1600 ? sh.hit : null;
-        const where = SC.isRemote(d) ? 'the remote' : 'the switch';
-        const hint = `<div class="list-footer lg-hint">Or press a button on ${where} — it lights up here.</div>`;
-        if (K.length < 2) return `<div class="list">${Kit.radio('lg-press', x.v, P.map((p) => [p[0], PRESS_TITLE[p[0]], '']))}</div>${hint}`
+        // what to do is said ONCE, under the title (the sheet's sub line, Figma 6696:5310) — not as a footer after the table
+        if (K.length < 2) return `<div class="list">${Kit.radio('lg-press', x.v, P.map((p) => [p[0], PRESS_TITLE[p[0]], '']))}</div>`
           .replace(/(<button class="option)([^>]*data-v="([a-z]+)")/g, (m, a, b, v) => (hit && hit.v === v ? `${a} rm-hit${b}` : m));
         const label = (k) => { if (SC.isRemote(d)) return [K[k], '']; return [keyPos(d.id, k), SC.nameOf(d.id, k)]; };
         return `<div class="list lg-grid" role="radiogroup" aria-label="Button and press" style="--cols:${P.length}">
@@ -245,7 +244,7 @@
           ${K.map((n, k) => { const [t, sub] = label(k);
             return `<div class="lg-grid-row ${hit && hit.ch === k ? 'hit' : ''}"><span class="lg-grid-key"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${P.map((p) => { const on = (x.ch || 0) === k && x.v === p[0];
               return `<button class="lg-cell ${hit && hit.ch === k && hit.v === p[0] ? 'hit' : ''}" role="radio" aria-checked="${on}" data-action="lg-pv" data-v="${k}|${p[0]}" aria-label="${esc(t)} · ${esc(p[1])}"><span class="radio">${icon('radio-on')}</span></button>`; }).join('')}</div>`; }).join('')}
-        </div>${hint}`;
+        </div>`;
       }
       const k = role === 'cond' ? 'is' : 'ev', cur = x[k], e = SC.findIn(list, cur);
       return `<div class="list">${Kit.radio('lg-ev', cur, list.map((o) => [o.k, o.label + (o.num ? '…' : ''), '']))}</div>
@@ -253,7 +252,7 @@
     }
     // the ruler follows the finger (or the mouse) without a re-render; the big number follows the value
     const onMount = (el) => bindRuler(el, (v) => { sh.x.v = v; });
-    sh = { kind: role, i, x: x1, d, role, list, opKey, ui: { open: '' }, seenT: ((d.events || [])[0] || {}).t, open: () => showDetail({ title, sub: p0.startsWith('m:') ? esc(SC.devName(id)) : '', render: body, footer: () => done(role, i != null), onMount }) };
+    sh = { kind: role, i, x: x1, d, role, list, opKey, ui: { open: '' }, seenT: ((d.events || [])[0] || {}).t, open: () => showDetail({ title, sub: p0.startsWith('m:') ? esc(SC.devName(id)) : p0 === 'press' ? esc(pressSub(d)) : '', render: body, footer: () => done(role, i != null), onMount }) };
     reopen();
   }
   /* ---------- A sideways ruler for a measured value (like a scale's ruler: ticks scroll under a fixed needle) ----------
@@ -295,6 +294,8 @@
     tr.addEventListener('click', (e) => { if (tr._moved) return; const t = e.target.closest('i[data-i]'); if (t) tr.scrollTo({ left: +t.dataset.i * px, behavior: 'smooth' }); });
     tr.addEventListener('keydown', (e) => { const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!dir) return; e.preventDefault(); tr.scrollTo({ left: Math.max(0, Math.min(n, tr._lg.cur + dir)) * px }); });
   }
+  /** the button sheet's one-line help under its title: what to tap — or just press the real thing */
+  const pressSub = (d) => (SC.keysOf(d).length > 1 ? 'Tap a circle, or press the real button' : 'Tap one, or press the real button');   // one short line
   const PRESS_TITLE = { single: 'Press once', double: 'Press twice', triple: 'Press 3 times', hold: 'Hold', shake: 'Shake', rotr: 'Turn right', rotl: 'Turn left' };
   function openTrig(i) { const t = s.when[i]; if (t.k === 'time') trigTime(i); else if (t.k === 'sun') trigSun(i); else devSheet('trig', t.id, t.ch || 0, i, clone(t)); }
 

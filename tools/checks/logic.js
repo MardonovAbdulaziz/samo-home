@@ -106,6 +106,7 @@ const SHOTS = process.env.SHOTS || '';
   const heads = await ev(() => [...document.querySelectorAll('.sheet .lg-grid-head span')].map((x) => x.textContent).join('|'));
   ok('switch sheet: a table — rows Left / Middle / Right (+ their lights), columns Once | Twice | Hold', (await count('.sheet .lg-grid .lg-cell')) === 9 && heads === '|Once|Twice|Hold' && /Left\s*Main lights/.test(await txt('.sheet .lg-grid-row:nth-child(2) .lg-grid-key')) && !(await has('.sheet .scn-disclose')) && !(await has('.sheet .segmented')), heads);
   ok('…Left · Once chosen to start, with the app’s radio circles', (await sel()) === '0|single' && (await count('.sheet .lg-cell .radio')) === 9);
+  ok('what to do is said once, under the title (no footer after the table)', (await txt('#sheet .sheet-sub')) === 'Tap a circle, or press the real button' && !(await has('.sheet .lg-hint')));
   await click('.sheet [data-action="lg-pv"][data-v="1|hold"]');
   ok('one tap picks the button AND the press (Middle · Hold)', (await sel()) === '1|hold' && (await count('.sheet .lg-cell[aria-checked="true"]')) === 1);
   await ev(() => { const d = Store.state.devices.find((x) => x.name === 'Kitchen switch'); d.events.unshift({ action: 'double', ch: 2, t: Date.now() }); Store.save(); }); await sl(250);
