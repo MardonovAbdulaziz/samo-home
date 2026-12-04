@@ -2437,7 +2437,7 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 
 </script>
 <script>
-window.SAMO_EDITION = { id: "logic", v: 2, types: ["light", "relay", "plug", "curtain", "contact", "motion", "climate", "remote"], seed: () => {
+window.SAMO_EDITION = { id: "logic", v: 3, types: ["light", "relay", "plug", "curtain", "contact", "motion", "climate", "remote"], seed: () => {
       const rooms = [{ id: 'r-living', name: 'Living Room' }, { id: 'r-kitchen', name: 'Kitchen' }, { id: 'r-bedroom', name: 'Bedroom' }];
       const L = Devices.light, R = Devices.relay, P = Devices.plug, C = Devices.curtain;
       const lamp = L.create('hue', { name: 'Living room light', roomId: 'r-living' });
@@ -2453,7 +2453,7 @@ window.SAMO_EDITION = { id: "logic", v: 2, types: ["light", "relay", "plug", "cu
       const fan = P.create('sonoff', { name: 'Fan', roomId: 'r-bedroom' });
       // remote buttons, one of each shape people meet most (catalog: 1 button 277, 4 buttons 64, knobs 43, SOS)
       const RM = Devices.remote;
-      const remote = RM.create('tuya4', { name: 'Living room remote', roomId: 'r-living' });
+      const remote = RM.create('tuya4', { name: 'Living room switch', roomId: 'r-living' });
       const mini = RM.create('aqaramini', { name: 'Bedside button', roomId: 'r-bedroom' });
       const knob = RM.create('knob', { name: 'Kitchen knob', roomId: 'r-kitchen' }); knob.battery = 64;
       const sos = RM.create('sos', { name: 'SOS button', roomId: 'r-bedroom' });
@@ -2477,9 +2477,9 @@ window.SAMO_EDITION = { id: "logic", v: 2, types: ["light", "relay", "plug", "cu
         { id: 's-btn', name: 'Right button · twice', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
           when: [{ k: 'dev', id: sw.id, ch: 2, ev: 'press', v: 'double' }], do: [{ k: 'run', sid: 's-movie' }] },
         { id: 's-rm1', name: 'Button 1 · press once', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
-          when: [{ k: 'dev', id: by('Living room remote').id, ch: 0, ev: 'press', v: 'single' }], do: [{ k: 'run', sid: 's-movie' }] },
+          when: [{ k: 'dev', id: by('Living room switch').id, ch: 0, ev: 'press', v: 'single' }], do: [{ k: 'run', sid: 's-movie' }] },
         { id: 's-rm4', name: 'Everything off', icon: 'hand-stop', manual: false, on: true, only: [], log: [],
-          when: [{ k: 'dev', id: by('Living room remote').id, ch: 3, ev: 'press', v: 'hold' }], do: [{ k: 'dev', id: lamp.id, ch: 0, to: 'off' }, { k: 'dev', id: desk.id, ch: 0, to: 'off' }, { k: 'dev', id: tv.id, ch: 0, to: 'off' }] },
+          when: [{ k: 'dev', id: by('Living room switch').id, ch: 3, ev: 'press', v: 'hold' }], do: [{ k: 'dev', id: lamp.id, ch: 0, to: 'off' }, { k: 'dev', id: desk.id, ch: 0, to: 'off' }, { k: 'dev', id: tv.id, ch: 0, to: 'off' }] },
       ];
     } };
 /* ===== js/icons.js ===== */
@@ -10965,6 +10965,11 @@ Devices.remote = (() => {
     { id: 'all', name: 'All features (design)', model: 'every feature on', manufacturer: 'Samo', shape: 'grid', keys: ['Button 1', 'Button 2', 'Button 3', 'Button 4'], press: ['single', 'double', 'triple', 'hold'], feats: Object.keys(F) },
   ];
   const P = (d) => PRESETS.find((p) => p.id === d.preset) || PRESETS[0];
+  /** what people call it — not a “remote” (that reads as a TV remote, user 2026-12-04): a wireless switch on the
+      wall, a smart button, a knob, a dimmer switch, an SOS button (the makers' own words: Tuya “wireless switch”,
+      Aqara “wireless mini switch”, IKEA “shortcut button”, Hue “dimmer switch”) */
+  const kindName = (p) => ({ sos: 'SOS button', knob: 'Knob', hue: 'Dimmer switch', round: 'Smart button' })[p.shape] || 'Wireless switch';
+  const kindWord = (d) => kindName(P(d)).toLowerCase().replace(/^sos/, 'SOS');
   /** the buttons' names (the user can rename them: “Movie”, “Lights off”) */
   const keys = (d) => P(d).keys.map((k, i) => ((d.keyNames || [])[i] || k));
   /** what one button can send — “Fast” leaves only a single press (and turning, on a knob) */
@@ -10974,7 +10979,7 @@ Devices.remote = (() => {
 
   function create(presetId, opts = {}) {
     const p = PRESETS.find((x) => x.id === presetId) || PRESETS[0], now = Date.now();
-    const d = Kit.base('remote', p, Object.assign({ name: p.shape === 'sos' ? 'SOS button' : p.shape === 'knob' ? 'Knob' : 'Remote' }, opts), {
+    const d = Kit.base('remote', p, Object.assign({ name: kindName(p) }, opts), {
       battery: 86, keyNames: null, events: [], st: { lastSeen: now - 3600000, alarmAt: 0, tamper: false },
     });
     Kit.applyDefaults(F, d);
@@ -11084,7 +11089,7 @@ Devices.remote = (() => {
 
   /* ---------- Prototype panel ---------- */
   function protoPanel(d) {
-    return Kit.protoHead('Remote button prototype', 'Device_Catalog.html', PRESETS, d, 'Choose the real model and press its buttons.') + `
+    return Kit.protoHead(`${kindName(P(d))} prototype`, 'Device_Catalog.html', PRESETS, d, 'Choose the real model and press its buttons.') + `
       ${keys(d).map((k, ch) => `<h3>${esc(noun(d, ch))}</h3><div class="pp-row">${presses(d).map((v) => `<button class="pp-btn" data-action="pp-press" data-ch="${ch}" data-v="${v}">${KIND[v]}</button>`).join('')}</div>`).join('')}
       <div class="pp-row">${Kit.ppBtn('pp-tamper', d.st.tamper ? '📍 Close the cover' : '🪛 Open the cover', has(d, 'tamper'))}${Kit.ppBtn('pp-batt', d.battery <= 20 ? '🔋 New battery' : '🔋 Battery low', has(d, 'battery'))}${Kit.ppBtn('pp-online', d.online ? '📴 Out of reach' : '📶 In reach again')}</div>` + Kit.protoFeatures(F, GROUPS, d);
   }
@@ -11098,8 +11103,8 @@ Devices.remote = (() => {
   }
 
   return {
-    label: 'Remote button', F, PRESETS, GROUPS, KIND, create, applyDefaults, defaultName: 'Remote',
-    icon: (d) => (d && d.userIcon) || 'dev-remote', describe: (p) => `${p.manufacturer} · ${p.shape === 'sos' ? 'SOS button' : p.shape === 'knob' ? 'rotary knob' : `${p.both ? p.keys.length - 1 : p.keys.length}-button remote`}`,
+    label: 'Smart button', F, PRESETS, GROUPS, KIND, create, applyDefaults, defaultName: 'Smart button', kindWord,
+    icon: (d) => (d && d.userIcon) || 'dev-remote', describe: (p) => `${p.manufacturer} · ${kindName(p).toLowerCase().replace(/^sos/, 'SOS')}${(p.both ? p.keys.length - 1 : p.keys.length) > 1 ? `, ${p.both ? p.keys.length - 1 : p.keys.length} buttons` : ''}`,
     historyValue: (d) => (has(d, 'history') ? (last(d) ? when(last(d).t) : 'Nothing yet') : null),
     keys, presses, noun, press,
     homeTiles, page, bindPage, live, settings, bindSettings, about, tick, busy: (d) => recent(d) || !!d.st.alarmAt,
@@ -13372,7 +13377,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
   }
   /** the button sheet's one-line help under its title: what to tap — or just press the real thing */
   // the goal first (which press starts it), then the shortcut (press the real thing) — in the user's words, not the UI's
-  const pressSub = (d) => `Choose which press starts it, or just press it on\u00a0the\u00a0${SC.isRemote(d) ? (Devices[d.type].PRESETS.find((p) => p.id === d.preset) || {}).shape === 'knob' ? 'knob' : 'remote' : 'switch'}.`;
+  const pressSub = (d) => `Choose which press starts it, or just press it on\u00a0the\u00a0${SC.isRemote(d) ? Devices[d.type].kindWord(d) : 'switch'}.`;
   const PRESS_TITLE = { single: 'Press once', double: 'Press twice', triple: 'Press 3 times', hold: 'Hold', shake: 'Shake', rotr: 'Turn right', rotl: 'Turn left' };
   function openTrig(i) { const t = s.when[i]; if (t.k === 'time') trigTime(i); else if (t.k === 'sun') trigSun(i); else devSheet('trig', t.id, t.ch || 0, i, clone(t)); }
 

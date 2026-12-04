@@ -53,6 +53,11 @@ Devices.remote = (() => {
     { id: 'all', name: 'All features (design)', model: 'every feature on', manufacturer: 'Samo', shape: 'grid', keys: ['Button 1', 'Button 2', 'Button 3', 'Button 4'], press: ['single', 'double', 'triple', 'hold'], feats: Object.keys(F) },
   ];
   const P = (d) => PRESETS.find((p) => p.id === d.preset) || PRESETS[0];
+  /** what people call it — not a “remote” (that reads as a TV remote, user 2026-12-04): a wireless switch on the
+      wall, a smart button, a knob, a dimmer switch, an SOS button (the makers' own words: Tuya “wireless switch”,
+      Aqara “wireless mini switch”, IKEA “shortcut button”, Hue “dimmer switch”) */
+  const kindName = (p) => ({ sos: 'SOS button', knob: 'Knob', hue: 'Dimmer switch', round: 'Smart button' })[p.shape] || 'Wireless switch';
+  const kindWord = (d) => kindName(P(d)).toLowerCase().replace(/^sos/, 'SOS');
   /** the buttons' names (the user can rename them: “Movie”, “Lights off”) */
   const keys = (d) => P(d).keys.map((k, i) => ((d.keyNames || [])[i] || k));
   /** what one button can send — “Fast” leaves only a single press (and turning, on a knob) */
@@ -62,7 +67,7 @@ Devices.remote = (() => {
 
   function create(presetId, opts = {}) {
     const p = PRESETS.find((x) => x.id === presetId) || PRESETS[0], now = Date.now();
-    const d = Kit.base('remote', p, Object.assign({ name: p.shape === 'sos' ? 'SOS button' : p.shape === 'knob' ? 'Knob' : 'Remote' }, opts), {
+    const d = Kit.base('remote', p, Object.assign({ name: kindName(p) }, opts), {
       battery: 86, keyNames: null, events: [], st: { lastSeen: now - 3600000, alarmAt: 0, tamper: false },
     });
     Kit.applyDefaults(F, d);
@@ -172,7 +177,7 @@ Devices.remote = (() => {
 
   /* ---------- Prototype panel ---------- */
   function protoPanel(d) {
-    return Kit.protoHead('Remote button prototype', 'Device_Catalog.html', PRESETS, d, 'Choose the real model and press its buttons.') + `
+    return Kit.protoHead(`${kindName(P(d))} prototype`, 'Device_Catalog.html', PRESETS, d, 'Choose the real model and press its buttons.') + `
       ${keys(d).map((k, ch) => `<h3>${esc(noun(d, ch))}</h3><div class="pp-row">${presses(d).map((v) => `<button class="pp-btn" data-action="pp-press" data-ch="${ch}" data-v="${v}">${KIND[v]}</button>`).join('')}</div>`).join('')}
       <div class="pp-row">${Kit.ppBtn('pp-tamper', d.st.tamper ? '📍 Close the cover' : '🪛 Open the cover', has(d, 'tamper'))}${Kit.ppBtn('pp-batt', d.battery <= 20 ? '🔋 New battery' : '🔋 Battery low', has(d, 'battery'))}${Kit.ppBtn('pp-online', d.online ? '📴 Out of reach' : '📶 In reach again')}</div>` + Kit.protoFeatures(F, GROUPS, d);
   }
@@ -186,8 +191,8 @@ Devices.remote = (() => {
   }
 
   return {
-    label: 'Remote button', F, PRESETS, GROUPS, KIND, create, applyDefaults, defaultName: 'Remote',
-    icon: (d) => (d && d.userIcon) || 'dev-remote', describe: (p) => `${p.manufacturer} · ${p.shape === 'sos' ? 'SOS button' : p.shape === 'knob' ? 'rotary knob' : `${p.both ? p.keys.length - 1 : p.keys.length}-button remote`}`,
+    label: 'Smart button', F, PRESETS, GROUPS, KIND, create, applyDefaults, defaultName: 'Smart button', kindWord,
+    icon: (d) => (d && d.userIcon) || 'dev-remote', describe: (p) => `${p.manufacturer} · ${kindName(p).toLowerCase().replace(/^sos/, 'SOS')}${(p.both ? p.keys.length - 1 : p.keys.length) > 1 ? `, ${p.both ? p.keys.length - 1 : p.keys.length} buttons` : ''}`,
     historyValue: (d) => (has(d, 'history') ? (last(d) ? when(last(d).t) : 'Nothing yet') : null),
     keys, presses, noun, press,
     homeTiles, page, bindPage, live, settings, bindSettings, about, tick, busy: (d) => recent(d) || !!d.st.alarmAt,

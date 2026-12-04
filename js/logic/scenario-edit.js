@@ -306,7 +306,7 @@
   }
   /** the button sheet's one-line help under its title: what to tap — or just press the real thing */
   // the goal first (which press starts it), then the shortcut (press the real thing) — in the user's words, not the UI's
-  const pressSub = (d) => `Choose which press starts it, or just press it on\u00a0the\u00a0${SC.isRemote(d) ? (Devices[d.type].PRESETS.find((p) => p.id === d.preset) || {}).shape === 'knob' ? 'knob' : 'remote' : 'switch'}.`;
+  const pressSub = (d) => `Choose which press starts it, or just press it on\u00a0the\u00a0${SC.isRemote(d) ? Devices[d.type].kindWord(d) : 'switch'}.`;
   const PRESS_TITLE = { single: 'Press once', double: 'Press twice', triple: 'Press 3 times', hold: 'Hold', shake: 'Shake', rotr: 'Turn right', rotl: 'Turn left' };
   function openTrig(i) { const t = s.when[i]; if (t.k === 'time') trigTime(i); else if (t.k === 'sun') trigSun(i); else devSheet('trig', t.id, t.ch || 0, i, clone(t)); }
 
