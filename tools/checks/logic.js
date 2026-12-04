@@ -11,7 +11,16 @@ const SHOTS = process.env.SHOTS || '';
   const errs = []; pg.on('pageerror', e => errs.push(e.message));
   const F = 'file://' + path.resolve(__dirname, '../../dist/samo-home-logic.html'); const ev = (f, ...a) => pg.evaluate(f, ...a);
   const shot = async (n) => { if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, 'logic-' + n + '.png') }); };
-  const go = async (route) => { await pg.goto(F + '#/' + route); await pg.reload(); await sl(700); };
+  // the app reloads itself on a hash change, and we reload too — the two can race (“detached frame”, “navigation
+  // canceled”): retry until the page we asked for is really open
+  const go = async (route) => {
+    for (let k = 0; k < 4; k++) {
+      try { await pg.goto(F + '#/' + route); await sl(150); await pg.reload(); await sl(700);
+        if (await pg.evaluate((r) => !!window.__ROUTE && window.__ROUTE.page + window.__ROUTE.search === r && document.readyState === 'complete', route)) return;
+      } catch (e) { await sl(400); }
+    }
+    throw new Error('could not open ' + route);
+  };
   const click = async (sel, wait = 350) => { const r = await ev((s) => { const e = document.querySelector(s); if (!e) return false; e.click(); return true; }, sel); await sl(wait); return r; };
   const has = (sel) => ev((s) => !!document.querySelector(s), sel);
   const count = (sel) => ev((s) => document.querySelectorAll(s).length, sel);
