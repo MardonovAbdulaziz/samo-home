@@ -1,4 +1,4 @@
-/* Motion sensor (PIR): motion / no motion, "Lights on motion" switches a real light (dark only), rest time,
+/* Motion sensor (PIR): motion / no motion (the light automation is a scenario now), rest time,
    sensitivity vs a cat, sitting still, notifications only when away, detection off, tamper, settings per sensor.
    node tools/checks/motion.js            (Chrome)
    PUPPETEER=tools/checks/webkit-shim.js NODE_PATH=… node tools/checks/motion.js   (Safari engine) */
@@ -26,14 +26,14 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   await click('[data-action="pp-walk"]'); await sl(500);
   s = await ev(() => ({ w: document.querySelector('[data-cl="word"]').textContent, occ: document.querySelector('.mo-card').classList.contains('is-occ'), sub: document.querySelector('[data-live="sub"]').textContent }));
   ok('Walk in: "Motion", zones lit, "Now · clears in 1:00"', s.w === 'Motion' && s.occ && /^Now · clears in (1:00|0:59)$/.test(s.sub), JSON.stringify(s));
-  ok('Dark (8 lx) + motion → "Lights on motion" turns the Living room lamp on', await lampOn());
+  ok('The sensor itself switches no light (that is a scenario now)', !(await lampOn()));
   await click('[data-action="pp-leave"]'); await settle(); await sl(300);
   s = await M();
-  ok('Leave: no motion after the no-motion time, the lamp goes off after 2 min', !s.st.occ && !(await lampOn()) && s.log.some((e) => e.k === 'lightOff'), s.log.slice(0, 3).map((e) => e.k).join(','));
+  ok('Leave: no motion after the no-motion time', !s.st.occ && s.log[0].k === 'clear', s.log.slice(0, 3).map((e) => e.k).join(','));
 
   // daylight: motion leaves the light off
   await click('[data-action="pp-day"]'); await click('[data-action="pp-walk"]'); await sl(300);
-  ok('Day (320 lx): motion, but the lamp stays off', (await M()).st.occ && !(await lampOn()));
+  ok('Day (320 lx): motion reported', (await M()).st.occ);
   await click('[data-action="pp-leave"]'); await settle(); await click('[data-action="pp-day"]');
 
   // sitting still: the PIR reports "no motion" anyway
@@ -52,7 +52,7 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
 
   // notifications: only when nobody is home (default)
   const n0 = await ev(() => Store.state.notifications);
-  await ev(() => { const d = Store.device('d-motion'); d.settings.motionLight.on = false; Devices.motion._detect(d); }); await settle();
+  await ev(() => { const d = Store.device('d-motion'); Devices.motion._detect(d); }); await settle();
   const n1 = await ev(() => Store.state.notifications);
   await ev(() => { Store.state.away = true; const d = Store.device('d-motion'); Devices.motion._detect(d); }); await sl(200);
   s = await ev(() => ({ n: Store.state.notifications, push: (document.querySelector('.push') || {}).textContent || '' }));
@@ -66,11 +66,7 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   await settle();
   await pg.goto(root + 'device-settings.html?id=d-motion'); await sl(400);
   s = await ev(() => [...document.querySelectorAll('.list-header')].map((x) => x.textContent).join(','));
-  ok('P1 settings: Detection, Sensor, Notifications, Automation', s === 'Detection,Sensor,Notifications,Automation', s);
-  await click('[data-action="mo-feature"][data-k="motionLight"]'); await sl(500);
-  s = await ev(() => [...document.querySelectorAll('[data-action="mo-target"] .option-title')].map((x) => x.textContent).join(','));
-  ok('Lights on motion offers lights only (no boiler / water heater)', !/Boiler|Water heater/.test(s) && /Living room lamp/.test(s) && /Ceiling/.test(s), s);
-  await ev(() => UI.closeSheet()); await sl(300);
+  ok('P1 settings: Detection, Sensor, Notifications — no Automation (lights on motion is a scenario now)', s === 'Detection,Sensor,Notifications', s);
 
   // classic Aqara: fixed rest time; Tuya: only its steps
   await ev(() => { const d = Store.device('d-motion'), C = Devices.motion, p = C.PRESETS.find((x) => x.id === 'aqara'); d.preset = 'aqara'; d.features = p.feats.slice(); d.settings = { restTime: 60 }; C.applyDefaults(d); Store.save(); });

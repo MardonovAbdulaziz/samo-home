@@ -2415,6 +2415,7 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 .sheet .sheet-tabs:has(> .lg-tabs) { padding-bottom: 4px; }
 .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
+.sheet .banner.mo-need { margin-bottom: 20px; }   /* a state above the slider card, apart from it (proximity: separate block) */
 
 </style>
 </head>
@@ -7102,32 +7103,31 @@ Devices.motion = (() => {
     fadeTime: { name: 'No-presence time', grp: 'Detection', type: 'choice', def: 60,
       opts: [[10, '10 s', 'Clears soon after you leave'], [30, '30 s', ''], [60, '1 min', 'Recommended'], [120, '2 min', ''], [300, '5 min', ''], [600, '10 min', ''], [1800, '30 min', ''], [3600, '1 h', '']],
       short: 'How long “someone here” stays on after the sensor stops seeing anyone' },
-    motionSens: { name: 'Movement sensitivity', grp: 'Detection', type: 'level', def: 7, min: 0, max: 10, step: 1, lo: 'Only big movements', hi: 'Tiny movements', short: 'How small a movement counts', foot: 'Too high and curtains or a pet may count.' },
-    staticSens: { name: 'Still-person sensitivity', grp: 'Detection', type: 'level', def: 8, min: 0, max: 10, step: 1, lo: 'Less', hi: 'More', radar: true, short: 'How easily it notices someone sitting still (breathing)', foot: 'Too high and a fan or moving curtain can keep it “here”.' },
-    staticDist: { name: 'Still-person range', grp: 'Detection', type: 'level', def: 5, min: 0, max: 6, step: 0.1, lo: '0 m', hi: '6 m', unit: ' m', radar: true, short: 'A still person farther than this is ignored', foot: 'Shorten it so it does not see through a doorway or a thin wall.' },
+    motionSens: { name: 'Movement sensitivity', grp: 'Detection', type: 'level', def: 7, min: 0, max: 10, step: 1, lo: 'Only big movements', hi: 'Tiny movements', short: 'How small a movement counts — too high and curtains or a pet count too' },
+    staticSens: { name: 'Still-person sensitivity', grp: 'Detection', type: 'level', def: 8, min: 0, max: 10, step: 1, lo: 'Less', hi: 'More', radar: true, short: 'How easily it notices someone sitting still — too high and a fan keeps it “here”' },
+    staticDist: { name: 'Still-person range', grp: 'Detection', type: 'level', def: 5, min: 0, max: 6, step: 0.1, lo: '0 m', hi: '6 m', unit: ' m', radar: true, short: 'A still person farther than this is ignored — shorten it so it doesn’t see through a doorway' },
     led: { name: 'Light on the sensor', grp: 'Sensor', type: 'toggle', def: true, short: 'Blinks on motion. Turn off for bedrooms and for security' },
     output: { name: 'Built-in light', grp: 'Sensor', type: 'toggle', def: false, short: 'The sensor’s own lamp, switched by the sensor itself — works when the hub is offline' },
     direct: { name: 'Switches lights directly', grp: 'Sensor', type: 'info', short: 'This sensor can turn on bound bulbs by itself, without the hub' },
 
     notify: { name: 'Notifications', grp: 'Notifications', app: true, def: { on: true, armed: true, tamper: true }, short: 'When the app sends a push message' },
-    motionLight: { name: 'Lights on motion', grp: 'Automation', app: true, def: { on: true, lux: 40, off: 2, target: null },
-      short: 'Motion + dark → a light turns on; no motion for a while → it turns off' },
+    // “Lights on motion” is a scenario now (Scenarios tab) — not a setting of the sensor (user, 2026-12-07)
     history: { name: 'Motion history', grp: 'Log', app: true, short: 'When there was motion today — stored by our server' },
     identify: { name: 'Find this device', grp: 'Device', short: 'Blinks the sensor’s light' },
   };
-  const ALL_GROUPS = ['Device page', 'Detection', 'Sensor', 'Notifications', 'Automation', 'Log', 'Device'];
+  const ALL_GROUPS = ['Device page', 'Detection', 'Sensor', 'Notifications', 'Log', 'Device'];
 
   const PRESETS = [
-    { id: 'p1', name: 'Aqara motion sensor P1', model: 'RTCGQ14LM', manufacturer: 'Aqara', feats: ['motion', 'restTime', 'sensitivity', 'light', 'battery', 'motionLight', 'notify', 'history', 'led'], v: { restTime: 30 } },
-    { id: 'aqara', name: 'Aqara motion sensor (classic)', model: 'RTCGQ11LM', manufacturer: 'Aqara', feats: ['motion', 'restTime', 'light', 'battery', 'motionLight', 'notify', 'history'], v: { restTime: 60 }, fixed: ['restTime'] },
-    { id: 'sonoff', name: 'SONOFF PIR sensor', model: 'SNZB-03P', manufacturer: 'SONOFF', feats: ['motion', 'clearTime', 'light', 'battery', 'motionLight', 'notify', 'history'], v: { clearTime: 30 }, dimBright: true },
-    { id: 'hue', name: 'Philips Hue motion sensor', model: '9290030675', manufacturer: 'Philips', feats: ['motion', 'clearTime', 'sensitivity', 'light', 'climate', 'battery', 'motionLight', 'notify', 'history', 'led', 'identify'] },
-    { id: 'tuya', name: 'Tuya PIR with light sensor', model: 'ZG-204ZL', manufacturer: 'Tuya', feats: ['motion', 'clearTime', 'sensitivity', 'light', 'battery', 'motionLight', 'notify', 'history'], v: { clearTime: 30 }, steps: [10, 30, 60, 120] },
+    { id: 'p1', name: 'Aqara motion sensor P1', model: 'RTCGQ14LM', manufacturer: 'Aqara', feats: ['motion', 'restTime', 'sensitivity', 'light', 'battery', 'notify', 'history', 'led'], v: { restTime: 30 } },
+    { id: 'aqara', name: 'Aqara motion sensor (classic)', model: 'RTCGQ11LM', manufacturer: 'Aqara', feats: ['motion', 'restTime', 'light', 'battery', 'notify', 'history'], v: { restTime: 60 }, fixed: ['restTime'] },
+    { id: 'sonoff', name: 'SONOFF PIR sensor', model: 'SNZB-03P', manufacturer: 'SONOFF', feats: ['motion', 'clearTime', 'light', 'battery', 'notify', 'history'], v: { clearTime: 30 }, dimBright: true },
+    { id: 'hue', name: 'Philips Hue motion sensor', model: '9290030675', manufacturer: 'Philips', feats: ['motion', 'clearTime', 'sensitivity', 'light', 'climate', 'battery', 'notify', 'history', 'led', 'identify'] },
+    { id: 'tuya', name: 'Tuya PIR with light sensor', model: 'ZG-204ZL', manufacturer: 'Tuya', feats: ['motion', 'clearTime', 'sensitivity', 'light', 'battery', 'notify', 'history'], v: { clearTime: 30 }, steps: [10, 30, 60, 120] },
     { id: 'tuyab', name: 'Tuya basic PIR', model: 'TS0202', manufacturer: 'Tuya', feats: ['motion', 'battery', 'tamper', 'notify', 'history'] },
     { id: 'zg204zm', name: 'Tuya PIR + 24 GHz radar presence', model: 'ZG-204ZM', manufacturer: 'Tuya', presence: true,
-      feats: ['motion', 'presence', 'motionState', 'detectMode', 'fadeTime', 'motionSens', 'staticSens', 'staticDist', 'light', 'battery', 'led', 'motionLight', 'notify', 'history'],
+      feats: ['motion', 'presence', 'motionState', 'detectMode', 'fadeTime', 'motionSens', 'staticSens', 'staticDist', 'light', 'battery', 'led', 'notify', 'history'],
       v: { detectMode: 'only_pir', fadeTime: 30, motionSens: 7, staticSens: 8, staticDist: 5 } },
-    { id: 'ikea', name: 'IKEA VALLHORN', model: 'E2134', manufacturer: 'IKEA', feats: ['motion', 'clearTime', 'light', 'battery', 'motionLight', 'notify', 'history', 'identify'] },
+    { id: 'ikea', name: 'IKEA VALLHORN', model: 'E2134', manufacturer: 'IKEA', feats: ['motion', 'clearTime', 'light', 'battery', 'notify', 'history', 'identify'] },
     { id: 'all', name: 'All features (design)', model: 'every feature on', manufacturer: 'Samo', feats: Object.keys(F) },
   ];
 
@@ -7155,6 +7155,7 @@ Devices.motion = (() => {
   const levelText = (d, k) => (k === 'staticDist' ? `${(+S(d, k)).toFixed(1)} m` : `${S(d, k)} of 10`);
 
   function applyDefaults(d) {
+    d.features = d.features.filter((k) => F[k]);   // features that moved out (e.g. the light automation → Scenarios)
     for (const k in F) { const def = F[k].def; if (def !== undefined && d.settings[k] === undefined) d.settings[k] = clone(def); }
   }
 
@@ -7411,7 +7412,8 @@ Devices.motion = (() => {
       <span class="switch" aria-hidden="true" aria-checked="${on}" ${dis ? 'style="opacity:.4"' : ''}></span></button>`;
   function summary(d, k) {
     const v = S(d, k);
-    if (k === 'clearTime' || k === 'restTime' || k === 'fadeTime') return secText(v);
+    if (k === 'fadeTime') { const h = Math.floor(v / 3600), m = Math.floor((v % 3600) / 60), x = v % 60; return [h && `${h} h`, m && `${m} min`, x && `${x} s`].filter(Boolean).join(' ') || '0 s'; }
+    if (k === 'clearTime' || k === 'restTime') return secText(v);
     if (k === 'detectMode') return F.detectMode.opts.find((o) => o[0] === v)[1];
     if (F[k] && F[k].type === 'level') return levelText(d, k);
     if (k === 'sensitivity') return F.sensitivity.opts.find((o) => o[0] === v)[1];
@@ -7437,7 +7439,6 @@ Devices.motion = (() => {
       h += `<div class="list-header">Notifications</div><div class="list">${sw('mo-nt', 'on', isPres(d) ? 'When someone arrives' : 'When there is motion', '', n.on)}${sw('mo-nt', 'armed', 'Only when nobody is home', 'Uses the home’s Away mode', n.armed, !n.on)}${has(d, 'tamper') ? sw('mo-nt', 'tamper', 'When the cover is opened', '', n.tamper) : ''}</div>
         <div class="list-footer">A hallway sees about 100 movements a day — that is why “only when nobody is home” is on.</div>`;
     }
-    if (has(d, 'motionLight')) h += `<div class="list-header">Automation</div><div class="list">${row('motionLight', isPres(d) ? 'Lights while someone is here' : F.motionLight.name, summary(d, 'motionLight'))}</div><div class="list-footer">A scenario in our app — the hub runs it with this sensor’s motion and light level.</div>`;
     return h;
   }
 
@@ -7447,6 +7448,15 @@ Devices.motion = (() => {
 
   function openFeature(d, k, ctx) {
     const f = F[k];
+    // No-presence time: quick picks + Custom (the app's pick sheet — any time from 0 s to 8 h, like the device)
+    if (k === 'fadeTime') {
+      Kit.pickSheet({
+        title: f.name, sub: esc(f.short), presets: [[10, '10 s'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min'], [600, '10 min']],
+        value: S(d, k), time: 'sec', maxH: 8, go: () => 'Done',
+        onGo: (v) => { d.settings[k] = v; if (d.st.clearAt) d.st.clearAt = Math.min(d.st.clearAt, Date.now() + ms(d, v)); Store.save(); UI.closeSheet(); ctx.render(); },
+      });
+      return;
+    }
     const s = UI.sheet({
       title: f.name, sub: esc(f.short),
       onMount: (el) => { const r = el.querySelector('#moRange'); if (!r) return;
@@ -7454,14 +7464,13 @@ Devices.motion = (() => {
         r.onchange = () => ctx.render(); },
       render: () => {
         const v = S(d, k);
-        if (k === 'detectMode') return `<div class="list">${radio('mo-opt', v, f.opts)}</div><div class="list-footer">Radar uses more battery. The device reports “Still” only when the radar is on.</div>`;
-        if (k === 'fadeTime') return `<div class="list">${radio('mo-opt', v, f.opts)}</div><div class="list-footer">The device accepts any time from 0 s to 8 h; we offer these steps.</div>`;
+        if (k === 'detectMode') return `<div class="list">${radio('mo-opt', v, f.opts)}</div>`;
         if (f.type === 'level') {
           const val = k === 'staticDist' ? (+v).toFixed(1) : v;
-          return `<div class="list"><div class="cell slider-row"><div class="row"><span class="cell-title grow" data-num id="moLv">${val}${f.unit || ''}</span></div>
+          return (f.radar && !radarOn(d) ? `<div class="banner info mo-need">${icon('round-info')}<div>Needs the radar · switch to PIR + radar in How it detects</div></div>` : '') + `<div class="list"><div class="cell slider-row"><div class="row"><span class="cell-title grow" data-num id="moLv">${val}${f.unit || ''}</span></div>
             <input type="range" class="range" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}" style="--v:${(v - f.min) / (f.max - f.min)}" id="moRange" aria-label="${esc(f.name)}">
             <div class="row mo-ends"><span>${esc(f.lo)}</span><span>${esc(f.hi)}</span></div></div></div>`
-            + `<div class="list-footer">${esc(f.foot)}${f.radar && !radarOn(d) ? ' Works only with the radar on — switch to PIR + radar in How it detects.' : ''}</div>`;
+            ;
         }
         if (k === 'clearTime' || k === 'sensitivity') return `<div class="list">${radio('mo-opt', v, optsOf(d, k))}</div>${k === 'clearTime' && preset(d).steps ? '<div class="list-footer">This sensor only offers these steps.</div>' : ''}`;
         if (k === 'restTime') {
@@ -8395,7 +8404,9 @@ const Kit = (() => {
 
   /* ---------- Model ---------- */
   const has = (d, k) => d.features.includes(k);
-  function applyDefaults(F, d) { for (const k in F) { const def = F[k].def; if (def !== undefined && d.settings[k] === undefined) d.settings[k] = clone(def); else if (def && typeof def === 'object' && !Array.isArray(def) && typeof d.settings[k] === 'object') for (const x in def) if (d.settings[k][x] === undefined) d.settings[k][x] = clone(def[x]); } }
+  function applyDefaults(F, d) {
+    d.features = d.features.filter((k) => F[k]);   // a feature that moved out of the device (e.g. a light automation → Scenarios)
+    for (const k in F) { const def = F[k].def; if (def !== undefined && d.settings[k] === undefined) d.settings[k] = clone(def); else if (def && typeof def === 'object' && !Array.isArray(def) && typeof d.settings[k] === 'object') for (const x in def) if (d.settings[k][x] === undefined) d.settings[k][x] = clone(def[x]); } }
   const hex = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0').toUpperCase()).join(':');
   /** Common device fields (the module adds st / phys / its own). */
   function base(type, p, { name, roomId } = {}, extra = {}) {
@@ -8586,19 +8597,19 @@ const Kit = (() => {
   /* Quick-pick sheet with Custom (user, 2026-11-19: every preset picker gets Custom, like the Timer in light / relay).
      Presets are chips; the last chip is Custom (pen) and opens the app's own Timer wheel — hours + min for a time,
      one number wheel for an amount. A custom value that isn't a preset shows on the Custom chip.
-     cfg: { title, sub, presets: [[v, label]], value, time: true (v in minutes) | { max, step, unit } (amount),
+     cfg: { title, sub, presets: [[v, label]], value, time: true (v in minutes) | 'sec' (v in seconds, h · min · s wheels, maxH) | { max, step, unit } (amount),
             endText(v)?, go(v) → start label, onGo(v), footerExtra? } */
   function pickSheet(cfg) {
-    const isTime = cfg.time === true, unit = isTime ? '' : cfg.time.unit;
-    const st = { v: cfg.value, custom: false, h: 0, m: 0, n: 0 };
-    const fromV = () => { if (isTime) { st.h = Math.floor(st.v / 60); st.m = st.v % 60; } else st.n = st.v; };
-    const cv = () => (isTime ? st.h * 60 + st.m : st.n);
+    const isSec = cfg.time === 'sec', isTime = cfg.time === true, unit = isTime || isSec ? '' : cfg.time.unit;
+    const st = { v: cfg.value, custom: false, h: 0, m: 0, s: 0, n: 0 };
+    const fromV = () => { if (isSec) { st.h = Math.floor(st.v / 3600); st.m = Math.floor((st.v % 3600) / 60); st.s = st.v % 60; } else if (isTime) { st.h = Math.floor(st.v / 60); st.m = st.v % 60; } else st.n = st.v; };
+    const cv = () => (isSec ? Math.min((cfg.maxH || 8) * 3600, st.h * 3600 + st.m * 60 + st.s) : isTime ? st.h * 60 + st.m : st.n);
     const isPreset = (v) => cfg.presets.some(([p]) => p === v);
-    const lbl = (v) => (isTime ? dur(v * 60) : `${v} ${unit}`);
+    const lbl = (v) => (isSec ? dur(v) : isTime ? dur(v * 60) : `${v} ${unit}`);
     const s = UI.sheet({
       title: cfg.title, sub: cfg.sub,
       render: () => {
-        if (st.custom) return `<div class="pad"><div class="tw">${isTime ? UI.wheelHTML('h', 23, st.h, 'hours') + UI.wheelHTML('m', 59, st.m, 'min') : UI.wheelHTML('n', cfg.time.max, st.n, unit, false, cfg.time.step)}</div>${cfg.endText ? `<p class="tw-end" data-live="pk-end">${cfg.endText(cv())}</p>` : ''}</div>`;
+        if (st.custom) return `<div class="pad"><div class="tw">${isSec ? UI.wheelHTML('h', cfg.maxH || 8, st.h, 'h') + UI.wheelHTML('m', 59, st.m, 'min') + UI.wheelHTML('s', 59, st.s, 's') : isTime ? UI.wheelHTML('h', 23, st.h, 'hours') + UI.wheelHTML('m', 59, st.m, 'min') : UI.wheelHTML('n', cfg.time.max, st.n, unit, false, cfg.time.step)}</div>${cfg.endText ? `<p class="tw-end" data-live="pk-end">${cfg.endText(cv())}</p>` : ''}</div>`;
         const own = !isPreset(st.v);
         return `<div class="va-chips">${cfg.presets.map(([v, l]) => `<button class="va-chip ${st.v === v ? 'on' : ''}" data-action="pk-pick" data-v="${v}">${l}</button>`).join('')}
           <button class="va-chip va-custom ${own ? 'on' : ''}" data-action="pk-custom" aria-label="Custom">${own ? lbl(st.v) : `${icon('pen', 'icon')}<span>Custom</span>`}</button></div>`;
@@ -9699,23 +9710,22 @@ Devices.presence = (() => {
     mode: { name: 'Radar / PIR mode', grp: 'Detection', type: 'choice', def: 'pir_and_radar', opts: [['pir_and_radar', 'PIR and radar', 'Both must agree — fewest false alarms'], ['pir_or_radar', 'PIR or radar', 'Either one — fastest'], ['only_radar', 'Only radar'], ['off', 'Radar off']], short: 'Use both sensors together, alone, or radar off' },
     roomType: { name: 'Room type', grp: 'Detection', type: 'choice', def: 'living_room', opts: [['living_room', 'Living room'], ['bedroom', 'Bedroom'], ['bathroom', 'Bathroom'], ['sleep', 'Sleep']], short: 'Ready-made settings tuned by the maker' },
     learn: { name: 'Learn the empty room', grp: 'Detection', type: 'action', short: 'Studies the empty room so fans and curtains are ignored' },
-    presenceLight: { name: 'Lights while someone is here', grp: 'Automation', type: 'fields', app: true, def: { on: true, lux: 60 }, short: 'On when someone is here and it is dark; off when empty',
-      fields: [{ id: 'on', kind: 'tog', label: 'Light on while the room is occupied', noSum: true }, { id: 'lux', label: 'Only when darker than', unit: 'lx', min: 0, max: 500, step: 10 }] },
+    // “Lights while someone is here” is a scenario now (Scenarios tab) — not a setting of the sensor (user, 2026-12-07)
     notify: { name: 'Presence notifications', grp: 'Notifications', type: 'fields', app: true, def: { away: true, zone: false }, short: 'Someone while nobody is home; someone in a zone',
       fields: [{ id: 'away', kind: 'tog', label: 'Someone detected while nobody is home', hint: 'Uses the home’s Away mode' }, { id: 'zone', kind: 'tog', label: 'Someone enters the Door zone', hint: 'Zones only' }] },
     indicator: { name: 'Light on the sensor', grp: 'Sensor', type: 'toggle', def: true, short: 'Turn off in bedrooms' },
     identify: { name: 'Find this device', grp: 'Sensor', type: 'action', short: 'Blinks the sensor', done: 'The sensor is blinking' },
     history: { name: 'Presence history', grp: 'Log', app: true, short: 'When the room was occupied today' },
   };
-  const GROUPS = ['Device page', 'Detection', 'Zones & areas', 'Sensor', 'Notifications', 'Automation', 'Log'];
+  const GROUPS = ['Device page', 'Detection', 'Zones & areas', 'Sensor', 'Notifications', 'Log'];
   const PRESETS = [
-    { id: 'fp1e', name: 'Aqara presence sensor FP1E', model: 'FP1E', manufacturer: 'Aqara', feats: ['presence', 'motionState', 'distance', 'range', 'sensitivity', 'learn', 'presenceLight', 'notify', 'history', 'identify'] },
-    { id: 'fp1', name: 'Aqara presence sensor FP1 (zones)', model: 'RTCZCGQ11LM', manufacturer: 'Aqara', feats: ['presence', 'zones', 'sensitivity', 'learn', 'presenceLight', 'notify', 'history'] },
-    { id: 'zy', name: 'Tuya ceiling radar', model: 'ZY-M100', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'range', 'sensitivity', 'timing', 'learn', 'presenceLight', 'notify', 'history'] },
-    { id: 'zg', name: 'PIR + radar, battery', model: 'ZG-204ZM', manufacturer: 'HOBEIAN', feats: ['presence', 'motionState', 'light', 'battery', 'range', 'sensitivity', 'timing', 'mode', 'indicator', 'presenceLight', 'notify', 'history'] },
+    { id: 'fp1e', name: 'Aqara presence sensor FP1E', model: 'FP1E', manufacturer: 'Aqara', feats: ['presence', 'motionState', 'distance', 'range', 'sensitivity', 'learn', 'notify', 'history', 'identify'] },
+    { id: 'fp1', name: 'Aqara presence sensor FP1 (zones)', model: 'RTCZCGQ11LM', manufacturer: 'Aqara', feats: ['presence', 'zones', 'sensitivity', 'learn', 'notify', 'history'] },
+    { id: 'zy', name: 'Tuya ceiling radar', model: 'ZY-M100', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'range', 'sensitivity', 'timing', 'learn', 'notify', 'history'] },
+    { id: 'zg', name: 'PIR + radar, battery', model: 'ZG-204ZM', manufacturer: 'HOBEIAN', feats: ['presence', 'motionState', 'light', 'battery', 'range', 'sensitivity', 'timing', 'mode', 'indicator', 'notify', 'history'] },
     { id: 'relay', name: 'Ceiling radar with relay', model: 'MTG075-ZB-RL', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'relay', 'range', 'sensitivity', 'timing', 'indicator', 'notify', 'history'] },
-    { id: 'zf24', name: 'Wall radar with room types', model: 'ZF24', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'range', 'sensitivity', 'timing', 'mode', 'roomType', 'presenceLight', 'notify', 'history'], v: { mode: 'only_radar' } },
-    { id: 'fp300', name: 'Aqara FP300 (battery, PIR + radar)', model: 'PS-S04D', manufacturer: 'Aqara', feats: ['presence', 'distance', 'light', 'climate', 'battery', 'ignore', 'range', 'timing', 'learn', 'indicator', 'presenceLight', 'notify', 'history'] },
+    { id: 'zf24', name: 'Wall radar with room types', model: 'ZF24', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'range', 'sensitivity', 'timing', 'mode', 'roomType', 'notify', 'history'], v: { mode: 'only_radar' } },
+    { id: 'fp300', name: 'Aqara FP300 (battery, PIR + radar)', model: 'PS-S04D', manufacturer: 'Aqara', feats: ['presence', 'distance', 'light', 'climate', 'battery', 'ignore', 'range', 'timing', 'learn', 'indicator', 'notify', 'history'] },
     { id: 'all', name: 'All features (design)', model: 'every feature on', manufacturer: 'Samo', feats: Object.keys(F) },
   ];
   /* The room plan: 4 columns × 7 strips seen from the sensor on the top wall (strip 1 = next to the sensor, each
@@ -11248,7 +11258,7 @@ const Store = (() => {
   /** Example temperature & humidity sensor with a screen in the bedroom. */
   function climateSeed() { const c = Devices.climate.create('sonoffd', { name: 'Bedroom climate', roomId: 'r-bedroom' }); c.id = 'd-climate'; return c; }
   /** Example motion sensor in the living room; "Lights on motion" switches the living room lamp. */
-  function motionSeed() { const m = Devices.motion.create('hue', { name: 'Living room motion', roomId: 'r-living' }); m.id = 'd-motion'; m.settings.motionLight.target = { id: 'd-light', ch: 0 }; return m; }
+  function motionSeed() { const m = Devices.motion.create('hue', { name: 'Living room motion', roomId: 'r-living' }); m.id = 'd-motion'; return m; }
   /** Example smart plug in the kitchen with a washing machine on it. */
   function plugSeed() { const p = Devices.plug.create('third', { name: 'Washing machine', roomId: 'r-kitchen' }); p.id = 'd-plug'; p.channels[0].display = 'switch'; p.channels[0].icon = 'dev-washing'; return p; }
   /** Water leak sensor under the kitchen sink (replaces the old placeholder "Water Leak Sensor"). */
@@ -11290,7 +11300,7 @@ const Store = (() => {
     ensureContact();
     if (!ED && !state.lightAdded) { const l = lightSeed(); l.isNew = true; if (!state.rooms.some((r) => r.id === l.roomId)) l.roomId = (state.rooms[0] || {}).id || null; state.devices.push(l); state.lightAdded = true; save(); }
     if (!ED && !state.climateAdded) { const c = climateSeed(); c.isNew = true; if (!state.rooms.some((r) => r.id === c.roomId)) c.roomId = (state.rooms[0] || {}).id || null; state.devices.push(c); state.climateAdded = true; save(); }
-    if (!ED && !state.motionAdded) { const m = motionSeed(); m.isNew = true; if (!state.devices.some((x) => x.id === 'd-light')) m.settings.motionLight.target = null; if (!state.rooms.some((r) => r.id === m.roomId)) m.roomId = (state.rooms[0] || {}).id || null; state.devices.push(m); state.motionAdded = true; save(); }
+    if (!ED && !state.motionAdded) { const m = motionSeed(); m.isNew = true; if (!state.rooms.some((r) => r.id === m.roomId)) m.roomId = (state.rooms[0] || {}).id || null; state.devices.push(m); state.motionAdded = true; save(); }
     if (!ED && !state.plugAdded) { const p = plugSeed(); p.isNew = true; if (!state.rooms.some((r) => r.id === p.roomId)) p.roomId = (state.rooms[0] || {}).id || null; state.devices.push(p); state.plugAdded = true; save(); }
     if (!ED && !state.leakAdded) {   // the old placeholder sensor becomes a real leak sensor
       const i = state.devices.findIndex((x) => x.id === 'd-leak' && x.type === 'sensor'), l = leakSeed();

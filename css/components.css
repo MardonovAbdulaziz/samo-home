@@ -2239,3 +2239,4 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 .sheet .sheet-tabs:has(> .lg-tabs) { padding-bottom: 4px; }
 .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
+.sheet .banner.mo-need { margin-bottom: 20px; }   /* a state above the slider card, apart from it (proximity: separate block) */

@@ -19,7 +19,9 @@ const Kit = (() => {
 
   /* ---------- Model ---------- */
   const has = (d, k) => d.features.includes(k);
-  function applyDefaults(F, d) { for (const k in F) { const def = F[k].def; if (def !== undefined && d.settings[k] === undefined) d.settings[k] = clone(def); else if (def && typeof def === 'object' && !Array.isArray(def) && typeof d.settings[k] === 'object') for (const x in def) if (d.settings[k][x] === undefined) d.settings[k][x] = clone(def[x]); } }
+  function applyDefaults(F, d) {
+    d.features = d.features.filter((k) => F[k]);   // a feature that moved out of the device (e.g. a light automation → Scenarios)
+    for (const k in F) { const def = F[k].def; if (def !== undefined && d.settings[k] === undefined) d.settings[k] = clone(def); else if (def && typeof def === 'object' && !Array.isArray(def) && typeof d.settings[k] === 'object') for (const x in def) if (d.settings[k][x] === undefined) d.settings[k][x] = clone(def[x]); } }
   const hex = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0').toUpperCase()).join(':');
   /** Common device fields (the module adds st / phys / its own). */
   function base(type, p, { name, roomId } = {}, extra = {}) {
@@ -210,19 +212,19 @@ const Kit = (() => {
   /* Quick-pick sheet with Custom (user, 2026-11-19: every preset picker gets Custom, like the Timer in light / relay).
      Presets are chips; the last chip is Custom (pen) and opens the app's own Timer wheel — hours + min for a time,
      one number wheel for an amount. A custom value that isn't a preset shows on the Custom chip.
-     cfg: { title, sub, presets: [[v, label]], value, time: true (v in minutes) | { max, step, unit } (amount),
+     cfg: { title, sub, presets: [[v, label]], value, time: true (v in minutes) | 'sec' (v in seconds, h · min · s wheels, maxH) | { max, step, unit } (amount),
             endText(v)?, go(v) → start label, onGo(v), footerExtra? } */
   function pickSheet(cfg) {
-    const isTime = cfg.time === true, unit = isTime ? '' : cfg.time.unit;
-    const st = { v: cfg.value, custom: false, h: 0, m: 0, n: 0 };
-    const fromV = () => { if (isTime) { st.h = Math.floor(st.v / 60); st.m = st.v % 60; } else st.n = st.v; };
-    const cv = () => (isTime ? st.h * 60 + st.m : st.n);
+    const isSec = cfg.time === 'sec', isTime = cfg.time === true, unit = isTime || isSec ? '' : cfg.time.unit;
+    const st = { v: cfg.value, custom: false, h: 0, m: 0, s: 0, n: 0 };
+    const fromV = () => { if (isSec) { st.h = Math.floor(st.v / 3600); st.m = Math.floor((st.v % 3600) / 60); st.s = st.v % 60; } else if (isTime) { st.h = Math.floor(st.v / 60); st.m = st.v % 60; } else st.n = st.v; };
+    const cv = () => (isSec ? Math.min((cfg.maxH || 8) * 3600, st.h * 3600 + st.m * 60 + st.s) : isTime ? st.h * 60 + st.m : st.n);
     const isPreset = (v) => cfg.presets.some(([p]) => p === v);
-    const lbl = (v) => (isTime ? dur(v * 60) : `${v} ${unit}`);
+    const lbl = (v) => (isSec ? dur(v) : isTime ? dur(v * 60) : `${v} ${unit}`);
     const s = UI.sheet({
       title: cfg.title, sub: cfg.sub,
       render: () => {
-        if (st.custom) return `<div class="pad"><div class="tw">${isTime ? UI.wheelHTML('h', 23, st.h, 'hours') + UI.wheelHTML('m', 59, st.m, 'min') : UI.wheelHTML('n', cfg.time.max, st.n, unit, false, cfg.time.step)}</div>${cfg.endText ? `<p class="tw-end" data-live="pk-end">${cfg.endText(cv())}</p>` : ''}</div>`;
+        if (st.custom) return `<div class="pad"><div class="tw">${isSec ? UI.wheelHTML('h', cfg.maxH || 8, st.h, 'h') + UI.wheelHTML('m', 59, st.m, 'min') + UI.wheelHTML('s', 59, st.s, 's') : isTime ? UI.wheelHTML('h', 23, st.h, 'hours') + UI.wheelHTML('m', 59, st.m, 'min') : UI.wheelHTML('n', cfg.time.max, st.n, unit, false, cfg.time.step)}</div>${cfg.endText ? `<p class="tw-end" data-live="pk-end">${cfg.endText(cv())}</p>` : ''}</div>`;
         const own = !isPreset(st.v);
         return `<div class="va-chips">${cfg.presets.map(([v, l]) => `<button class="va-chip ${st.v === v ? 'on' : ''}" data-action="pk-pick" data-v="${v}">${l}</button>`).join('')}
           <button class="va-chip va-custom ${own ? 'on' : ''}" data-action="pk-custom" aria-label="Custom">${own ? lbl(st.v) : `${icon('pen', 'icon')}<span>Custom</span>`}</button></div>`;
