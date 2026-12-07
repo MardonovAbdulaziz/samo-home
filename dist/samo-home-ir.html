@@ -7451,7 +7451,7 @@ Devices.motion = (() => {
     // No-presence time: quick picks + Custom (the app's pick sheet — any time from 0 s to 8 h, like the device)
     if (k === 'fadeTime') {
       Kit.pickSheet({
-        title: f.name, sub: esc(f.short), presets: [[10, '10 s'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min'], [600, '10 min']],
+        title: f.name, sub: esc(f.short), presets: [[30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min'], [600, '10 min']],   // 5 most used + Custom = 6 chips (user, 2026-12-07)
         value: S(d, k), time: 'sec', maxH: 8, go: () => 'Done',
         onGo: (v) => { d.settings[k] = v; if (d.st.clearAt) d.st.clearAt = Math.min(d.st.clearAt, Date.now() + ms(d, v)); Store.save(); UI.closeSheet(); ctx.render(); },
       });
