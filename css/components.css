@@ -1378,6 +1378,16 @@ button.cell::after, a.cell::after { transition: opacity var(--dur-fast) var(--ea
 .mo-card.is-disabled .mo-d { opacity: .08; } .mo-card.is-disabled .mo-halo { opacity: 0; } .mo-card.is-disabled .mo-lens { opacity: .45; }
 .mo-card.is-off .mo-svg { opacity: .45; }
 @media (prefers-reduced-motion: reduce) { .mo-card.blink .mo-h, .mo-card.blink .mo-led { animation: none; } .mo-h { transition-delay: 0ms !important; } }
+/* PIR + radar (ZG-204ZM): rings beyond the still-person range are faint; Movement tile with 3 bars; level slider ends */
+.mo-card .mo-d.far { opacity: .05; } .mo-card.is-occ .mo-h.far { opacity: .1; }
+.mo-bars { position: absolute; right: 16px; top: 50%; margin-top: -9px; display: flex; align-items: flex-end; gap: 3px; height: 18px; }
+.mo-bars i { width: 4px; border-radius: 2px; background: var(--fill-tertiary); }
+.mo-bars i:nth-child(1) { height: 6px; } .mo-bars i:nth-child(2) { height: 12px; } .mo-bars i:nth-child(3) { height: 18px; }
+.mo-bars i.on { background: var(--label-primary); }
+.mo-move { padding-right: 40px; }
+.slider-row .mo-ends { display: flex; justify-content: space-between; margin-top: -8px; font: var(--body-sm); color: var(--label-secondary); }
+/* a setting that needs a part that is switched off: the design system's disabled text, no fade */
+.cell[aria-disabled="true"] .cell-title, .cell[aria-disabled="true"] .cell-value { color: var(--label-tertiary); }
 
 /* ==========================================================================
    Background variants — design lab (design/backgrounds.html), switched with ?bg=1…10. No filter: blur (Safari):

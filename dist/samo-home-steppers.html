@@ -1554,6 +1554,16 @@ button.cell::after, a.cell::after { transition: opacity var(--dur-fast) var(--ea
 .mo-card.is-disabled .mo-d { opacity: .08; } .mo-card.is-disabled .mo-halo { opacity: 0; } .mo-card.is-disabled .mo-lens { opacity: .45; }
 .mo-card.is-off .mo-svg { opacity: .45; }
 @media (prefers-reduced-motion: reduce) { .mo-card.blink .mo-h, .mo-card.blink .mo-led { animation: none; } .mo-h { transition-delay: 0ms !important; } }
+/* PIR + radar (ZG-204ZM): rings beyond the still-person range are faint; Movement tile with 3 bars; level slider ends */
+.mo-card .mo-d.far { opacity: .05; } .mo-card.is-occ .mo-h.far { opacity: .1; }
+.mo-bars { position: absolute; right: 16px; top: 50%; margin-top: -9px; display: flex; align-items: flex-end; gap: 3px; height: 18px; }
+.mo-bars i { width: 4px; border-radius: 2px; background: var(--fill-tertiary); }
+.mo-bars i:nth-child(1) { height: 6px; } .mo-bars i:nth-child(2) { height: 12px; } .mo-bars i:nth-child(3) { height: 18px; }
+.mo-bars i.on { background: var(--label-primary); }
+.mo-move { padding-right: 40px; }
+.slider-row .mo-ends { display: flex; justify-content: space-between; margin-top: -8px; font: var(--body-sm); color: var(--label-secondary); }
+/* a setting that needs a part that is switched off: the design system's disabled text, no fade */
+.cell[aria-disabled="true"] .cell-title, .cell[aria-disabled="true"] .cell-value { color: var(--label-tertiary); }
 
 /* ==========================================================================
    Background variants — design lab (design/backgrounds.html), switched with ?bg=1…10. No filter: blur (Safari):
@@ -7132,6 +7142,9 @@ Devices.motion = (() => {
     climate: { name: 'Temperature & humidity', grp: 'Device page', short: 'Many motion sensors also measure the air' },
     tamper: { name: 'Tamper', grp: 'Device page', short: 'Reports when its cover is opened or it is taken off the wall' },
     battery: { name: 'Battery', grp: 'Device page', short: 'Usually 1–2 years; busy rooms drain it faster' },
+    // PIR + 24 GHz radar sensors (Tuya ZG-204ZM): they report PRESENCE — someone here / no one — and how they move
+    presence: { name: 'Presence (radar)', grp: 'Device page', short: 'Reports “someone here” while a person is in the room, even sitting still' },
+    motionState: { name: 'Movement', grp: 'Device page', short: 'How the person moves now: large, small or still' },
 
     pirEnable: { name: 'Motion detection', grp: 'Detection', type: 'toggle', def: true, short: 'Switch detection off without removing the sensor — light and temperature keep working' },
     clearTime: { name: 'No-motion time', grp: 'Detection', type: 'choice', def: 60,
@@ -7144,6 +7157,15 @@ Devices.motion = (() => {
       opts: [['low', 'Low', 'Big movements only — ignores pets'], ['medium', 'Medium', 'Recommended'], ['high', 'High', 'Small movements, further away — more false alarms']],
       short: 'How small a movement is enough' },
 
+    detectMode: { name: 'How it detects', grp: 'Detection', type: 'choice', def: 'pir_and_radar',
+      opts: [['only_pir', 'PIR only', 'Heat in motion. Longest battery life, but loses someone who sits still.'], ['pir_and_radar', 'PIR + radar', 'PIR wakes it, radar keeps a still person “here”. Recommended for rooms where people sit.'], ['only_radar', 'Radar only', 'Radar alone. Sees still people and small movements, uses the most battery.']],
+      short: 'Which of the two sensors inside it is used' },
+    fadeTime: { name: 'No-presence time', grp: 'Detection', type: 'choice', def: 60,
+      opts: [[10, '10 s', 'Clears soon after you leave'], [30, '30 s', ''], [60, '1 min', 'Recommended'], [120, '2 min', ''], [300, '5 min', ''], [600, '10 min', ''], [1800, '30 min', ''], [3600, '1 h', '']],
+      short: 'How long “someone here” stays on after the sensor stops seeing anyone' },
+    motionSens: { name: 'Movement sensitivity', grp: 'Detection', type: 'level', def: 7, min: 0, max: 10, step: 1, lo: 'Only big movements', hi: 'Tiny movements', short: 'How small a movement counts', foot: 'Too high and curtains or a pet may count.' },
+    staticSens: { name: 'Still-person sensitivity', grp: 'Detection', type: 'level', def: 8, min: 0, max: 10, step: 1, lo: 'Less', hi: 'More', radar: true, short: 'How easily it notices someone sitting still (breathing)', foot: 'Too high and a fan or moving curtain can keep it “here”.' },
+    staticDist: { name: 'Still-person range', grp: 'Detection', type: 'level', def: 5, min: 0, max: 6, step: 0.1, lo: '0 m', hi: '6 m', unit: ' m', radar: true, short: 'A still person farther than this is ignored', foot: 'Shorten it so it does not see through a doorway or a thin wall.' },
     led: { name: 'Light on the sensor', grp: 'Sensor', type: 'toggle', def: true, short: 'Blinks on motion. Turn off for bedrooms and for security' },
     output: { name: 'Built-in light', grp: 'Sensor', type: 'toggle', def: false, short: 'The sensor’s own lamp, switched by the sensor itself — works when the hub is offline' },
     direct: { name: 'Switches lights directly', grp: 'Sensor', type: 'info', short: 'This sensor can turn on bound bulbs by itself, without the hub' },
@@ -7163,6 +7185,9 @@ Devices.motion = (() => {
     { id: 'hue', name: 'Philips Hue motion sensor', model: '9290030675', manufacturer: 'Philips', feats: ['motion', 'clearTime', 'sensitivity', 'light', 'climate', 'battery', 'motionLight', 'notify', 'history', 'led', 'identify'] },
     { id: 'tuya', name: 'Tuya PIR with light sensor', model: 'ZG-204ZL', manufacturer: 'Tuya', feats: ['motion', 'clearTime', 'sensitivity', 'light', 'battery', 'motionLight', 'notify', 'history'], v: { clearTime: 30 }, steps: [10, 30, 60, 120] },
     { id: 'tuyab', name: 'Tuya basic PIR', model: 'TS0202', manufacturer: 'Tuya', feats: ['motion', 'battery', 'tamper', 'notify', 'history'] },
+    { id: 'zg204zm', name: 'Tuya PIR + 24 GHz radar presence', model: 'ZG-204ZM', manufacturer: 'Tuya', presence: true,
+      feats: ['motion', 'presence', 'motionState', 'detectMode', 'fadeTime', 'motionSens', 'staticSens', 'staticDist', 'light', 'battery', 'led', 'motionLight', 'notify', 'history'],
+      v: { detectMode: 'only_pir', fadeTime: 30, motionSens: 7, staticSens: 8, staticDist: 5 } },
     { id: 'ikea', name: 'IKEA VALLHORN', model: 'E2134', manufacturer: 'IKEA', feats: ['motion', 'clearTime', 'light', 'battery', 'motionLight', 'notify', 'history', 'identify'] },
     { id: 'all', name: 'All features (design)', model: 'every feature on', manufacturer: 'Samo', feats: Object.keys(F) },
   ];
@@ -7180,7 +7205,15 @@ Devices.motion = (() => {
   const W = (d) => d.name;
   const optsOf = (d, k) => { const p = preset(d); return k === 'clearTime' && p.steps ? F.clearTime.opts.filter((o) => p.steps.includes(o[0])) : F[k].opts; };
   const fixed = (d, k) => (preset(d).fixed || []).includes(k);
-  const secText = (s) => (s >= 60 ? `${s / 60} min` : `${s} s`);
+  const secText = (s) => (s >= 3600 ? `${s / 3600} h` : s >= 60 ? `${s / 60} min` : `${s} s`);
+  /* presence (PIR + radar): the words change — “Someone here / No one”, not “Motion / No motion” */
+  const isPres = (d) => has(d, 'presence');
+  const radarOn = (d) => isPres(d) && has(d, 'detectMode') && S(d, 'detectMode') !== 'only_pir';
+  const pirOn = (d) => !has(d, 'detectMode') || S(d, 'detectMode') !== 'only_radar';
+  const MOVE = { none: ['None', 0], large: ['Large', 3], small: ['Small', 2], static: ['Still', 1] };
+  const PERSON_AT = 3.5;   // the prototype's person stands 3.5 m away (the sensor never reports where)
+  const WORD = (d, occ) => (isPres(d) ? (occ ? 'Someone here' : 'No one') : occ ? 'Motion' : 'No motion');
+  const levelText = (d, k) => (k === 'staticDist' ? `${(+S(d, k)).toFixed(1)} m` : `${S(d, k)} of 10`);
 
   function applyDefaults(d) {
     for (const k in F) { const def = F[k].def; if (def !== undefined && d.settings[k] === undefined) d.settings[k] = clone(def); }
@@ -7205,7 +7238,7 @@ Devices.motion = (() => {
       serial: 'SN' + Math.random().toString().slice(2, 14) + 'MS', mac: Array.from({ length: 8 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0').toUpperCase()).join(':'),
       firmware: '0.0.0_0034', online: true, showOnHome: true, isNew: true, createdAt: Date.now(),
       features: p.feats.slice(), settings: {},
-      st: { occ: false, at: last ? last.t : Date.now() - 3600000, clearAt: 0, restUntil: 0, tamper: false, lastSeen: Date.now(), lit: false, offAt: 0, lux: 8 },
+      st: { occ: false, at: last ? last.t : Date.now() - 3600000, clearAt: 0, restUntil: 0, tamper: false, lastSeen: Date.now(), lit: false, offAt: 0, lux: 8, move: 'none', since: Date.now() - 3600000 },
       phys: { person: 'none', day: false },
       battery: 91, temp: 22.6, hum: 44, log, sim: { fast: false }, blinkAt: 0,
     };
@@ -7264,7 +7297,44 @@ Devices.motion = (() => {
     return '';
   }
 
+  /** PIR + radar: what the sensor reports for the person in the room now (z2m motion_state) */
+  function sense(d) {
+    const p = d.phys.person; if (!d.online || p === 'none') return 'none';
+    if (radarOn(d)) {
+      if (p === 'walking') return S(d, 'motionSens') > 0 ? 'large' : 'none';
+      if (p === 'small') return S(d, 'motionSens') > 2 ? 'small' : 'none';
+      if (p === 'sitting') return PERSON_AT <= S(d, 'staticDist') && S(d, 'staticSens') > 0 ? 'static' : 'none';
+    }
+    if (pirOn(d) && (p === 'walking' || p === 'small')) return 'large';
+    return 'none';
+  }
+  function tickPresence(d) {
+    const st = d.st, now = Date.now(), m = sense(d); let changed = false;
+    if (m !== st.move) { st.move = m; changed = true; }
+    if (m !== 'none') {
+      st.lastSeen = now; st.clearAt = now + ms(d, S(d, 'fadeTime'));
+      if (!st.occ) { st.occ = true; st.at = now; st.since = now; d.blinkAt = now; logEv(d, 'motion'); changed = true; arrive(d); }
+      if (has(d, 'light')) st.lux = roomLux(d);
+      if (has(d, 'led') && S(d, 'led') && now - d.blinkAt > 4000) { d.blinkAt = now; changed = true; }
+    } else if (st.occ && st.clearAt && now >= st.clearAt) {
+      st.occ = false; st.clearAt = 0; st.since = now; logEv(d, 'clear'); changed = true;
+      if (st.lit && has(d, 'motionLight') && S(d, 'motionLight').on) st.offAt = now + ms(d, S(d, 'motionLight').off * 60);
+    }
+    if (st.offAt && now >= st.offAt) { st.offAt = 0; if (!st.occ && st.lit) { const t = targetOf(d); if (setTarget(d, false)) logEv(d, 'lightOff', { name: t.name }); st.lit = false; changed = true; } }
+    if (has(d, 'light') && !preset(d).dimBright) { const l = roomLux(d); if (l !== st.lux) { st.lux = l; changed = true; } }
+    return changed;
+  }
+  /** someone arrived: the app's light scenario and the notification (same rules as a motion report) */
+  function arrive(d) {
+    const st = d.st;
+    if (has(d, 'motionLight') && S(d, 'motionLight').on && targetOf(d) && !targetOf(d).on && roomLux(d) < S(d, 'motionLight').lux) {
+      if (setTarget(d, true)) { st.lit = true; logEv(d, 'lightOn', { name: targetOf(d).name }); }
+    }
+    if (has(d, 'notify')) { const n = S(d, 'notify'); if (n.on && (!n.armed || away())) notifyPush(d, `Someone arrived · ${W(d)}`, away() ? 'Nobody should be home' : '', away() ? 'danger' : ''); }
+  }
+
   function tick(d) {
+    if (isPres(d)) return tickPresence(d);
     const st = d.st, now = Date.now();
     let changed = false;
     // someone keeps walking: the sensor reports again as soon as it may
@@ -7286,7 +7356,16 @@ Devices.motion = (() => {
   const when = (t) => (t >= startOfDay() ? UI.fmtTime(t) : t >= startOfDay() - 86400000 ? 'yesterday ' + UI.fmtTime(t) : new Date(t).toLocaleDateString());
   const countToday = (d) => d.log.filter((e) => (e.k === 'motion' || e.k === 'cat') && e.t >= startOfDay()).length;
   const timesText = (n) => (n === 0 ? 'No motion today' : n === 1 ? 'Once today' : `${n} times today`);
+  const agoText = (d, t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000 * speed(d))); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`; };
+  function presSub(d) {
+    const st = d.st, now = Date.now();
+    if (!st.occ) return `Last seen ${agoText(d, st.since)}`;
+    if (st.move === 'none') return `No movement · clears in ${UI.fmtDur(Math.max(0, Math.ceil((st.clearAt - now) / 1000 * speed(d))))}`;
+    return st.move === 'static' ? 'Sitting still' : 'Moving';
+  }
+  const hereFor = (d) => { if (!d.st.occ) return ''; const s = Math.round((Date.now() - d.st.since) / 1000 * speed(d)); return `Here for ${s < 60 ? `${s} s` : `${Math.floor(s / 60)} min`}`; };
   function subText(d) {
+    if (isPres(d)) return presSub(d);
     const st = d.st, now = Date.now();
     if (!detectionOn(d)) return 'Detection is off';
     if (st.occ) {
@@ -7299,6 +7378,7 @@ Devices.motion = (() => {
     if (!d.online) return { text: 'Offline' };
     if (d.st.tamper) return { text: 'Cover opened', tone: 'danger' };
     if (!detectionOn(d)) return { text: 'Detection off' };
+    if (isPres(d)) return d.st.occ ? { text: 'Someone here', tone: 'warn' } : { text: `No one · ${when(d.st.since)}` };
     if (d.st.occ) return { text: 'Motion · now', tone: 'warn' };
     return { text: `No motion · ${when(d.st.at)}` };
   }
@@ -7327,8 +7407,9 @@ Devices.motion = (() => {
     // 'blink' stays in the markup for the whole breath, so a re-render (the clock ticks every second) doesn't cut it short
     const cls = ['ct-card', 'mo-card', st.occ ? 'is-occ' : '', rest ? 'is-rest' : '', !detectionOn(d) ? 'is-disabled' : '', !d.online ? 'is-off' : '', st.tamper ? 'is-tamper' : '',
       Date.now() - d.blinkAt < BREATH ? 'blink' : '', has(d, 'led') && !S(d, 'led') ? 'led-off' : ''].join(' ');
-    const dots = (c) => DOTS.map((o) => `<circle class="${c} j${o.j}" cx="${o.x}" cy="${o.y}" r="${o.r}"/>`).join('');
-    return `<div class="${cls}" data-cl="scene" role="img" aria-label="${esc(W(d))}: ${st.occ ? 'motion' : 'no motion'}">
+    const far = radarOn(d) ? Math.round(S(d, 'staticDist')) : 6;   // radar: rings beyond the still-person range are faint
+    const dots = (c) => DOTS.map((o) => `<circle class="${c} j${o.j}${o.j >= far ? ' far' : ''}" cx="${o.x}" cy="${o.y}" r="${o.r}"/>`).join('');
+    return `<div class="${cls}" data-cl="scene" role="img" aria-label="${esc(W(d))}: ${WORD(d, st.occ).toLowerCase()}">
       <svg class="mo-svg" viewBox="0 0 240 210" aria-hidden="true">
         <defs>${halo('mo-halo-c', '#6fb3ff', 0.11)}${halo('mo-halo-w', '#ffd59a', 0.16)}
           <radialGradient id="mo-pearl" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e3e8ee"/><stop offset="1" stop-color="#b9c2cd"/></radialGradient></defs>
@@ -7348,11 +7429,13 @@ Devices.motion = (() => {
 
     h += `<div class="pad" data-key="scene">${scene(d)}</div>`;
     const tone = !d.online || !detectionOn(d) ? '' : st.occ ? 'open' : 'closed';
-    h += `<div class="cw-readout ct-readout" data-key="readout"><div><div class="ct-word ${tone}" data-cl="word" data-swap>${!d.online ? 'Unknown' : st.occ ? 'Motion' : 'No motion'}</div>
+    h += `<div class="cw-readout ct-readout" data-key="readout"><div><div class="ct-word ${isPres(d) ? '' : tone}" data-cl="word" data-swap>${!d.online ? 'Unknown' : WORD(d, st.occ)}</div>
         <div class="cw-state" data-num data-live="sub">${subText(d)}</div></div>
-        ${has(d, 'history') ? `<span class="cw-hint" data-num data-live="times">${timesText(countToday(d))}</span>` : ''}</div>`;
+        ${isPres(d) ? `<span class="cw-hint" data-num data-live="times">${hereFor(d)}</span>` : has(d, 'history') ? `<span class="cw-hint" data-num data-live="times">${timesText(countToday(d))}</span>` : ''}</div>`;
 
     const cards = [];
+    if (has(d, 'motionState')) { const m = MOVE[d.online ? st.move : 'none']; cards.push(`<div class="info-card mo-move"><span>Movement</span><b data-swap>${m[0]}</b><i class="mo-bars" aria-hidden="true">${[1, 2, 3].map((i) => `<i class="${i <= m[1] ? 'on' : ''}"></i>`).join('')}</i></div>`); }
+    if (has(d, 'detectMode')) cards.push(`<div class="info-card"><span>Detecting with</span><b>${esc(F.detectMode.opts.find((o) => o[0] === S(d, 'detectMode'))[1])}</b></div>`);
     if (has(d, 'climate')) cards.push(`<div class="info-card"><span>Temperature</span><b data-num="count">${d.temp.toFixed(1)} °C</b></div>`, `<div class="info-card"><span>Humidity</span><b data-num="count">${d.hum} %</b></div>`);
     if (has(d, 'light')) cards.push(`<div class="info-card wide"><span>Light level${preset(d).dimBright ? ' · at the last motion' : ''}</span><b data-num="count">${luxText(d)}</b>${icon('sun')}</div>`);
     // "Lights on motion" is a scenario of our app, not a sensor reading — it stays in Settings → Automation (spec)
@@ -7363,7 +7446,7 @@ Devices.motion = (() => {
 
   function live(d, root) {
     UI.setNum(root.querySelector('[data-live="sub"]'), subText(d));
-    UI.setNum(root.querySelector('[data-live="times"]'), timesText(countToday(d)));
+    UI.setNum(root.querySelector('[data-live="times"]'), isPres(d) ? hereFor(d) : timesText(countToday(d)));
     const card = root.querySelector('.mo-card'); if (card) card.classList.toggle('is-rest', d.st.restUntil > Date.now());
     afterRender(d, root);
   }
@@ -7389,7 +7472,9 @@ Devices.motion = (() => {
       <span class="switch" aria-hidden="true" aria-checked="${on}" ${dis ? 'style="opacity:.4"' : ''}></span></button>`;
   function summary(d, k) {
     const v = S(d, k);
-    if (k === 'clearTime' || k === 'restTime') return secText(v);
+    if (k === 'clearTime' || k === 'restTime' || k === 'fadeTime') return secText(v);
+    if (k === 'detectMode') return F.detectMode.opts.find((o) => o[0] === v)[1];
+    if (F[k] && F[k].type === 'level') return levelText(d, k);
     if (k === 'sensitivity') return F.sensitivity.opts.find((o) => o[0] === v)[1];
     if (k === 'motionLight') { const t = targetOf(d); return !v.on ? 'Off' : t ? t.name : 'Choose a light'; }
     if (k === 'direct') return 'Bound bulbs';
@@ -7400,19 +7485,20 @@ Devices.motion = (() => {
     let h = '';
     const det = [];
     if (has(d, 'pirEnable')) det.push(sw('mo-sw', 'pirEnable', 'Motion detection', 'Off: light and temperature keep working', S(d, 'pirEnable')));
-    ['clearTime', 'restTime', 'sensitivity'].forEach((k) => { if (has(d, k)) det.push(row(k, F[k].name, summary(d, k))); });
-    if (det.length) h += `<div class="list-header">Detection</div><div class="list">${det.join('')}</div>`;
+    ['detectMode', 'fadeTime', 'clearTime', 'restTime', 'sensitivity', 'motionSens', 'staticSens', 'staticDist'].forEach((k) => { if (has(d, k)) det.push(row(k, F[k].name, summary(d, k), F[k].radar && !radarOn(d) ? 'mo-feature" aria-disabled="true' : 'mo-feature')); });
+    if (det.length) h += `<div class="list-header">Detection</div><div class="list">${det.join('')}</div>`
+      + (has(d, 'staticSens') || has(d, 'staticDist') ? `<div class="list-footer">${radarOn(d) ? 'The radar keeps someone who sits still “here” within the range you set.' : 'Still-person settings need the radar. Switch to PIR + radar to use them.'}</div>` : '');
     const sen = [];
-    if (has(d, 'led')) sen.push(sw('mo-sw', 'led', 'Light on the sensor', 'Blinks on motion', S(d, 'led')));
+    if (has(d, 'led')) sen.push(sw('mo-sw', 'led', 'Light on the sensor', isPres(d) ? 'Blinks when it sees someone' : 'Blinks on motion', S(d, 'led')));
     if (has(d, 'output')) sen.push(sw('mo-sw', 'output', 'Built-in light', 'Switched by the sensor itself', S(d, 'output')));
     if (has(d, 'direct')) sen.push(row('direct', F.direct.name, summary(d, 'direct')));
     if (sen.length) h += `<div class="list-header">Sensor</div><div class="list">${sen.join('')}</div>`;
     if (has(d, 'notify')) {
       const n = S(d, 'notify');
-      h += `<div class="list-header">Notifications</div><div class="list">${sw('mo-nt', 'on', 'When there is motion', '', n.on)}${sw('mo-nt', 'armed', 'Only when nobody is home', 'Uses the home’s Away mode', n.armed, !n.on)}${has(d, 'tamper') ? sw('mo-nt', 'tamper', 'When the cover is opened', '', n.tamper) : ''}</div>
+      h += `<div class="list-header">Notifications</div><div class="list">${sw('mo-nt', 'on', isPres(d) ? 'When someone arrives' : 'When there is motion', '', n.on)}${sw('mo-nt', 'armed', 'Only when nobody is home', 'Uses the home’s Away mode', n.armed, !n.on)}${has(d, 'tamper') ? sw('mo-nt', 'tamper', 'When the cover is opened', '', n.tamper) : ''}</div>
         <div class="list-footer">A hallway sees about 100 movements a day — that is why “only when nobody is home” is on.</div>`;
     }
-    if (has(d, 'motionLight')) h += `<div class="list-header">Automation</div><div class="list">${row('motionLight', F.motionLight.name, summary(d, 'motionLight'))}</div><div class="list-footer">A scenario in our app — the hub runs it with this sensor’s motion and light level.</div>`;
+    if (has(d, 'motionLight')) h += `<div class="list-header">Automation</div><div class="list">${row('motionLight', isPres(d) ? 'Lights while someone is here' : F.motionLight.name, summary(d, 'motionLight'))}</div><div class="list-footer">A scenario in our app — the hub runs it with this sensor’s motion and light level.</div>`;
     return h;
   }
 
@@ -7424,8 +7510,20 @@ Devices.motion = (() => {
     const f = F[k];
     const s = UI.sheet({
       title: f.name, sub: esc(f.short),
+      onMount: (el) => { const r = el.querySelector('#moRange'); if (!r) return;
+        r.oninput = () => { d.settings[k] = +r.value; r.style.setProperty('--v', (r.value - f.min) / (f.max - f.min)); UI.setNum(el.querySelector('#moLv'), (k === 'staticDist' ? (+r.value).toFixed(1) : r.value) + (f.unit || '')); Store.save(); };
+        r.onchange = () => ctx.render(); },
       render: () => {
         const v = S(d, k);
+        if (k === 'detectMode') return `<div class="list">${radio('mo-opt', v, f.opts)}</div><div class="list-footer">Radar uses more battery. The device reports “Still” only when the radar is on.</div>`;
+        if (k === 'fadeTime') return `<div class="list">${radio('mo-opt', v, f.opts)}</div><div class="list-footer">The device accepts any time from 0 s to 8 h; we offer these steps.</div>`;
+        if (f.type === 'level') {
+          const val = k === 'staticDist' ? (+v).toFixed(1) : v;
+          return `<div class="list"><div class="cell slider-row"><div class="row"><span class="cell-title grow" data-num id="moLv">${val}${f.unit || ''}</span></div>
+            <input type="range" class="range" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}" style="--v:${(v - f.min) / (f.max - f.min)}" id="moRange" aria-label="${esc(f.name)}">
+            <div class="row mo-ends"><span>${esc(f.lo)}</span><span>${esc(f.hi)}</span></div></div></div>`
+            + `<div class="list-footer">${esc(f.foot)}${f.radar && !radarOn(d) ? ' Works only with the radar on — switch to PIR + radar in How it detects.' : ''}</div>`;
+        }
         if (k === 'clearTime' || k === 'sensitivity') return `<div class="list">${radio('mo-opt', v, optsOf(d, k))}</div>${k === 'clearTime' && preset(d).steps ? '<div class="list-footer">This sensor only offers these steps.</div>' : ''}`;
         if (k === 'restTime') {
           if (fixed(d, k)) return `<div class="list"><div class="cell"><span class="cell-main cell-title">Rest time</span><span class="cell-value">${secText(v)}</span></div></div><div class="list-footer">Fixed on this model. The newer Aqara P1 lets you change it.</div>`;
@@ -7446,7 +7544,7 @@ Devices.motion = (() => {
     });
     const commit = () => { Store.save(); ctx.render(); s.refresh(); };
     UI.on({
-      'mo-opt': ({ v }) => { d.settings[k] = k === 'sensitivity' ? v : +v; commit(); },
+      'mo-opt': ({ v }) => { d.settings[k] = k === 'sensitivity' || k === 'detectMode' ? v : +v; if (k === 'fadeTime' && d.st.clearAt) d.st.clearAt = Math.min(d.st.clearAt, Date.now() + ms(d, +v)); commit(); },
       'mo-ml-tog': () => { S(d, k).on = !S(d, k).on; commit(); },
       'mo-target': ({ v }) => { const [id, ch] = v.split(':'); S(d, k).target = { id, ch: +ch }; commit(); },
       'mo-lux': ({ d: dir }) => { const v = S(d, k), st = v.lux < 100 ? 10 : 50; v.lux = Math.max(0, Math.min(1000, v.lux + st * dir)); commit(); },
@@ -7465,15 +7563,16 @@ Devices.motion = (() => {
     if (a !== null) segs.push([a, now]);
     const pct = (t) => ((t - t0) / span) * 100;
     return `<div class="ct-strip mo-strip"><div class="bar">${segs.map(([x, z]) => `<i style="left:${pct(x).toFixed(2)}%;width:max(3px,${(pct(z) - pct(x)).toFixed(2)}%)"></i>`).join('')}<b style="left:${pct(now).toFixed(2)}%"></b></div>
-      <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>${Kit.stripLegend('Motion')}</div>`;
+      <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>${Kit.stripLegend(isPres(d) ? 'Someone here' : 'Motion')}</div>`;
   }
   function openHistory(d) {
+    const EVW = isPres(d) ? Object.assign({}, EV, { motion: 'Someone came', clear: 'No one' }) : EV;
     UI.sheet({
       title: 'Event History',
       render: () => {
-        const rows = d.log.slice(0, 24).map((e) => `<div class="cell"><span class="cell-main cell-title">${esc(EV[e.k] || e.k)}${e.name ? ` · ${esc(e.name)}` : ''}</span><span class="cell-value">${when(e.t)}</span></div>`).join('');
+        const rows = d.log.slice(0, 24).map((e) => `<div class="cell"><span class="cell-main cell-title">${esc(EVW[e.k] || e.k)}${e.name ? ` · ${esc(e.name)}` : ''}</span><span class="cell-value">${when(e.t)}</span></div>`).join('');
         return UI.group('Today', `<div class="group-pad">${strip(d)}</div>`) + UI.group('', rows || '<div class="cell"><span class="cell-main cell-sub">Nothing yet</span></div>')
-          + '<div class="list-footer">Stored by our server. The sensor itself only knows “motion” or “no motion” right now.</div>';
+          + `<div class="list-footer">Stored by our server. The sensor itself only knows ${isPres(d) ? '“someone here” or “no one”' : '“motion” or “no motion”'} right now.</div>`;
       },
     });
   }
@@ -7497,7 +7596,7 @@ Devices.motion = (() => {
   }
 
   function about(d) {
-    const rows = [['Reported state', d.st.occ ? 'Motion' : 'No motion'], ['Last motion', when(d.st.at)]];
+    const rows = [['Reported state', WORD(d, d.st.occ)], [isPres(d) ? 'Last seen' : 'Last motion', when(isPres(d) ? d.st.lastSeen : d.st.at)]];
     if (has(d, 'battery')) rows.push(['Battery', `${d.battery} % · ${(2.6 + d.battery / 250).toFixed(2)} V`]);
     if (has(d, 'tamper')) rows.push(['Cover', d.st.tamper ? 'Opened' : 'Closed']);
     return rows;
@@ -7509,13 +7608,15 @@ Devices.motion = (() => {
   function protoPanel(d) {
     const g = (grp) => Object.keys(F).filter((k) => F[k].grp === grp);
     const ph = d.phys, rest = Math.max(0, Math.ceil((d.st.restUntil - Date.now()) / 1000));
-    const who = { none: 'nobody', walking: 'someone walking', sitting: 'someone sitting still' }[ph.person];
+    const who = { none: 'nobody', walking: 'someone walking', small: 'someone typing at a desk', sitting: 'someone sitting still' }[ph.person];
     return `<div class="pp-title">Motion sensor prototype</div>
       <p class="pp-note">Not part of the app. Change what this sensor supports and play the room. Spec: <a href="../Device%20Interface%203/6.%20Motion_Sensor_Interface.html" target="_blank">Motion_Sensor_Interface</a></p>
       <h3>Real sensor</h3>
       <select data-pp="preset">${PRESETS.map((p) => `<option value="${p.id}" ${p.id === d.preset ? 'selected' : ''}>${p.name}</option>`).join('')}</select>
       <h3>The room · <span style="font-weight:400">${who}${rest ? ` · sensor resting ${rest} s` : ''}</span></h3>
-      <div class="pp-row"><button class="pp-btn" data-action="pp-walk">🚶 Walk in</button><button class="pp-btn" data-action="pp-sit">🪑 Sit still</button><button class="pp-btn" data-action="pp-leave">🚪 Leave</button></div>
+      ${isPres(d) && !radarOn(d) ? '<p class="pp-note">Set to <b>PIR only</b>: the radar is off, so it behaves like a motion sensor. Try <b>PIR + radar</b> in Device Settings → How it detects.</p>' : ''}
+      <div class="pp-row"><button class="pp-btn" data-action="pp-walk">🚶 Walk in</button>${isPres(d) ? '<button class="pp-btn" data-action="pp-type">⌨️ Type at desk</button>' : ''}<button class="pp-btn" data-action="pp-sit">🪑 Sit still</button><button class="pp-btn" data-action="pp-leave">🚪 Leave</button></div>
+      ${isPres(d) ? `<p class="pp-note">The person stands ${PERSON_AT} m away (to test the range). The sensor never reports where someone is.</p>` : ''}
       <div class="pp-row"><button class="pp-btn" data-action="pp-cat">🐈 Cat walks by</button><button class="pp-btn" data-action="pp-day">${ph.day ? '☀️ Day · 320 lx' : '🌙 Night · 8 lx'}</button></div>
       <h3>The sensor</h3>
       <div class="pp-row">${has(d, 'tamper') ? `<button class="pp-btn" data-action="pp-tamper">${d.st.tamper ? '🔧 Close the cover' : '🪛 Open the cover'}</button>` : ''}
@@ -7543,13 +7644,15 @@ Devices.motion = (() => {
       commit();
     };
     UI.on({
-      'pp-walk': () => { d.phys.person = 'walking'; commit(detect(d)); },
+      'pp-walk': () => { d.phys.person = 'walking'; if (isPres(d)) { tickPresence(d); return commit(); } commit(detect(d)); },
+      'pp-type': () => { d.phys.person = 'small'; tickPresence(d); commit(d.st.move === 'none' ? 'Typing — too small for this setting, not reported' : ''); },
       'pp-sit': () => {
+        if (isPres(d)) { d.phys.person = 'sitting'; tickPresence(d); return commit(d.st.move === 'static' ? 'The radar sees someone sitting still — they stay “here”' : radarOn(d) ? `Sitting still ${PERSON_AT} m away — outside the still-person range, so “no one” after the no-presence time` : 'Sitting still — PIR only can’t see that; “no one” after the no-presence time'); }
         d.phys.person = 'sitting'; const m = detect(d);
         commit(m || 'Sitting still — the PIR will report “no motion” soon, although someone is there. A presence sensor would see them');
       },
       'pp-leave': () => { d.phys.person = 'none'; commit('Gone — the sensor waits for its no-motion time'); },
-      'pp-cat': () => { const m = detect(d, true); commit(m || 'The cat crossed the beams — high sensitivity reports it'); },
+      'pp-cat': () => { if (isPres(d)) return commit('This sensor has no pet setting — use Movement sensitivity'); const m = detect(d, true); commit(m || 'The cat crossed the beams — high sensitivity reports it'); },
       'pp-day': () => { d.phys.day = !d.phys.day; if (has(d, 'light') && !preset(d).dimBright) d.st.lux = roomLux(d); commit(); },
       'pp-tamper': () => {
         d.st.tamper = !d.st.tamper; d.blinkAt = Date.now(); logEv(d, d.st.tamper ? 'tamper' : 'cover');
@@ -7574,7 +7677,7 @@ Devices.motion = (() => {
     describe: (p) => `${p.manufacturer} · motion sensor`,
     historyValue: (d) => (has(d, 'history') ? `${countToday(d)} today` : null),
     homeTiles, page, bindPage, live, afterRender, settings, bindSettings, about, tick,
-    busy: (d) => d.st.occ || d.st.restUntil > Date.now() || !!d.st.offAt,
+    busy: (d) => d.st.occ || d.st.restUntil > Date.now() || !!d.st.offAt || (isPres(d) && d.phys.person !== 'none'),
     protoPanel, bindProto,
     presetName: (id) => (PRESETS.find((p) => p.id === id) || {}).name,
     _detect: detect,   // used by tools/checks
