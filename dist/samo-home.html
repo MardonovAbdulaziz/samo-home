@@ -8599,14 +8599,16 @@ const Kit = (() => {
     const fromV = () => { if (isSec) { st.h = Math.floor(st.v / 3600); st.m = Math.floor((st.v % 3600) / 60); st.s = st.v % 60; } else if (isTime) { st.h = Math.floor(st.v / 60); st.m = st.v % 60; } else st.n = st.v; };
     const cv = () => (isSec ? Math.min((cfg.maxH || 8) * 3600, st.h * 3600 + st.m * 60 + st.s) : isTime ? st.h * 60 + st.m : st.n);
     const isPreset = (v) => cfg.presets.some(([p]) => p === v);
-    const lbl = (v) => (isSec ? dur(v) : isTime ? dur(v * 60) : `${v} ${unit}`);
+    // a custom time in full (1 h 30 min, 1 min 35 s) — dur() would round it to “1.5 h” / “2 min”
+    const hms = (t) => { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60; return [h && `${h} h`, m && `${m} min`, x && `${x} s`].filter(Boolean).join(' ') || '0 s'; };
+    const lbl = (v) => (isSec ? hms(v) : isTime ? hms(v * 60) : `${v} ${unit}`);
     const s = UI.sheet({
       title: cfg.title, sub: cfg.sub,
       render: () => {
         if (st.custom) return `<div class="pad"><div class="tw">${isSec ? UI.wheelHTML('h', cfg.maxH || 8, st.h, 'h') + UI.wheelHTML('m', 59, st.m, 'min') + UI.wheelHTML('s', 59, st.s, 's') : isTime ? UI.wheelHTML('h', 23, st.h, 'hours') + UI.wheelHTML('m', 59, st.m, 'min') : UI.wheelHTML('n', cfg.time.max, st.n, unit, false, cfg.time.step)}</div>${cfg.endText ? `<p class="tw-end" data-live="pk-end">${cfg.endText(cv())}</p>` : ''}</div>`;
         const own = !isPreset(st.v);
         return `<div class="va-chips">${cfg.presets.map(([v, l]) => `<button class="va-chip ${st.v === v ? 'on' : ''}" data-action="pk-pick" data-v="${v}">${l}</button>`).join('')}
-          <button class="va-chip va-custom ${own ? 'on' : ''}" data-action="pk-custom" aria-label="Custom">${own ? lbl(st.v) : `${icon('pen', 'icon')}<span>Custom</span>`}</button></div>`;
+          <button class="va-chip va-custom ${own ? 'on' : ''}" data-action="pk-custom" aria-label="Custom${own ? ': ' + lbl(st.v) : ''}">${icon('pen', 'icon')}<span>${own ? lbl(st.v) : 'Custom'}</span></button></div>`;
       },
       footer: () => (st.custom
         ? `<div class="tw-btns"><button class="btn btn-secondary" data-action="pk-back">Back</button><button class="btn btn-primary" data-action="pk-go" ${cv() ? '' : 'disabled'}>${cfg.go(cv())}</button></div>`
