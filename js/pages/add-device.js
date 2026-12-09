@@ -32,7 +32,7 @@
     { at: 22, type: 'valve', preset: 'sonoff' },
     { at: 23, type: 'gas', preset: 'heimanco' },
     { at: 24, type: 'air', preset: 'ikea' },
-    { at: 25, type: 'presence', preset: 'fp1e' },
+    { at: 25, type: 'presence', preset: 'fp2' },
     { at: 26, type: 'vibration', preset: 't1' },
     { at: 27, type: 'meter', preset: 'pc321' },
     { at: 28, type: 'ir', preset: 'ufo' },

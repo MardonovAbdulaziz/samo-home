@@ -35,7 +35,7 @@ const Scenarios = (() => {
   const ALL = [1, 2, 3, 4, 5, 6, 7];
 
   /* ---------- Devices: what each type can start, check and do ---------- */
-  const tilesOf = (d) => { try { return DeviceAPI(d).homeTiles(); } catch (e) { return []; } };
+  const tilesOf = (d) => { try { const T = Devices[d.type]; return T && T.scnTiles ? T.scnTiles(d) : DeviceAPI(d).homeTiles(); } catch (e) { return []; } };   // a presence sensor adds one channel per zone
   const tileOf = (d, ch) => tilesOf(d).find((t) => t.ch === ch) || tilesOf(d)[0] || {};
   const dev = (id) => Store.device(id);
   /** Name of one controllable channel: "Ceiling" for a 2-gang relay, the device name otherwise. */
@@ -73,7 +73,7 @@ const Scenarios = (() => {
     switch (d.type) {
       case 'contact': return { open: !!st.open };
       case 'motion': return { motion: live && !!st.occ };
-      case 'presence': return { someone: live && !!st.occ };
+      case 'presence': return ch ? Devices.presence.zoneSig(d, ch) : { someone: live && !!st.occ, fall: live && !!st.fall, near: live && !!st.occ && (st.targets || []).some((p) => Math.hypot(p.x - Devices.presence.room(d).cols * 0.25, p.y) <= (d.settings.approach || 2)) };
       case 'leak': return { leak: live && t.tone === 'danger' && t.status !== 'Offline' };
       case 'smoke': case 'gas': return { alarm: live && t.tone === 'danger' && t.status !== 'Offline' };
       case 'lock': return { locked: st.bolt === 'locked' };
@@ -102,7 +102,10 @@ const Scenarios = (() => {
       st: [{ k: 'motion', label: 'Sees motion', s: 'sees motion', test: (c) => c.motion }, { k: 'clear', label: 'Sees no motion', s: 'sees no motion', test: (c) => !c.motion }],
     },
     presence: {
-      ev: [{ k: 'someone', label: 'Someone comes in', s: 'sees someone come in', test: rise('someone') }, { k: 'empty', label: 'Room becomes empty', s: 'sees the room empty', test: fall('someone') }],
+      multi: true,   // every zone is its own channel (Apple Home makes one occupancy sensor per FP2 zone)
+      ev: [{ k: 'someone', label: 'Someone comes in', s: 'sees someone come in', test: rise('someone') }, { k: 'empty', label: 'Room becomes empty', s: 'sees the room empty', test: fall('someone') },
+        { k: 'near', label: 'Someone comes close', s: 'sees someone come close', test: rise('near'), need: (d, ch) => !ch && Kit.has(d, 'approach') },
+        { k: 'fall', label: 'Someone falls', s: 'sees someone fall', test: rise('fall'), need: (d, ch) => !ch && Kit.has(d, 'detectMode') }],
       st: [{ k: 'someone', label: 'Someone is here', s: 'sees someone', test: (c) => c.someone }, { k: 'empty', label: 'Nobody is here', s: 'sees nobody', test: (c) => !c.someone }],
     },
     leak: { ev: [{ k: 'leak', label: 'Detects water', s: 'detects water', test: rise('leak') }], st: [{ k: 'dry', label: 'Is dry', s: 'is dry', test: (c) => !c.leak }] },
@@ -162,7 +165,7 @@ const Scenarios = (() => {
   const isRemote = (d) => !!(d && Devices[d.type] && Devices[d.type].keys);
   const PRESS_EV = { k: 'press', s: (v) => `button is ${pressWord(v)}`, test: (a, b, v) => !!b.pt && b.pt !== a.pt && b.pa === v };
   /** Capabilities of one device channel, with the on/off family filled in from its words. */
-  function cap(d) {
+  function cap(d, ch = 0) {
     if (!d) return { ev: [], st: [], act: [] };
     const c = CAP[d.type] || {};
     const t = tilesOf(d)[0] || {};
@@ -174,7 +177,8 @@ const Scenarios = (() => {
       act: [{ k: 'on', label: w[4], s: w[4].toLowerCase(), back: true, light: d.type === 'light' }, { k: 'off', label: w[5], s: w[5].toLowerCase() },
         ...(d.type === 'curtain' ? [{ k: 'pos', label: 'Set a position', s: 'set', pos: true }] : [])],
     } : {};
-    return { ev: c.ev || onoff.ev || [], st: c.st || onoff.st || [], act: c.act || onoff.act || [], metrics: metricsOf(d), buttons: hasButtons(d) };
+    const ok = (e) => !e.need || e.need(d, ch);
+    return { ev: (c.ev || onoff.ev || []).filter(ok), st: (c.st || onoff.st || []).filter(ok), act: c.act || onoff.act || [], metrics: metricsOf(d), buttons: hasButtons(d) };
   }
   /** Every device channel the user can pick for a role: 'ev' | 'st' | 'act'. */
   /** Every pickable row for a role: 'ev' | 'st' | 'act'. Each row is ONE thing with ONE short question behind it
@@ -200,7 +204,7 @@ const Scenarios = (() => {
       }
       if (!c[role].length) continue;
       const tiles = tilesOf(d);
-      const chs = !CAP[d.type] && tiles.length > 1 ? tiles : [tiles[0] || { ch: 0 }];
+      const chs = (!CAP[d.type] || CAP[d.type].multi) && tiles.length > 1 ? tiles : [tiles[0] || { ch: 0 }];
       chs.forEach((t) => out.push({ id: d.id, ch: t.ch || 0, part: 'ev', name: chs.length > 1 ? t.name : d.name, sub: chs.length > 1 ? dn : '', room, icon: t.icon || DeviceAPI(d).icon(0), offline: off }));
     }
     return out;
@@ -218,7 +222,7 @@ const Scenarios = (() => {
   }
   const timeWord = (x) => (x === 'sunset' || x === 'sunrise' ? x : x);
   function sunText(t) { const o = +t.off || 0; return o === 0 ? `at ${t.ev}` : `${Math.abs(o)} min ${o < 0 ? 'before' : 'after'} ${t.ev}`; }
-  function evOf(t) { if (t.m && METRIC[t.m]) return measured(t.m, t.ev); if (t.ev === 'press') return PRESS_EV; const d = dev(t.id); return findIn(cap(d).ev, t.ev); }
+  function evOf(t) { if (t.m && METRIC[t.m]) return measured(t.m, t.ev); if (t.ev === 'press') return PRESS_EV; const d = dev(t.id); return findIn(cap(d, t.ch || 0).ev, t.ev); }
   /** the key of a wall switch, as people see it: "Right (Extractor fan)" */
   function keyName(id, ch) { const d = dev(id); if (!d) return 'a button'; if (isRemote(d)) return Devices[d.type].noun(d, ch); const n = tilesOf(d).length; const pos = n === 2 ? ['Left', 'Right'][ch] : n === 3 ? ['Left', 'Middle', 'Right'][ch] : `Button ${ch + 1}`; return `${pos} (${nameOf(id, ch)})`; }
   function triggerText(t) {
@@ -570,7 +574,7 @@ const Scenarios = (() => {
   const keyOf = (d, ch) => d.id + ':' + ch;
   function snapshot() {
     const m = {};
-    for (const d of S().devices) { if (d.type === 'hub') continue; const n = Math.max(1, tilesOf(d).length, isRemote(d) ? keysOf(d).length : 0); for (let ch = 0; ch < n; ch++) m[keyOf(d, ch)] = sig(d, ch); }
+    for (const d of S().devices) { if (d.type === 'hub') continue; const n = Math.max(1, tilesOf(d).length, isRemote(d) ? keysOf(d).length : 0); for (let ch = 0; ch < n; ch++) m[keyOf(d, ch)] = sig(d, ch); if (Devices[d.type] && Devices[d.type].scnTiles) tilesOf(d).forEach((t) => { if (t.ch) m[keyOf(d, t.ch)] = sig(d, t.ch); }); }
     return m;
   }
   function autos() { return (S().scenarios || []).filter((s) => !s.manual && s.on !== false); }

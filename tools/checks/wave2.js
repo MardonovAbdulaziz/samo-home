@@ -70,60 +70,68 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   await go('device.html?id=d-air');
   ok('Air: CO2 1600 → “Poor” + “open a window for 10 minutes”', (await word()) === 'Poor' && /open a window/.test(await sub()), await sub());
 
-  // ---- presence
-  await go('device.html?id=d-presence');
-  await sl(600);
-  ok('Presence: “Someone here”, the dot is on the radar', (await word()) === 'Someone here' && await ev(() => /^here\|/.test(document.querySelector('.pr-radar canvas').dataset.state || '')), await ev(() => document.querySelector('.pr-radar canvas').dataset.state));
-  await click('[data-action="pp-leave"]'); await sl(1300);
+  // ---- presence: every sensor draws its room as a map (Aqara FP2 study, 2026-12-07)
+  const mapState = () => ev(() => (document.querySelector('.pr-map canvas') || {}).dataset?.state || '');
+  await go('device.html?id=d-presence'); await sl(600);
+  ok('Presence: “Someone here”, the map is drawn', (await word()) === 'Someone here' && /^here\|/.test(await mapState()), await mapState());
+  await click('[data-action="pp-leave"]'); await sl(4500);
   ok('Presence: leaves → “Leaving…” with a countdown', (await word()) === 'Leaving…' && /Empty in \d+ s/.test(await sub()), await sub());
-  await ev(() => { const d = Store.device('d-presence'); d.st.emptyAt = Date.now() - 1; Store.save(); }); await sl(1300);
-  await sl(900);
-  ok('Presence: then “Empty”, the dot fades away', (await word()) === 'Empty' && await ev(() => /^none\|/.test(document.querySelector('.pr-radar canvas').dataset.state || '')));
+  await ev(() => { const d = Store.device('d-presence'); d.st.emptyAt = Date.now() - 1; Store.save(); }); await sl(2200);
+  ok('Presence: then “Empty”', (await word()) === 'Empty' && /^none\|/.test(await mapState()), await mapState());
   s = await ev(() => document.querySelector('.screen').textContent);
   ok('Presence: no metres on the page (words instead)', !/\d\s?m\b/.test(s.replace(/\d+ min/g, '')), (s.match(/\d\s?m\b/) || [''])[0]);
-  await ev(() => { const d = Store.device('d-presence'), T = Devices.presence, p = T.PRESETS.find((x) => x.id === 'fp1'); Object.assign(d, { preset: 'fp1', features: p.feats.slice(), settings: {} }); T.applyDefaults(d); Store.save(); });
-  await go('device.html?id=d-presence');
+  await ev(() => { const sel = document.querySelector('[data-pp="preset"]'); sel.value = 'fp1'; sel.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(300);
+  await click('[data-action="pp-in"]'); await sl(4000);
   s = await ev(() => [...document.querySelectorAll('[data-action="pp-go"]')].map((b) => b.textContent));
-  ok('Presence prototype: one “Goes to” button per place in the room (+ Middle)', s.join() === 'Sofa,Desk,Door,Middle', s.join());
-  await ev(() => { const d = Store.device('d-presence'); d.zones.push({ name: 'Bed', cells: [] }); Store.save(); }); await go('device.html?id=d-presence');
-  await click('[data-action="pp-in"]'); await sl(400);
-  s = await ev(() => [...document.querySelectorAll('[data-action="pp-go"]')].map((b) => b.textContent).join());
-  ok('Presence prototype: a place with no squares gets no button and doesn’t break “Walks around”', s === 'Sofa,Desk,Door,Middle', s);
-  await ev(() => { const d = Store.device('d-presence'); d.zones = d.zones.filter((z) => z.cells.length); Store.save(); }); await go('device.html?id=d-presence');
-  await click('[data-action="pp-go"][data-i="0"]'); await sl(1300);
-  s = await ev(() => ({ sub: document.querySelector('[data-live="sub"]').textContent, lit: (document.querySelector('.pr-radar canvas').dataset.state || '').split('|')[1] }));
-  ok('Presence (FP1): on the sofa → “At the sofa”, the Sofa place lights up', /^At the sofa/.test(s.sub) && s.lit === 'Sofa', JSON.stringify(s));
-  await sl(1200); await click('[data-action="pp-go"][data-i="1"]'); await sl(500);
-  s = await ev(() => document.querySelector('.pr-radar canvas').dataset.shown);
-  ok('Presence: walking to the desk — the sofa stays lit until the dot gets there', s === 'Sofa', s);
-  await sl(5200);
-  s = await ev(() => ({ shown: document.querySelector('.pr-radar canvas').dataset.shown, sub: document.querySelector('[data-live="sub"]').textContent }));
-  ok('Presence: … then the desk lights up and the sofa goes back to white', s.shown === 'Desk' && /^At the desk/.test(s.sub), JSON.stringify(s));
-  await click('[data-action="pr-zones"]'); await sl(700);
-  s = await ev(() => ({ url: location.href.split('/').pop(), rows: document.querySelectorAll('.screen .list a.cell').length, add: !!document.querySelector('[data-action="pl-add"]'), sheet: UI.sheetOpen }));
-  ok('Presence: Places in the room opens as its own page (room + 3 places + Add place)', /^places\.html/.test(s.url) && s.rows === 3 && s.add && !s.sheet, JSON.stringify(s));
-  await click('[data-action="pl-add"]'); await sl(700);
-  s = await ev(() => ({ url: location.href.split('/').pop(), input: !!document.querySelector('#plName'), chips: document.querySelectorAll('.name-chip').length, remove: !!document.querySelector('[data-action="pl-del"]') }));
-  ok('Presence: Add place → place page (name field + chips + squares, no Remove yet)', /p=3/.test(s.url) && s.input && s.chips >= 6 && !s.remove, JSON.stringify(s));
-  await click('[data-action="pl-name"][data-n="TV"]'); await sl(200);
-  await ev(() => document.querySelector('[data-action="pr-cell"][data-c="3,1"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))); await sl(250);
-  s = await dev('d-presence');
-  await ev(() => document.querySelector('[data-action="pr-cell"][data-c="1,4"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))); await sl(250);
-  s = await dev('d-presence');
-  ok('Presence: a square of another place (Sofa 1,4) is not taken by tapping it', s.zones[0].cells.includes('1,4') && !s.zones[3].cells.includes('1,4'), JSON.stringify(s.zones[0].cells));
-  ok('Presence: name chip + tapping a square → TV with square 3,1', s.zones.length === 4 && s.zones[3].name === 'TV' && s.zones[3].cells.includes('3,1'), JSON.stringify(s.zones[3]));
-  s = await ev(() => ({ add: !!document.querySelector('.footer-cta [data-action="pl-addok"]:not([disabled])'), remove: !!document.querySelector('[data-action="pl-del"]') }));
-  ok('Presence: a new place has a fixed blue Add (enabled once marked) and no Remove', s.add && !s.remove, JSON.stringify(s));
-  await click('[data-action="pl-addok"]'); await sl(700);
-  s = await dev('d-presence');
-  ok('Presence: Add keeps the place and goes back to the list', s.zones.length === 4 && !s.zones[3].draft && /^places\.html\?id=d-presence&from=device$/.test(await ev(() => location.href.split('/').pop())), JSON.stringify(s.zones[3]));
-  await go('places.html?id=d-presence&from=device&p=3'); await sl(300);
-  await click('[data-action="pl-del"]'); await sl(400); await click('[data-action="confirm-ok"]'); await sl(700);
-  s = await dev('d-presence');
-  ok('Presence: Remove place asks, then removes it and goes back to the list', s.zones.length === 3 && /^places\.html\?id=d-presence&from=device$/.test(await ev(() => location.href.split('/').pop())), s.zones.map((z) => z.name).join(','));
-  await click('[data-action="pl-add"]'); await sl(600); await ev(() => history.back()); await sl(700);
-  s = await dev('d-presence');
-  ok('Presence: a new place left unmarked is dropped', s.zones.length === 3, s.zones.map((z) => z.name).join(','));
+  ok('Presence prototype (FP1): one “goes to” button per zone', s.join() === 'Sofa,Desk,Door', s.join());
+  await click('[data-action="pp-go"]'); await sl(6000);
+  s = { sub: await sub(), st: await mapState() };
+  ok('Presence (FP1): on the sofa → “At the sofa”, the Sofa zone lights up', /^At the sofa/.test(s.sub) && /\|Sofa$/.test(s.st), JSON.stringify(s));
+
+  // FP2: two people, zone cards, a third comes in, a fall from the ceiling
+  await go('device.html?id=d-fp2'); await sl(500);
+  s = await ev(() => ({ cards: [...document.querySelectorAll('.pr-zcard')].map((c) => [...c.children].map((x) => x.textContent.trim()).join(' ')), st: document.querySelector('.pr-map canvas').dataset.state }));
+  ok('FP2: “2 people”, one on the sofa and one in the armchair', (await word()) === '2 people' && s.cards.join('|') === 'Sofa Someone|Armchair Someone' && /^here\|2\|/.test(s.st), JSON.stringify(s));
+  await click('[data-action="pp-in"]'); await sl(9000);
+  ok('FP2: a third person comes in through the door and sits down → “3 people”', (await word()) === '3 people', await word());
+  await click('[data-action="pr-zone"][data-n="1"]'); await sl(600);
+  s = await ev(() => ({ title: document.querySelector('.sheet.open .sheet-title, .sheet.open .sheet-big-title')?.textContent, strip: !!document.querySelector('.sheet.open .ct-strip') }));
+  ok('FP2: tapping a zone card shows that zone’s day', s.title === 'Sofa' && s.strip, JSON.stringify(s));
+  await click('[data-action="sheet-close"]'); await sl(500);
+  await ev(() => { const d = Store.device('d-fp2'); d.settings.detectMode = 'fall'; Store.save(); });
+  await go('device.html?id=d-fp2');
+  await click('[data-action="pp-fall"]'); await sl(700);
+  ok('FP2: a fall on a wall sensor is not reported (only from the ceiling) and the page says so', (await word()) !== 'Someone fell' && await ev(() => !!document.querySelector('[data-key="ban-fallmount"]')));
+  await ev(() => { const d = Store.device('d-fp2'); d.settings.mount = { at: 'ceiling', h: 2.8 }; d.phys.people.forEach((p) => { p.fall = false; }); d.phys.people[0].fall = true; Store.save(); });
+  await go('device.html?id=d-fp2'); await sl(1300);
+  s = await ev(() => ({ banner: !!document.querySelector('[data-key="ban-fall"]'), ok: !!document.querySelector('[data-action="pr-fallok"]'), note: Store.state.notes[0].title }));
+  ok('FP2 on the ceiling: someone falls → red “Someone fell”, a banner, “They are OK” and a notification', (await word()) === 'Someone fell' && s.banner && s.ok && /someone fell/.test(s.note), JSON.stringify(s));
+  await click('[data-action="pr-fallok"]'); await sl(1500);
+  ok('FP2: “They are OK” clears the alarm', (await word()) !== 'Someone fell', await word());
+
+  // Zones and furniture: drag across the map → a new zone page; name chip; Add; Remove
+  await go('places.html?id=d-fp2&from=device'); await sl(500);
+  s = await ev(() => ({ rows: document.querySelectorAll('.screen .list a.cell').length, tpl: !!document.querySelector('[data-action="pz-tpls"]') }));
+  ok('Zones: the list has Sofa, Armchair, Door, Beyond the wall + Ready-made rooms', s.rows === 4 && s.tpl, JSON.stringify(s));
+  const box = await ev(() => { const r = document.getElementById('prMap').getBoundingClientRect(); return { x: r.left, y: r.top, px: r.width / 16 }; });
+  await pg.mouse.move(box.x + box.px * 3.5, box.y + box.px * 10.5); await pg.mouse.down();
+  await pg.mouse.move(box.x + box.px * 5, box.y + box.px * 11, { steps: 4 }); await pg.mouse.move(box.x + box.px * 6.5, box.y + box.px * 12.5, { steps: 4 }); await pg.mouse.up(); await sl(900);
+  s = await ev(() => ({ url: location.href.split('/').pop(), name: document.getElementById('plName')?.value, add: !!document.querySelector('.footer-cta [data-action="pl-addok"]:not([disabled])'), z: Store.device('d-fp2').zones.slice(-1)[0] }));
+  ok('Zones: dragging across empty squares draws a zone and opens it (new, 4 × 3 squares, Add ready)', /&new=1/.test(s.url) && s.z.cells.length === 12 && s.add, JSON.stringify({ url: s.url, n: s.z.cells.length, add: s.add }));
+  await click('[data-action="pl-name"][data-n="Desk"]'); await sl(200); await click('[data-action="pl-addok"]'); await sl(700);
+  s = await dev('d-fp2');
+  ok('Zones: name chip + Add keeps “Desk” and goes back to the list', s.zones.some((z) => z.name === 'Desk' && !z.draft) && /^places\.html\?id=d-fp2&from=device$/.test(await ev(() => location.href.split('/').pop())), s.zones.map((z) => z.name).join());
+  s = await ev(() => Scenarios.pickable('ev').filter((r) => r.id === 'd-fp2').map((r) => r.name).join('|'));
+  ok('Scenarios: every FP2 zone for people is its own “someone here / empty”', /Sofa zone/.test(s) && /Desk zone/.test(s) && !/Door zone|Beyond/.test(s), s);
+  const deskN = (await dev('d-fp2')).zones.find((z) => z.name === 'Desk').n;
+  await go(`places.html?id=d-fp2&from=device&z=${deskN}`);
+  await click('[data-action="pz-del"]'); await sl(400); await click('[data-action="confirm-ok"]'); await sl(700);
+  s = await dev('d-fp2');
+  ok('Zones: Remove zone asks, then removes it', !s.zones.some((z) => z.name === 'Desk'), s.zones.map((z) => z.name).join());
+  await go('places.html?id=d-fp2&from=device&tab=furniture');
+  await click('[data-action="pz-add"][data-k="bed"]'); await sl(300);
+  s = await ev(() => ({ n: Store.device('d-fp2').stickers.length, tools: !!document.querySelector('[data-action="pz-rot"]') }));
+  ok('Furniture: tapping Bed puts it on the map and shows Turn / Smaller / Bigger / Remove', s.n === 7 && s.tools, JSON.stringify(s));
 
   // ---- vibration
   await go('device.html?id=d-vibration');
@@ -173,7 +181,9 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   // settings + about of every new device open without errors
   for (const id of ['d-lock', 'd-valve', 'd-gas', 'd-air', 'd-presence', 'd-vibration', 'd-meter', 'd-ir']) { await go('device-settings.html?id=' + id); await go('about-device.html?id=' + id); }
   await go('add-device.html?via=zigbee'); await sl(400);
-  ok('No console errors', errs.length === 0, errs.join(' | '));
+  // Chrome blocks navigator.vibrate (web-haptics) on the first synthetic pointer input — not an app error
+  const real = errs.filter((e) => !/navigator\.vibrate/.test(e));
+  ok('No console errors', real.length === 0, real.join(' | '));
   console.log(results.join('\n'));
   const fails = results.filter((r) => r.startsWith('FAIL')).length;
   console.log(fails ? `${fails} FAILED` : 'ALL PASS');

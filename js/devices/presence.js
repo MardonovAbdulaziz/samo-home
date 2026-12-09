@@ -1,43 +1,67 @@
 /* ==========================================================================
    Presence sensor (mmWave radar) — device interface (spec: Device Interface 3 / 9. Presence_Sensor_Interface.html)
-   Unlike a motion sensor it sees people who sit still, work or sleep. The page shows the room as a plan from above —
-   walls, a door, a window, the sensor on the top wall and the part of the room it watches — and the person as a
-   small figure that glides when they walk and breathes softly when they sit still. No metres: “near the sensor”,
-   “on the sofa”. Zones are places the user paints on the room grid (the sensor does not see furniture — the FP1
-   reports which painted place is occupied).
+   Redone after the Aqara FP2 study (2026-12-07): every presence sensor shows its room as a MAP seen from above
+   (js/presence-map.js) — a 0.5 m grid, the sensor on the wall, the part it can't see shaded, the user's zones in
+   colour, furniture the user placed, and people as blue dots that glide when they walk and breathe when they sit.
+   · FP2: up to 5 people at once, up to 30 zones, zones that are not for people (a door, beyond the wall, a fan),
+     furniture, ready-made rooms, how it is mounted (wall / corner / ceiling), falls (ceiling) and sleep.
+   · Zone sensors (FP1): one person, places only.
+   · Distance sensors: a soft band at the distance the sensor reports. Presence-only: the whole view glows.
+   Every zone of an FP2 is also its own “someone here / empty” in Scenarios (like Apple Home makes one occupancy
+   sensor per zone).
    ========================================================================== */
 Devices.presence = (() => {
-  const { esc, has, when, ago } = Kit;
+  const { esc, has, when } = Kit;
   const S = (d, k) => d.settings[k];
+  const M = () => RoomMap;
 
   const F = {
     presence: { name: 'Someone in the room', grp: 'Device page', short: 'Sees people even when they sit still or sleep' },
+    people: { name: 'How many people', grp: 'Device page', short: 'Follows up to 5 people at once and shows where each one is' },
     motionState: { name: 'Moving or still', grp: 'Device page', short: 'Large movement, small movement, or still' },
     distance: { name: 'Distance to the person', grp: 'Device page', short: 'How far the nearest person is' },
-    zones: { name: 'Places in the room', grp: 'Zones & areas', short: 'You paint where the sofa, desk or door is — the sensor then says which place is occupied', row: (d) => Kit.row('pr-zones', 'z', 'Places in the room', d.zones.length ? d.zones.map((z) => z.name).join(', ') : 'None yet') },
+    zones: { name: 'Zones and furniture', grp: 'Zones & areas', short: 'Draw where the sofa, bed or desk is — the sensor then says who is where',
+      row: (d) => Kit.row('pr-zones', 'z', 'Zones and furniture', zonesOf(d).length ? `${zonesOf(d).length} zone${zonesOf(d).length > 1 ? 's' : ''}` : 'None yet') },
+    areas: { name: 'Doors, walls and things that move', grp: 'Zones & areas', hidden: true, short: 'Zones that are not for people: a door, the other side of a wall, a fan' },
     ignore: { name: 'Parts not to watch', grp: 'Zones & areas', short: 'Strips of the room the radar should ignore — where a fan or a curtain moves', row: (d) => Kit.row('pr-ignore', 'i', 'Parts not to watch', S(d, 'ignore').some(Boolean) ? `${S(d, 'ignore').filter(Boolean).length} of 7 strips` : 'None'), def: Array(7).fill(false) },
+    homeView: { name: 'Map on the device page', grp: 'Zones & areas', type: 'choice', def: 'fit', opts: [['fit', 'Fit to the room', 'Only the part with your zones, furniture and people'], ['full', 'Everything it can see', 'Up to 8 × 10 m']], short: 'How much of the map to show' },
     relay: { name: 'Built-in relay', grp: 'Device page', short: 'Switches the light itself: someone here + dark → on' },
     light: { name: 'Light level', grp: 'Device page', short: 'So “someone here + dark → light on” needs one device' },
     climate: { name: 'Temperature & humidity', grp: 'Device page', short: 'Some also measure these' },
     battery: { name: 'Battery', grp: 'Device page', short: 'Battery ones (PIR + radar) report charge' },
+    mount: { name: 'How it is mounted', grp: 'Detection', def: { at: 'wall', h: 1.8 }, short: 'On a wall, in a corner or on the ceiling — the map turns to match',
+      summary: (d, v) => MOUNTS.find((m) => m[0] === v.at)[1], sheet: (d, v) => mountHTML(v), bindSheet: (d, commit) => bindMount(d, commit) },
+    detectMode: { name: 'What to watch for', grp: 'Detection', type: 'choice', def: 'zones', short: 'Where people are, falls or sleep',
+      opts: [['zones', 'Where people are', 'Who is in which zone'], ['fall', 'Falls', 'Tells you at once when someone falls · ceiling only'], ['sleep', 'Sleep', 'Knows when the person in bed falls asleep']] },
+    presSens: { name: 'Sensitivity', grp: 'Detection', type: 'choice', def: 'medium', short: 'High notices the smallest breath; low ignores more',
+      opts: [['high', 'High', 'For bedrooms and desks — people sit still there'], ['medium', 'Medium'], ['low', 'Low', 'For halls — fewer false alarms']] },
+    approach: { name: '“Comes close” means', grp: 'Detection', type: 'choice', def: 2, short: 'For scenarios like “someone comes close to the TV”',
+      opts: [[1, 'Within 1 m'], [2, 'Within 2 m'], [3, 'Within 3 m']] },
+    fallSens: { name: 'Fall sensitivity', grp: 'Detection', type: 'choice', def: 'medium', short: 'High catches more falls but may mistake sitting down slowly for one',
+      opts: [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], row: (d) => (S(d, 'detectMode') === 'fall' ? Kit.row('kt-feature', 'fallSens', 'Fall sensitivity', ({ high: 'High', medium: 'Medium', low: 'Low' })[S(d, 'fallSens')]) : '') },
     range: { name: 'Detection range', grp: 'Detection', type: 'fields', def: { min: 0.3, max: 4.5 }, short: 'Cut it short so it doesn’t see through a wall',
-      fields: [{ id: 'min', label: 'Ignore closer than', unit: 'm', min: 0, max: 3, step: 0.5, hint: 'Shown on the room plan' }, { id: 'max', label: 'Watch up to', unit: 'm', min: 1, max: 7, step: 0.5, hint: '1 m ≈ one strip of the room plan' }] },
+      fields: [{ id: 'min', label: 'Ignore closer than', unit: 'm', min: 0, max: 3, step: 0.5, hint: 'Shown on the map' }, { id: 'max', label: 'Watch up to', unit: 'm', min: 1, max: 7, step: 0.5, hint: 'Shown on the map' }] },
     sensitivity: { name: 'Sensitivity', grp: 'Detection', type: 'fields', def: { move: 7, still: 6 }, short: 'How small a movement counts',
       fields: [{ id: 'move', label: 'Movement', min: 0, max: 10 }, { id: 'still', label: 'Still person', min: 0, max: 10 }] },
     timing: { name: 'Enter & leave delays', grp: 'Detection', type: 'fields', def: { enter: 0, leave: 30 }, short: 'Wait before “someone is here”, longer before “empty”',
       fields: [{ id: 'enter', label: 'Say “someone here” after', unit: 's', min: 0, max: 10, step: 1 }, { id: 'leave', label: 'Say “empty” after', unit: 's', min: 5, max: 1800 }] },
     mode: { name: 'Radar / PIR mode', grp: 'Detection', type: 'choice', def: 'pir_and_radar', opts: [['pir_and_radar', 'PIR and radar', 'Both must agree — fewest false alarms'], ['pir_or_radar', 'PIR or radar', 'Either one — fastest'], ['only_radar', 'Only radar'], ['off', 'Radar off']], short: 'Use both sensors together, alone, or radar off' },
     roomType: { name: 'Room type', grp: 'Detection', type: 'choice', def: 'living_room', opts: [['living_room', 'Living room'], ['bedroom', 'Bedroom'], ['bathroom', 'Bathroom'], ['sleep', 'Sleep']], short: 'Ready-made settings tuned by the maker' },
-    learn: { name: 'Learn the empty room', grp: 'Detection', type: 'action', short: 'Studies the empty room so fans and curtains are ignored' },
-    // “Lights while someone is here” is a scenario now (Scenarios tab) — not a setting of the sensor (user, 2026-12-07)
-    notify: { name: 'Presence notifications', grp: 'Notifications', type: 'fields', app: true, def: { away: true, zone: false }, short: 'Someone while nobody is home; someone in a zone',
-      fields: [{ id: 'away', kind: 'tog', label: 'Someone detected while nobody is home', hint: 'Uses the home’s Away mode' }, { id: 'zone', kind: 'tog', label: 'Someone enters the Door zone', hint: 'Zones only' }] },
+    learn: { name: 'Learn the empty room', grp: 'Detection', type: 'action', short: 'Finds fans and curtains that move by themselves and ignores them' },
+    clearAll: { name: 'Nobody is here', grp: 'Detection', type: 'action', short: 'Use it when the map still shows someone who has left', done: 'The map is clear' },
+    notify: { name: 'Presence notifications', grp: 'Notifications', type: 'fields', app: true, def: { away: true, zone: false }, short: 'Someone while nobody is home; someone at the door',
+      fields: [{ id: 'away', kind: 'tog', label: 'Someone detected while nobody is home', hint: 'Uses the home’s Away mode' }, { id: 'zone', kind: 'tog', label: 'Someone at the door', hint: 'A zone called Door, or a door zone' }] },
+    fallAlert: { name: 'Someone falls', grp: 'Notifications', type: 'toggle', app: true, def: true, short: 'Comes even when the phone is on silent' },
     indicator: { name: 'Light on the sensor', grp: 'Sensor', type: 'toggle', def: true, short: 'Turn off in bedrooms' },
+    indicatorNight: { name: 'Light on the sensor', grp: 'Sensor', type: 'choice', def: 'night', short: 'So it doesn’t shine at night',
+      opts: [['on', 'Always on'], ['night', 'Off at night', 'From 22:00 to 7:00'], ['off', 'Always off']] },
     identify: { name: 'Find this device', grp: 'Sensor', type: 'action', short: 'Blinks the sensor', done: 'The sensor is blinking' },
     history: { name: 'Presence history', grp: 'Log', app: true, short: 'When the room was occupied today' },
   };
   const GROUPS = ['Device page', 'Detection', 'Zones & areas', 'Sensor', 'Notifications', 'Log'];
   const PRESETS = [
+    { id: 'fp2', name: 'Aqara presence sensor FP2', model: 'PS-S02D', manufacturer: 'Aqara', grid: [16, 20], people: 5, tpl: 'living',
+      feats: ['presence', 'people', 'motionState', 'zones', 'areas', 'homeView', 'light', 'mount', 'detectMode', 'presSens', 'approach', 'fallSens', 'learn', 'clearAll', 'notify', 'fallAlert', 'indicatorNight', 'identify', 'history'] },
     { id: 'fp1e', name: 'Aqara presence sensor FP1E', model: 'FP1E', manufacturer: 'Aqara', feats: ['presence', 'motionState', 'distance', 'range', 'sensitivity', 'learn', 'notify', 'history', 'identify'] },
     { id: 'fp1', name: 'Aqara presence sensor FP1 (zones)', model: 'RTCZCGQ11LM', manufacturer: 'Aqara', feats: ['presence', 'zones', 'sensitivity', 'learn', 'notify', 'history'] },
     { id: 'zy', name: 'Tuya ceiling radar', model: 'ZY-M100', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'range', 'sensitivity', 'timing', 'learn', 'notify', 'history'] },
@@ -45,80 +69,177 @@ Devices.presence = (() => {
     { id: 'relay', name: 'Ceiling radar with relay', model: 'MTG075-ZB-RL', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'relay', 'range', 'sensitivity', 'timing', 'indicator', 'notify', 'history'] },
     { id: 'zf24', name: 'Wall radar with room types', model: 'ZF24', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'range', 'sensitivity', 'timing', 'mode', 'roomType', 'notify', 'history'], v: { mode: 'only_radar' } },
     { id: 'fp300', name: 'Aqara FP300 (battery, PIR + radar)', model: 'PS-S04D', manufacturer: 'Aqara', feats: ['presence', 'distance', 'light', 'climate', 'battery', 'ignore', 'range', 'timing', 'learn', 'indicator', 'notify', 'history'] },
-    { id: 'all', name: 'All features (design)', model: 'every feature on', manufacturer: 'Samo', feats: Object.keys(F) },
+    { id: 'all', name: 'All features (design)', model: 'every feature on', manufacturer: 'Samo', grid: [16, 20], people: 5, tpl: 'living', feats: Object.keys(F).filter((k) => k !== 'indicator') },
   ];
-  /* The room plan: 4 columns × 7 strips seen from the sensor on the top wall (strip 1 = next to the sensor, each
-     strip ≈ 1 m) — the FP1's own zone grid. A zone is a set of squares "col,row" the user painted. */
-  const COLS = 4, ROWS = 7;
-  const NAMES = ['Sofa', 'Desk', 'Bed', 'Door', 'TV', 'Dining', 'Kitchen', 'Play', 'Chair', 'Window', 'Bath', 'Other'];
-  const TONES = ['green', 'orange', 'purple', 'teal', 'pink', 'yellow'];
-  const ZONES = [{ name: 'Sofa', cells: ['1,4', '1,5', '2,4', '2,5'] }, { name: 'Desk', cells: ['4,3', '4,4'] }, { name: 'Door', cells: ['2,7', '3,7'] }];
-  const cellOf = (x, y) => `${Math.min(COLS, Math.floor(x) + 1)},${Math.min(ROWS, Math.floor(y) + 1)}`;
-  const AT = { sofa: [1.0, 4.4], desk: [3.5, 3.4], door: [2.4, 6.6], walk: [2.9, 5.8], middle: [2.0, 3.6] };
+  const presetOf = (d) => PRESETS.find((p) => p.id === d.preset) || PRESETS[0];
+  const MOUNTS = [['wall', 'On a wall', 'Sees 120° and up to 8 m in front'], ['left', 'In the left corner', 'Sees the whole room from its corner'], ['right', 'In the right corner', 'Sees the whole room from its corner'], ['ceiling', 'On the ceiling', 'For falls · sees a circle of 2 m around it']];
+  const NAMES = ['Sofa', 'Bed', 'Desk', 'Door', 'TV', 'Dining', 'Kitchen', 'Chair', 'Bath', 'Play'];
+  const KIND_NAME = { noise: 'Moves by itself', edge: 'Beyond the wall' };
+
+  /* ---------- The room model (metres from the sensor wall; zones are 0.5 m squares “col,row”) ---------- */
+  const multi = (d) => has(d, 'people');
+  const canFall = (d) => has(d, 'detectMode') && S(d, 'detectMode') === 'fall' && room(d).mount === 'ceiling';
+  function room(d) {
+    const g = presetOf(d).grid || [12, 16];
+    return { cols: g[0], rows: g[1], cell: 0.5, mount: has(d, 'mount') ? S(d, 'mount').at : 'wall', zones: d.zones || [], stickers: d.stickers || [] };
+  }
+  const zonesOf = (d) => (d.zones || []).filter((z) => (z.kind || 'zone') === 'zone' && z.cells.length && !z.draft);
+  const cellOf = (d, x, y) => { const m = room(d); return `${Math.min(m.cols, Math.max(1, Math.floor(x / m.cell) + 1))},${Math.min(m.rows, Math.max(1, Math.floor(y / m.cell) + 1))}`; };
+  const zoneAt = (d, x, y, kind) => (d.zones || []).find((z) => (!kind || (z.kind || 'zone') === kind) && z.cells.includes(cellOf(d, x, y))) || null;
+  function middleOf(d, z) {   // where a person stands for a zone: its middle (for an odd shape the square nearest the middle), in metres
+    const m = room(d), pts = z.cells.map((c) => c.split(',').map(Number).map((n) => (n - 0.5) * m.cell));
+    const mx = pts.reduce((q, p) => q + p[0], 0) / pts.length, my = pts.reduce((q, p) => q + p[1], 0) / pts.length;
+    if (z.cells.includes(cellOf(d, mx, my))) return [mx, my];
+    return pts.reduce((a, p) => (Math.hypot(p[0] - mx, p[1] - my) < Math.hypot(a[0] - mx, a[1] - my) ? p : a));
+  }
+  // a new zone number: scenarios keep a zone by this number, so renaming or redrawing never breaks them
+  const nextN = (d) => { d.zn = Math.max(d.zn || 0, ...(d.zones || []).map((z) => z.n || 0)) + 1; return d.zn; };
+  function seedRoom(d) {
+    const p = presetOf(d), m = room(d);
+    if (p.tpl) { const t = M().template(p.tpl, m); d.zones = t.zones; d.stickers = t.stickers; }
+    else {   // the FP1's three places (old 4 × 7 room → 0.5 m squares)
+      const old = [['Sofa', ['1,4', '1,5', '2,4', '2,5']], ['Desk', ['4,3', '4,4']], ['Door', ['2,7', '3,7']]];
+      d.zones = old.map(([name, cells], i) => ({ name, kind: 'zone', color: M().ZONE_COLORS[i], cells: upscale(cells, m) }));
+      d.stickers = [];
+    }
+    d.zones.forEach((z) => { z.n = nextN(d); });
+  }
+  function upscale(cells, m) {   // a square of the old 4 × 7 plan → the 0.5 m squares it covered
+    const fx = m.cols / 4, fy = Math.min(m.rows, 14) / 7, out = new Set();
+    cells.forEach((c) => { const [a, b] = c.split(',').map(Number);
+      for (let x = Math.round((a - 1) * fx) + 1; x <= Math.round(a * fx); x++) for (let y = Math.round((b - 1) * fy) + 1; y <= Math.round(b * fy); y++) out.add(`${x},${y}`); });
+    return [...out];
+  }
+  // spots in metres for the prototype: the sofa, the door, the middle…
+  const spotOf = (d, re) => { const z = (d.zones || []).find((q) => q.cells.length && re.test(q.name)); return z ? middleOf(d, z) : null; };
+  const middle = (d) => { const m = room(d); return [m.cols * m.cell / 2, Math.min(3.6, m.rows * m.cell * 0.45)]; };
+  const entrance = (d) => { const z = (d.zones || []).find((q) => q.kind === 'door' || /door|entr/i.test(q.name)); const m = room(d); return z ? middleOf(d, z) : [m.cols * m.cell / 2, m.rows * m.cell * 0.8]; };
+  const FAN = (d) => { const m = room(d); return [m.cols * m.cell * 0.12, 0.7]; };   // a pedestal fan near the window, top left
 
   function create(presetId, opts = {}) {
     const p = PRESETS.find((x) => x.id === presetId) || PRESETS[0], now = Date.now();
     const d = Kit.base('presence', p, Object.assign({ name: 'Presence sensor' }, opts), {
-      battery: 78, zones: ZONES.map((z) => ({ name: z.name, cells: z.cells.slice() })),
-      st: { occ: true, move: 'still', x: AT.sofa[0], y: AT.sofa[1], zone: 'Sofa', since: now - 47 * 60000, lastSeen: now - 20000, emptyAt: 0, lux: 42, t: 22.8, h: 44, relay: true, learnUntil: 0, learned: 0, today: [[now - 9 * 3600000, now - 8.2 * 3600000], [now - 4 * 3600000, now - 3.1 * 3600000], [now - 47 * 60000, 0]] },
-      phys: { here: true, move: 'still', x: AT.sofa[0], y: AT.sofa[1], fan: false },
+      battery: 78, zones: [], stickers: [], zn: 0, mapV: 1,
+      st: { occ: false, targets: [], zs: {}, since: now, lastSeen: now - 20000, emptyAt: 0, lux: 42, t: 22.8, h: 44, relay: false, learnUntil: 0, learned: 0, fall: null,
+        today: [[now - 9 * 3600000, now - 8.2 * 3600000], [now - 5 * 3600000, now - 3.9 * 3600000], [now - 47 * 60000, 0]] },
+      phys: { people: [], fan: false },
     });
     Kit.applyDefaults(F, d); if (p.v) Object.assign(d.settings, Kit.clone(p.v));
+    seedRoom(d);
+    // someone on the sofa (and, for the FP2, someone at the desk) when the page first opens
+    const sofa = spotOf(d, /sofa/i) || middle(d); d.phys.people.push({ id: 'p1', x: sofa[0], y: sofa[1], move: 'still' });
+    if (p.people) { const chair = spotOf(d, /armchair|desk/i); if (chair) d.phys.people.push({ id: 'p2', x: chair[0], y: chair[1], move: 'small' }); }
+    tick(d);
+    d.st.since = now - 47 * 60000;
     return d;
   }
   function applyDefaults(d) {
     Kit.applyDefaults(F, d);
-    // data saved before the room plan: angle/metre zones → painted squares; 12 distance bands → 7 strips
-    if (!d.zones || (d.zones[0] && !d.zones[0].cells)) d.zones = ZONES.map((z) => ({ name: z.name, cells: z.cells.slice() }));
-    if (!Array.isArray(d.settings.ignore) || d.settings.ignore.length !== ROWS) d.settings.ignore = Array(ROWS).fill(false);
-    if (d.phys && d.phys.x === undefined) Object.assign(d.phys, { x: AT.sofa[0], y: AT.sofa[1] });
-    if (d.st && d.st.x === undefined) Object.assign(d.st, { x: AT.sofa[0], y: AT.sofa[1] });
+    if (!Array.isArray(d.settings.ignore) || d.settings.ignore.length !== 7) d.settings.ignore = Array(7).fill(false);
+    // data from before the map (2026-12-07): one person (phys.x/y in old units), zones on the 4 × 7 plan
+    if (!d.mapV) {
+      const m = room(d);
+      if (d.zones && d.zones.length && d.zones.some((z) => !z.kind)) d.zones.forEach((z, i) => { z.cells = upscale(z.cells, m); z.kind = 'zone'; z.color = z.color || M().ZONE_COLORS[i % 6]; });
+      if (!d.zones || !d.zones.length) seedRoom(d);
+      d.zones.forEach((z) => { if (!z.n) z.n = nextN(d); });
+      if (!Array.isArray(d.stickers)) d.stickers = [];
+      const P = d.phys || {}; d.phys = { people: P.here ? [{ id: 'p1', x: (P.x || 2) * m.cols * m.cell / 4, y: (P.y || 3.5) * Math.min(m.rows, 14) * m.cell / 7, move: P.move || 'still' }] : [], fan: !!P.fan };
+      Object.assign(d.st, { targets: [], zs: {}, fall: null });
+      d.mapV = 1;
+    }
   }
-  const zoneOf = (d, x, y) => (has(d, 'zones') ? (d.zones.find((z) => z.cells.includes(cellOf(x, y))) || {}).name || null : null);
-  const reach = (d) => (has(d, 'range') ? S(d, 'range') : { min: 0, max: ROWS });
-  const where = (y) => (y < 2.4 ? 'near the sensor' : y < 4.8 ? 'in the middle of the room' : 'on the far side');
 
   /* ---------- Behaviour: what the radar reports from the room ---------- */
-  function sees(d) {
-    const P = d.phys, R = reach(d);
+  function sees(d, p) {
+    const m = room(d);
     if (has(d, 'mode') && S(d, 'mode') === 'off') return false;
-    if (P.here) { if (P.y < R.min || P.y > R.max) return false; if (has(d, 'ignore') && S(d, 'ignore')[Math.min(ROWS - 1, Math.floor(P.y))]) return false; return true; }
-    // a fan in the corner looks like a person — unless that strip is ignored or the room was learned
-    if (P.fan) return !(has(d, 'ignore') && S(d, 'ignore')[1]) && !d.st.learned;
-    return false;
+    if (!M().sees(m, p.x / m.cell, p.y / m.cell)) return false;
+    if (has(d, 'range')) { const R = S(d, 'range'); if (p.y < R.min || p.y > R.max) return false; }
+    if (has(d, 'ignore') && S(d, 'ignore')[Math.min(6, Math.floor(p.y))]) return false;
+    if (zoneAt(d, p.x, p.y, 'edge')) return false;   // beyond the wall: no one is made there
+    return true;
   }
+  const leaveDelay = (d) => (has(d, 'timing') ? S(d, 'timing').leave : has(d, 'presSens') ? ({ high: 30, medium: 15, low: 8 })[S(d, 'presSens')] : 30);
   function tick(d) {
     if (!d.online) return false;
-    const st = d.st, P = d.phys, now = Date.now(); let ch = false;
-    if (st.learnUntil && now >= st.learnUntil) { st.learnUntil = 0; st.learned = now; Kit.logEv(d, 'learned'); ch = true; }
-    if (sees(d)) {
+    const st = d.st, now = Date.now(); let ch = false;
+    if (st.learnUntil && now >= st.learnUntil) { st.learnUntil = 0; st.learned = now; learnFan(d); Kit.logEv(d, 'learned'); ch = true; }
+    let seen = d.phys.people.filter((p) => sees(d, p)).map((p) => ({ id: p.id, x: p.x, y: p.y, move: p.move, fall: !!p.fall && canFall(d) }));
+    // a fan looks like a person — unless it sits in a “moves by itself” zone, an ignored strip, or the room was learned
+    const fan = FAN(d);
+    if (d.phys.fan && !st.learned && !zoneAt(d, fan[0], fan[1], 'noise') && sees(d, { x: fan[0], y: fan[1] })) seen.push({ id: 'ghost', x: fan[0], y: fan[1], move: 'small' });
+    if (!multi(d)) seen = seen.slice(0, 1);
+    if (seen.length) {
       st.emptyAt = 0;
-      const ghost = !P.here, x = ghost ? 3.6 : P.x, y = ghost ? 1.4 : P.y, move = ghost ? 'small' : P.move;
-      if (!st.occ) { st.occ = true; st.since = now; st.today.push([now, 0]); Kit.logEv(d, 'in', { z: zoneOf(d, x, y) }); ch = true; if (has(d, 'notify') && S(d, 'notify').zone && zoneOf(d, x, y) === 'Door') Kit.push(`${d.name}: someone at the door`, Kit.room(d)); }
-      if (st.x !== x || st.y !== y || st.move !== move) { const z = zoneOf(d, x, y); if (z && z !== st.zone) Kit.logEv(d, 'zone', { z }); Object.assign(st, { x, y, move, zone: z }); ch = true; }
+      const z0 = zoneAt(d, seen[0].x, seen[0].y, 'zone');
+      if (!st.occ) { st.occ = true; st.since = now; st.today.push([now, 0]); Kit.logEv(d, 'in', { z: z0 && z0.name }); ch = true;
+        const door = zoneAt(d, seen[0].x, seen[0].y); if (has(d, 'notify') && S(d, 'notify').zone && door && (door.kind === 'door' || /door/i.test(door.name))) Kit.push(`${d.name}: someone at the door`, Kit.room(d), '', d); }
+      const key = JSON.stringify(seen.map((p) => [p.id, +p.x.toFixed(2), +p.y.toFixed(2), p.move, p.fall]));
+      if (key !== st.tkey) { st.tkey = key; st.targets = seen; ch = true; }
+      st.zone = z0 ? z0.name : null; st.move = seen[0].move;
+      // falls (ceiling): the alarm stays until someone says “I'm OK”
+      const fl = seen.find((p) => p.fall);
+      if (fl && !st.fall) { const z = zoneAt(d, fl.x, fl.y, 'zone'); st.fall = { t: now, z: z && z.name }; Kit.logEv(d, 'fall', { z: z && z.name }); ch = true;
+        if (S(d, 'fallAlert') !== false) Kit.push(`${d.name}: someone fell`, `${z ? 'At the ' + z.name.toLowerCase() + ' · ' : ''}${Kit.room(d)} · tap to see`, 'danger', d); }
       st.lastSeen = now;
     } else if (st.occ) {
-      const leave = has(d, 'timing') ? S(d, 'timing').leave : 30;
-      if (!st.emptyAt) { st.emptyAt = now + leave * 1000; st.move = 'none'; ch = true; }
-      else if (now >= st.emptyAt) { st.occ = false; st.emptyAt = 0; st.zone = null; const last = st.today[st.today.length - 1]; if (last && !last[1]) last[1] = now; Kit.logEv(d, 'out'); ch = true; }
+      if (!st.emptyAt) { st.emptyAt = now + leaveDelay(d) * 1000; st.move = 'none'; ch = true; }
+      else if (now >= st.emptyAt) { st.occ = false; st.emptyAt = 0; st.zone = null; st.targets = []; st.tkey = ''; const last = st.today[st.today.length - 1]; if (last && !last[1]) last[1] = now; Kit.logEv(d, 'out'); ch = true; }
     }
-    const wantLight = st.occ && st.lux < (has(d, 'presenceLight') ? S(d, 'presenceLight').lux : 60);
+    if (zoneTick(d, now)) ch = true;
+    const wantLight = st.occ && st.lux < 60;
     if (has(d, 'relay') && st.relay !== wantLight) { st.relay = wantLight; Kit.logEv(d, 'relay', { on: wantLight }); ch = true; }
-    if (has(d, 'presenceLight') && S(d, 'presenceLight').on && st.autoLight !== wantLight) { st.autoLight = wantLight; ch = true; }
     return ch;
+  }
+  // every zone keeps its own count, since-when and today's strip (zone history; zone scenarios)
+  function zoneTick(d, now) {
+    const st = d.st; let ch = false;
+    zonesOf(d).forEach((z) => {
+      const s = st.zs[z.n] || (st.zs[z.n] = { c: 0, since: now - 3 * 3600000, today: [] });
+      const c = st.emptyAt ? s.c : st.targets.filter((p) => z.cells.includes(cellOf(d, p.x, p.y))).length;   // while “leaving…” the zone keeps its count
+      if (c === s.c) return;
+      if (!s.c && c) { s.since = now; s.today.push([now, 0]); Kit.logEv(d, 'zin', { z: z.name }); }
+      if (s.c && !c) { s.since = now; const l = s.today[s.today.length - 1]; if (l && !l[1]) l[1] = now; Kit.logEv(d, 'zout', { z: z.name }); }
+      s.c = c; ch = true;
+    });
+    return ch;
+  }
+  function learnFan(d) {   // the FP2 marks what moved while the room was empty as “moves by itself”
+    if (!d.phys.fan || !has(d, 'areas')) return;
+    const [x, y] = FAN(d), m = room(d), c0 = Math.floor(x / m.cell), r0 = Math.floor(y / m.cell), cells = [];
+    for (let a = c0; a <= c0 + 2; a++) for (let b = r0; b <= r0 + 1; b++) { const k = `${a},${b}`; if (!(d.zones || []).some((z) => z.cells.includes(k))) cells.push(k); }
+    if (cells.length) d.zones.push({ n: nextN(d), name: 'Fan', kind: 'noise', color: 'gray', cells });
   }
 
   /* ---------- Text ---------- */
   const MOVE = { large: 'walking', small: 'moving a little', still: 'sitting still', none: '' };
-  function word(d) { if (!d.online) return 'Unknown'; if (d.st.learnUntil) return 'Learning…'; return d.st.occ ? (d.st.emptyAt ? 'Leaving…' : 'Someone here') : 'Empty'; }
-  const tone = (d) => (!d.online ? '' : 'closed');   // “Someone here” stays white like every neutral state word (user, 2026-11-18)
+  const count = (d) => (d.st.occ ? Math.max(1, d.st.targets.length) : 0);
+  const asleep = (d) => has(d, 'detectMode') && S(d, 'detectMode') === 'sleep' && d.st.occ && !d.st.emptyAt && d.st.targets.length === 1 && d.st.targets[0].move === 'still' && /bed/i.test(d.st.zone || '');
+  function word(d) {
+    if (!d.online) return 'Unknown'; const st = d.st;
+    if (st.fall) return 'Someone fell';
+    if (st.learnUntil) return 'Learning…';
+    if (!st.occ) return 'Empty';
+    if (st.emptyAt) return 'Leaving…';
+    if (asleep(d)) return 'Asleep';
+    return multi(d) && count(d) > 1 ? `${count(d)} people` : 'Someone here';
+  }
+  const tone = (d) => (d.online && d.st.fall ? 'alarm' : 'closed');   // “Someone here” stays white like every neutral state word (user, 2026-11-18)
+  const where = (y) => (y < 2.4 ? 'near the sensor' : y < 4.8 ? 'in the middle of the room' : 'on the far side');
   function subText(d) {
     const st = d.st;
     if (!d.online) return `Last report ${when(st.lastSeen)}`;
+    if (st.fall) return `${st.fall.z ? `At the ${st.fall.z.toLowerCase()} · ` : ''}${Kit.dur((Date.now() - st.fall.t) / 1000)} ago`;
     if (st.learnUntil) return `Keep the room empty · ${Math.ceil((st.learnUntil - Date.now()) / 1000)} s`;
     if (st.occ && st.emptyAt) return `Empty in ${Math.max(0, Math.ceil((st.emptyAt - Date.now()) / 1000))} s if nobody moves`;
     if (st.occ) {
-      const place = has(d, 'zones') && st.zone ? `At the ${st.zone.toLowerCase()}` : has(d, 'distance') ? where(st.y).replace(/^./, (c) => c.toUpperCase()) : '';
+      if (multi(d) && count(d) > 1) {
+        const names = zonesOf(d).filter((z) => (st.zs[z.n] || {}).c).map((z) => z.name);
+        const loose = st.targets.length - zonesOf(d).reduce((s, z) => s + ((st.zs[z.n] || {}).c || 0), 0);
+        return [...names, loose > 0 && (names.length ? 'elsewhere' : 'in the room')].filter(Boolean).join(' · ');
+      }
+      if (asleep(d)) return `In bed · for ${Kit.dur((Date.now() - st.since) / 1000)}`;
+      const t = st.targets[0] || {}, place = has(d, 'zones') && st.zone ? `At the ${st.zone.toLowerCase()}` : has(d, 'distance') && t.y != null ? where(t.y).replace(/^./, (c) => c.toUpperCase()) : '';
       const b = [place, has(d, 'motionState') && MOVE[st.move]].filter(Boolean);
       return `${b.length ? b.join(' · ') + ' · ' : ''}for ${Kit.dur((Date.now() - st.since) / 1000)}`;
     }
@@ -126,322 +247,234 @@ Devices.presence = (() => {
   }
   function tileStatus(d) {
     if (!d.online) return { text: 'Offline', tone: 'danger' };
+    if (d.st.fall) return { text: 'Someone fell', tone: 'danger' };
     if (has(d, 'battery') && d.battery <= 20) return { text: 'Battery low', tone: 'warn' };
-    return { text: d.st.occ ? (has(d, 'zones') && d.st.zone ? `Someone · ${d.st.zone}` : 'Someone here') : 'Empty' };
+    if (!d.st.occ) return { text: 'Empty' };
+    if (multi(d) && count(d) > 1) return { text: `${count(d)} people` };
+    return { text: has(d, 'zones') && d.st.zone ? `Someone · ${d.st.zone}` : 'Someone here' };
   }
   const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: 'dev-presence', on: false, status: s.text, tone: s.tone, controllable: false, offline: !d.online }]; };
+  // Scenarios: the room is channel 0; every people zone of a sensor that tracks people is its own channel (its number)
+  const scnTiles = (d) => homeTiles(d).concat(has(d, 'zones') ? zonesOf(d).map((z) => ({ ch: z.n, name: `${z.name} zone`, icon: 'dev-presence', status: (d.st.zs[z.n] || {}).c ? 'Someone' : 'Empty', controllable: false, offline: !d.online })) : []);
+  const zoneSig = (d, ch) => { const z = zonesOf(d).find((q) => q.n === ch); return { someone: d.online && !!(z && (d.st.zs[z.n] || {}).c) }; };
 
-  /* ---------- The room plan (only in the zone-painting sheets; the device page shows the radar below) ---------- */
-  // one look for every room drawing (radar on the device page, Places pages, Parts not to watch):
-  // the wall = one hairline; places = a soft fill, no border; the chosen / occupied place = blue; squares = hairlines
-  const W = 343, PD = 6, CW = (W - PD * 2) / COLS, CH = 40, H = PD * 2 + ROWS * CH;
-  const cx = (x) => PD + x * CW, cy = (y) => PD + y * CH;
-  // radii: room 16 · place tile 8 · square 6 (one scale everywhere — radar, Places pages, Parts not to watch)
-  const RR = 16, TR = 8, SR = 6;
-  function plan(d, o = {}) {
-    const R = reach(d), ign = has(d, 'ignore') ? S(d, 'ignore') : [], uid = `pr${Math.random().toString(36).slice(2, 7)}`;
-    const room = `x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="${RR}"`;
-    const owner = {}; d.zones.forEach((z, k) => z.cells.forEach((c) => { owner[c] = k; }));
-    let body = '';
-    if (o.edit) {
-      // every square is its own tile: empty · another place · this place (blue). Squares never merge, so each one
-      // lights up on its own when you tap it and the gaps between squares always stay.
-      for (let b = 1; b <= ROWS; b++) for (let a = 1; a <= COLS; a++) {
-        const k = owner[`${a},${b}`], cls = k == null ? '' : k === o.sel ? 'sel' : 'other';
-        body += `<rect x="${(cx(a - 1) + 2).toFixed(1)}" y="${cy(b - 1) + 2}" width="${(CW - 4).toFixed(1)}" height="${CH - 4}" rx="${SR}" class="pr-sq ${cls}" data-action="pr-cell" data-c="${a},${b}"/>`;
-      }
-      d.zones.forEach((z, k) => { if (!z.cells.length) return; const first = z.cells.map((c) => c.split(',').map(Number)).sort((p, q) => p[1] - q[1] || p[0] - q[0])[0];
-        body += `<text class="pr-lbl ${k === o.sel ? 'sel' : ''}" x="${(cx(first[0] - 1) + 12).toFixed(1)}" y="${cy(first[1] - 1) + 24}">${esc(z.name)}</text>`; });
-    } else if (o.strips) {
-      // a strip is watched (filled), switched off by you ("Not watched": empty, dashed) or past the detection range
-      // ("Out of range": empty, not tappable) — the words sit in the strip, so it reads without a legend (user, 2026-11-19)
-      body = ign.map((on, r) => {
-        const out = r + 1 <= R.min || r >= R.max, y = cy(r) + 2, h = CH - 4;
-        const rect = `<rect x="${PD}" y="${y}" width="${W - PD * 2}" height="${h}" rx="${SR}" class="pr-stripbtn ${out ? 'out' : on ? 'on' : ''}"${out ? '' : ` data-action="pr-band" data-i="${r}"`}/>`;
-        const word = out ? 'Out of range' : on ? 'Not watched' : '';
-        return rect + (word ? `<text class="pr-strip-lbl" x="${PD + 14}" y="${(y + h / 2).toFixed(1)}">${word}</text>` : '');
-      }).join('');
-    } else {
-      // a full rectangle of squares = one tile; any other shape = its squares
-      d.zones.forEach((z, i) => {
-        const r = zoneRects(z); if (!r) return;
-        let shapes;
-        if (r.full) { const a0 = Math.round(r.box.u * COLS), b0 = Math.round(r.box.v * ROWS), w = Math.round(r.box.w * COLS), h = Math.round(r.box.h * ROWS); shapes = `<rect x="${(cx(a0) + 2).toFixed(1)}" y="${cy(b0) + 2}" width="${(CW * w - 4).toFixed(1)}" height="${CH * h - 4}" rx="${TR}"/>`; }
-        else shapes = z.cells.map((c) => { const [a, b] = c.split(',').map(Number); return `<rect x="${(cx(a - 1) + 2).toFixed(1)}" y="${cy(b - 1) + 2}" width="${(CW - 4).toFixed(1)}" height="${CH - 4}" rx="${SR}"/>`; }).join('');
-        const first = z.cells.map((c) => c.split(',').map(Number)).sort((p, q) => p[1] - q[1] || p[0] - q[0])[0];
-        body += `<g class="pr-z ${o.sel === i ? 'sel' : ''}">${shapes}<text x="${(cx(first[0] - 1) + 12).toFixed(1)}" y="${cy(first[1] - 1) + 24}">${esc(z.name)}</text></g>`;
-      });
-    }
-    return `<svg viewBox="0 0 ${W} ${H}" class="pr-plan" aria-hidden="true"><defs><clipPath id="${uid}"><rect ${room}/></clipPath></defs>
-      <rect ${room} class="pr-floor"/><g clip-path="url(#${uid})">${body}</g><rect ${room} class="pr-wall"/>
-      <rect x="${W / 2 - 14}" y="-2.5" width="28" height="6" rx="3" class="pr-sensor"/></svg>`;   // the sensor on the top wall (instead of a “Top = …” note)
-  }
-
-  /* ---------- The room picture (device page): dot matrix ----------
-     The room drawn only with dots, like a calm LED panel (user's pick in design/presence-dotmatrix.html, 2026-11-18):
-     round dots 11 px apart, the dot field has 12 px corners, no wall line, no sensor mark. A person is a soft patch of
-     light — the dots there grow and turn blue with a bright core, breathing slowly when they sit; when they walk the dots
-     fade out softly behind them. A slow scan comes down from the top wall. Places = the place's own dots, a little
-     brighter and bigger, fading in from a round edge (no box, no border); the busy place turns blue. The name sits
-     exactly between two dot rows, so no dot is covered or removed. Every dot eases its own brightness (fast to light,
-     slow to fade), so nothing jumps. Canvas is [data-keep]; animation state lives per device. */
-  // a square picture, full width: the outer dots sit on the canvas edge, so the field is 16 px from the screen sides (.pad)
-  const RW = 343, RH = 343, TAU = Math.PI * 2;
-  const RM = { x: 1.5, y: 1.5, w: RW - 3, h: RH - 3 }, PITCH = (RW - 3) / 30, FIELD_R = 12;
-  const rpx = (u) => RM.x + u * RM.w, rpy = (v) => RM.y + v * RM.h;
-  const ANIM = new Map();   // device id → { people, zk, dots, frozen }
+  /* ---------- The map on the device page (canvas, eased people) ---------- */
+  const ANIM = new Map();   // device id → { people: Map(id → {x, y, a, still}) }
   let raf = 0, lastT = 0;
   const smooth = (cur, to, dt, tau) => cur + (to - cur) * (1 - Math.exp(-dt / tau));
-  const FONT = '600 10px -apple-system, "SF Pro Text", Inter, system-ui, sans-serif';
-  // the dot grid: centred in the room, the field's corners rounded on its outer dots
-  const GRID = (() => {
-    const p = PITCH, cols = Math.round(RM.w / p) + 1, rows = Math.round(RM.h / p) + 1;
-    const ox = RM.x, oy = RM.y, x1 = ox + (cols - 1) * p, y1 = oy + (rows - 1) * p, R = FIELD_R, pts = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const x = ox + c * p, y = oy + r * p, cx = Math.min(Math.max(x, ox + R), x1 - R), cy = Math.min(Math.max(y, oy + R), y1 - R);
-      if (Math.hypot(x - cx, y - cy) <= R + .5) pts.push({ x, y });
-    }
-    return { pts, oy };
-  })();
-  // a painted place → rectangles in room units (0..1); a full rectangle of squares becomes one shape
-  function zoneRects(z) {
-    const pts = z.cells.map((c) => c.split(',').map(Number)); if (!pts.length) return null;
-    const a0 = Math.min(...pts.map((p) => p[0])), a1 = Math.max(...pts.map((p) => p[0])), b0 = Math.min(...pts.map((p) => p[1])), b1 = Math.max(...pts.map((p) => p[1]));
-    const full = pts.length === (a1 - a0 + 1) * (b1 - b0 + 1), g = 0.012;
-    const box = { u: (a0 - 1) / COLS + g, v: (b0 - 1) / ROWS + g, w: (a1 - a0 + 1) / COLS - 2 * g, h: (b1 - b0 + 1) / ROWS - 2 * g };
-    return { box, full, cells: pts.map(([a, b]) => ({ u: (a - 1) / COLS + g, v: (b - 1) / ROWS + g, w: 1 / COLS - 2 * g, h: 1 / ROWS - 2 * g })) };
+  function viewRows(d) {   // “Fit to the room”: only the rows that hold something (+ one), at least 8 m² worth
+    const m = room(d);
+    if (!has(d, 'zones')) return Math.min(m.rows, has(d, 'range') ? Math.ceil(S(d, 'range').max / m.cell) + 1 : 12);   // no zones: as far as it sees
+    if (!has(d, 'homeView') || S(d, 'homeView') === 'full') return m.rows;
+    let r = 0;
+    (d.zones || []).forEach((z) => { if (z.kind === 'edge') return; z.cells.forEach((c) => { r = Math.max(r, +c.split(',')[1]); }); });
+    (d.stickers || []).forEach((s) => { r = Math.max(r, Math.ceil(s.y + 1)); });
+    d.phys.people.forEach((p) => { r = Math.max(r, Math.ceil(p.y / m.cell) + 1); });
+    return Math.min(m.rows, Math.max(8, r + 1));
   }
-  // signed distance from a point to a rounded rectangle (px); negative inside
-  function sdBox(x, y, b, R) {
-    const cx = b.x + b.w / 2, cy = b.y + b.h / 2, qx = Math.abs(x - cx) - (b.w / 2 - R), qy = Math.abs(y - cy) - (b.h / 2 - R);
-    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - R;
-  }
-  // a place in pixels: one round shape for a full rectangle, round cells for an odd shape; plus how much each dot belongs to it
-  function placeShape(r) {
-    const px = (q) => ({ x: rpx(q.u) + 3, y: rpy(q.v) + 3, w: q.w * RM.w - 6, h: q.h * RM.h - 6 });
-    const parts = r.full ? [px(r.box)] : r.cells.map(px), box = px(r.box);
-    const feather = Math.min(30, Math.min(...parts.map((b) => Math.min(b.w, b.h))) * .4);
-    const weights = GRID.pts.map((d) => {
-      const sd = Math.min(...parts.map((b) => sdBox(d.x, d.y, b, Math.min(b.w, b.h) * .5)));
-      const w = Math.min(1, Math.max(0, (6 - sd) / feather)); return w * w * (3 - 2 * w);
+  function drawMap(cv, d, t, dt) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, m = room(d), st = d.st, off = !d.online;
+    const A = ANIM.get(d.id) || (ANIM.set(d.id, { people: new Map(), drawn: false }), ANIM.get(d.id));
+    const shown = off ? [] : st.targets;
+    const leaving = !!(st.occ && st.emptyAt);
+    shown.forEach((p) => { if (!A.people.has(p.id)) A.people.set(p.id, { x: p.x, y: p.y, a: A.drawn ? 0 : 1, still: 0 }); });
+    const people = [];
+    A.people.forEach((q, id) => {
+      const p = shown.find((x) => x.id === id), ta = p ? (leaving ? 0.4 : 1) : 0;
+      if (p) { const k = reduce ? 1 : 1 - Math.exp(-dt / 0.6); q.x += (p.x - q.x) * k; q.y += (p.y - q.y) * k; q.fall = p.fall; }
+      q.a = smooth(q.a, ta, dt, ta ? 0.3 : 0.6); q.still = p && p.move === 'still' && !reduce ? 1 : 0;
+      if (!p && q.a < 0.02) { A.people.delete(id); return; }
+      people.push({ x: q.x / m.cell, y: q.y / m.cell, a: q.a, still: q.still, fall: q.fall });
     });
-    return { box, weights };
-  }
-  // what the picture should show for this device right now
-  function scene(d) {
-    const st = d.st, off = !d.online, leaving = !!(st.occ && st.emptyAt), here = !off && st.occ;
-    const known = has(d, 'zones') || has(d, 'distance');                   // can the sensor tell where?
-    const u = has(d, 'zones') ? st.x / COLS : 0.5, v = known ? st.y / ROWS : 0.5;
-    return { off, empty: !off && !st.occ, leaving, here, known, u: Math.min(.95, Math.max(.05, u)), v: Math.min(.95, Math.max(.05, v)),
-      act: st.move === 'still' ? 'still' : st.move === 'small' ? 'small' : 'walk', zone: here && !leaving && has(d, 'zones') ? st.zone : null };
-  }
-  function drawRadar(cv, d, t, dt) {
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const W2 = Math.round(cv.clientWidth * (window.devicePixelRatio || 1)), H2 = Math.round(W2 * RH / RW);
-    if (!W2) return;
-    if (cv.width !== W2 || cv.height !== H2) { cv.width = W2; cv.height = H2; }
-    const c = cv.getContext('2d'), k = W2 / RW;
-    const A = ANIM.get(d.id) || (ANIM.set(d.id, { people: [], zk: {}, dots: new Float32Array(GRID.pts.length), shapes: new Map(), frozen: t, drawn: false }), ANIM.get(d.id));
-    const sc = scene(d);
-    if (!sc.off) A.frozen = t; const T = A.frozen;
-    // the person (one per device for now; the code keeps a list so FP2-type sensors can show several)
-    let p = A.people[0];
-    // someone appears: the patch grows from small and one soft ring of light spreads out (not on the first frame of the page)
-    if (sc.here && !p) { p = { u: sc.u, v: sc.v, a: 0, sp: 0, still: 0, grow: A.drawn ? 0.45 : 1, loose: 0, born: A.drawn && !reduce ? t : -9, moving: false }; A.people[0] = p; }
-    if (p) {
-      p.ta = sc.here ? 1 : 0;
-      let tu = sc.u, tv = sc.v;
-      if (sc.here && sc.act === 'small' && !reduce) { tu += Math.sin(t / 1.6) * 0.008; tv += Math.cos(t / 2.1) * 0.006; }
-      if (!sc.off && sc.here && !sc.leaving) {
-        // walking: speeds up and slows down smoothly (no jump at the start, no snap at the end)
-        const du = tu - p.u, dv = tv - p.v, dist = Math.hypot(du, dv);
-        p.sp = smooth(p.sp, 0.16 * Math.min(1, dist / 0.1 + 0.1), dt, 0.4);
-        const step = Math.min(dist, p.sp * dt); if (dist > 1e-4) { p.u += du / dist * step; p.v += dv / dist * step; }
-        p.moving = dist > 0.012 && sc.act !== 'small';
-      } else p.moving = false;
-      p.still = smooth(p.still, !p.moving && sc.act === 'still' && !sc.leaving && sc.here ? 1 : 0, dt, 1.2);   // the breath fades in
-      p.grow = smooth(p.grow, 1, dt, 0.35);
-      p.loose = smooth(p.loose, sc.leaving || !p.ta ? 1 : 0, dt, sc.leaving ? 1.6 : 0.5);                    // unsure: wider and fainter
-      p.a = smooth(p.a, p.ta * (sc.leaving ? 0.4 : 1), dt, p.ta ? 0.35 : 0.7);
-      if (p.a < 0.01 && !p.ta) { A.people = []; p = null; }
-    }
     A.drawn = true;
-    // places: shapes are cached per painted layout
-    const Z = has(d, 'zones') ? d.zones.map((z) => ({ z, r: zoneRects(z) })).filter((x) => x.r) : [];
-    const lit = [];
-    const places = Z.map(({ z, r }) => {
-      const key = z.cells.slice().sort().join(';'); let s = A.shapes.get(key); if (!s) { s = placeShape(r); A.shapes.set(key, s); }
-      const inside = p && p.ta && !sc.leaving && z.cells.includes(cellOf(p.u * COLS, p.v * ROWS));   // lit when the person is really there
-      const kz = A.zk[z.name] = smooth(A.zk[z.name] || 0, inside ? 1 : 0, dt, inside ? 0.45 : 0.7);
-      if (sc.zone === z.name) lit.push(z.name);
-      return { z, s, kz };
+    // zone counts (lit zones show “Sofa · 1”)
+    const occ = {}; (d.zones || []).forEach((z, i) => { const c = (st.zs[z.n] || {}).c; if (c && !off && (z.kind || 'zone') === 'zone') occ[i] = c; });
+    const dist = !has(d, 'zones') && has(d, 'distance') && st.occ && st.targets[0] ? st.targets[0].y : null;
+    M().draw(cv, Object.assign({}, m, has(d, 'zones') ? {} : { zones: [], stickers: [] }), {
+      t: reduce ? 0 : t, r1: viewRows(d), occ, off,
+      people: has(d, 'zones') || has(d, 'people') ? people : [],
+      distance: dist, glow: !has(d, 'zones') && !has(d, 'distance') && st.occ ? (leaving ? 0.4 : 1) : 0,
     });
-
-    c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, RW, RH);
-    const off = sc.off, sigma = (sc.known ? PITCH * 2.1 : PITCH * 4.2), P = p && p.a > .01 ? [p] : [];
-    // soft light under the person
-    if (!off) P.forEach((q) => { const x = rpx(q.u), y = rpy(q.v), r = sigma * 3.2, g = c.createRadialGradient(x, y, 0, x, y, r);
-      [[0, .16], [.3, .1], [.55, .045], [.8, .012], [1, 0]].forEach(([s, a]) => g.addColorStop(s, `rgba(10,132,255,${(a * q.a).toFixed(4)})`)); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); });
-    const scanY = RM.y + ((T / 7.5) % 1.25) * RM.h, scanOn = !off && !reduce;
-    const breath = (q) => (reduce ? 0 : q.still * (1 - Math.cos(T * TAU / 5.5)) / 2);
-    const rings = P.filter((q) => t - q.born < 1.8).map((q) => { const e = (t - q.born) / 1.8; return { x: rpx(q.u), y: rpy(q.v), R: 8 + 92 * (1 - Math.pow(1 - e, 3)), a: .42 * Math.pow(1 - e, 1.6) }; });
-    c.font = FONT;
-    const labels = places.map(({ z, s: sh }) => { const kRow = Math.round((sh.box.y + 14 - GRID.oy) / PITCH - .5), y = GRID.oy + (kRow + .5) * PITCH, x = sh.box.x + 6;
-      return { z, x, y, x0: x - 3, x1: x + c.measureText(z.name).width + 3, y0: y - PITCH * .75, y1: y + PITCH * .75 }; });
-    GRID.pts.forEach((pt, i) => {
-      let target = 0;
-      P.forEach((q) => { const br = breath(q), s = sigma * q.grow * (1 + .1 * br + .45 * q.loose), dx = pt.x - rpx(q.u), dy = pt.y - rpy(q.v); target = Math.max(target, q.a * (.9 + .1 * br) * Math.exp(-(dx * dx + dy * dy) / (2 * s * s))); });
-      rings.forEach((g) => { const dd = Math.hypot(pt.x - g.x, pt.y - g.y) - g.R; target = Math.max(target, g.a * Math.exp(-(dd * dd) / (2 * 7 * 7))); });
-      if (off) target = 0;
-      const v = A.dots[i] = target > A.dots[i] ? smooth(A.dots[i], target, dt, .12) : smooth(A.dots[i], target, dt, .55);
-      let base = .085;
-      if (scanOn) base += .07 * Math.exp(-((pt.y - scanY) ** 2) / (2 * 9 * 9));
-      let pw = 0, pk = 0;
-      places.forEach((pl) => { const w = pl.s.weights[i]; if (w > pw) { pw = w; pk = pl.kz; } });
-      if (pw) base += (off ? .04 : .16 + .22 * pk) * pw;
-      const under = labels.some((L) => pt.x > L.x0 && pt.x < L.x1 && pt.y > L.y0 && pt.y < L.y1);
-      const I = Math.min(under ? .28 : 1, v), a = off ? base * .55 : Math.min(1, base + .9 * I);   // under a name the light stays soft, so the word reads
-      let col;
-      if (I < .04 || off) {
-        const m = !off && pw ? pw * .95 * pk : 0;   // a place: white, turning blue while someone is in it
-        col = `rgba(${Math.round(255 - 245 * m)},${Math.round(255 - 123 * m)},255,${a.toFixed(3)})`;
-      } else { const w = Math.max(0, (I - .55) / .45); col = `rgba(${Math.round(10 + 245 * w)},${Math.round(132 + 123 * w)},255,${a.toFixed(3)})`; }
-      const r = PITCH * .1 + PITCH * .26 * I, rp = pw && I < .04 ? r * (1 + .6 * pw) : r;
-      c.fillStyle = col; c.beginPath(); c.arc(pt.x, pt.y, rp, 0, TAU); c.fill();
-    });
-    // names: between two dot rows at the top left of the place, never covering a dot
-    c.font = FONT; c.textBaseline = 'middle';
-    labels.forEach((L, j) => { c.fillStyle = `rgba(255,255,255,${(off ? .35 : .62 + .38 * places[j].kz).toFixed(3)})`; c.fillText(L.z.name, L.x, L.y + .5); });
-    // for checks / screen readers: who is shown and which place is lit
-    const st = `${p && p.ta ? (sc.leaving ? 'leaving' : 'here') : 'none'}|${lit.join(',')}`;
-    if (cv.dataset.state !== st) cv.dataset.state = st;
-    const shown = places.filter((q) => q.kz > .5).map((q) => q.z.name).join(',');   // which place looks lit right now
-    if (cv.dataset.shown !== shown) cv.dataset.shown = shown;
+    const s = `${st.occ ? (leaving ? 'leaving' : 'here') : 'none'}|${people.filter((p) => p.a > 0.5).length}|${Object.keys(occ).map((i) => d.zones[i].name).join(',')}`;
+    if (cv.dataset.state !== s) cv.dataset.state = s;
   }
   function frame(now) {
     const t = now / 1000, dt = Math.min(0.05, lastT ? t - lastT : 0.016); lastT = t;
-    const cvs = [...document.querySelectorAll('.pr-radar canvas[data-id]')];
-    if (!cvs.length) { raf = 0; lastT = 0; return; }   // nothing on screen: sleep
-    cvs.forEach((cv) => { const d = Store.device(cv.dataset.id); if (d) drawRadar(cv, d, t, dt); });
+    const cvs = [...document.querySelectorAll('.pr-map canvas[data-id]')];
+    if (!cvs.length) { raf = 0; lastT = 0; return; }
+    cvs.forEach((cv) => { const d = Store.device(cv.dataset.id); if (d) drawMap(cv, d, t, dt); });
     raf = requestAnimationFrame(frame);
   }
   function afterRender() { if (!raf) raf = requestAnimationFrame(frame); }
 
+  /* ---------- Device page ---------- */
+  const zoneWord = (d, z) => { const c = (d.st.zs[z.n] || {}).c || 0; return !d.online ? '—' : c > 1 ? `${c} people` : c ? 'Someone' : 'Empty'; };
   function page(d) {
-    const st = d.st;
-    let h = '';
+    const st = d.st; let h = '';
     if (!d.online) h += Kit.banner('ban-off', 'danger', 'bolt-crossed', `<b>Offline</b> · No report since ${when(st.lastSeen)}`);
+    if (d.online && st.fall) h += Kit.banner('ban-fall', 'danger', 'round-info', `<b>Someone fell${st.fall.z ? ' at the ' + esc(st.fall.z.toLowerCase()) : ''}</b> · ${when(st.fall.t)} · check on them`);
     if (has(d, 'battery') && d.battery <= 20) h += Kit.banner('ban-batt', 'warn', 'battery', `<b>Battery low · ${d.battery} %</b>`);
     if (has(d, 'mode') && S(d, 'mode') === 'off') h += Kit.banner('ban-mode', 'info', 'round-info', '<b>Radar is off</b> · Only movement is seen — a still person looks like an empty room');
-    h += `<div class="pad" data-key="scene"><div class="pr-radar" role="img" aria-label="${esc(word(d) + (subText(d) ? ' · ' + subText(d) : ''))}"><canvas data-keep data-id="${esc(d.id)}"></canvas></div></div>`;
-    h += Kit.readout(word(d), tone(d), subText(d), st.autoLight || (has(d, 'relay') && st.relay) ? 'Light on' : '');
+    if (has(d, 'detectMode') && S(d, 'detectMode') === 'fall' && room(d).mount !== 'ceiling') h += Kit.banner('ban-fallmount', 'info', 'round-info', '<b>Falls are seen only from the ceiling</b> · Change How it is mounted in Settings');
+    if (has(d, 'areas') && !d.setupDone) h += `<div class="list" data-key="setup" style="margin-top:20px"><button class="cell" data-action="pr-setup"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room</span><span class="cell-sub" style="display:block">3 short steps so it sees only real people</span></span>${icon('chevron-right', 'chev')}</button></div>`;
+    h += `<div class="pad" data-key="scene"><div class="pr-map" role="img" aria-label="${esc(word(d) + (subText(d) ? ' · ' + subText(d) : ''))}" data-action="pr-maptap"><canvas data-keep data-id="${esc(d.id)}"></canvas></div></div>`;
+    h += Kit.readout(word(d), tone(d), subText(d), has(d, 'relay') && st.relay ? 'Light on' : '');
+    if (d.online && st.fall) h += `<div class="pad" data-key="fallok" style="margin-top:20px"><button class="btn btn-opposite btn-block" data-action="pr-fallok">They are OK</button></div>`;
+    // zones: one card each — the name and who is there; tap = that zone's day
+    const Z = has(d, 'zones') ? zonesOf(d) : [];
+    if (Z.length) h += `<div class="pad info-grid pr-zgrid" data-key="zones" style="margin-top:24px">${Z.map((z, i) => `<button class="info-card pr-zcard${Z.length % 2 && i === Z.length - 1 ? ' wide' : ''}" data-action="pr-zone" data-n="${z.n}"><span><i class="pr-zdot" style="background:${M().rgba(z.color || 'blue', 1)}"></i>${esc(z.name)}</span><b data-num>${esc(zoneWord(d, z))}</b></button>`).join('')}</div>`;
     h += Kit.cards([
       has(d, 'light') && ['Light', st.lux < 30 ? 'Dark' : st.lux < 200 ? 'Dim' : 'Bright'],
+      asleep(d) && ['Breathing', `${breath()} a minute`, { count: true }],
       has(d, 'relay') && ['Ceiling light', st.relay ? 'On' : 'Off'],
       has(d, 'climate') && ['Temperature', `${st.t.toFixed(1)} °C`, { count: true }],
       has(d, 'climate') && ['Humidity', `${Math.round(st.h)} %`, { count: true }],
       has(d, 'battery') && ['Battery', `${d.battery} %`, { wide: true, icon: 'battery', count: true }],
-    ]);
-    if (has(d, 'zones')) h += Kit.actionRows('rows', [['pr-zones', 'Places in the room', d.zones.length ? `${d.zones.map((z) => z.name).join(', ')} · tap to change` : 'Paint where the sofa or desk is']]);
-    if (has(d, 'history')) {
-      const t0 = new Date(); t0.setHours(0, 0, 0, 0); const day = 86400000, now = Date.now(), pct = (t) => ((Math.max(t0.getTime(), t) - t0.getTime()) / day) * 100;
-      h += `<div class="pad" data-key="strip" style="margin-top:24px"><div class="info-card wide sm-level pr-strip-card"><span>Occupied today · ${Kit.dur(st.today.reduce((s, [a, b]) => s + ((b || now) - Math.max(a, t0.getTime())), 0) / 1000)}</span>
-        <div class="ct-strip"><div class="bar">${st.today.map(([a, b]) => `<i style="left:${pct(a).toFixed(2)}%;width:max(3px,${(pct(b || now) - pct(a)).toFixed(2)}%)"></i>`).join('')}<b style="left:${pct(now).toFixed(2)}%"></b></div><div class="axis"><span>0:00</span><span>12:00</span><span>24:00</span></div></div></div></div>`;
-    }
+    ], 'info', 24);
+    if (has(d, 'zones')) h += Kit.actionRows('rows', [['pr-zones', 'Zones and furniture', Z.length ? `${Z.length} zone${Z.length > 1 ? 's' : ''}${(d.stickers || []).length ? ` · ${d.stickers.length} piece${d.stickers.length > 1 ? 's' : ''} of furniture` : ''}` : 'Draw where the sofa or desk is']]);
+    if (has(d, 'history')) h += strip('strip', 'Occupied today', st.today);
     return h + '<div style="height:28px"></div>';
+  }
+  const breath = () => 13 + Math.round((Math.sin(Date.now() / 20000) + 1) * 1.5);
+  function strip(key, label, ranges) {
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0); const day = 86400000, now = Date.now(), pct = (t) => ((Math.max(t0.getTime(), t) - t0.getTime()) / day) * 100;
+    const R = ranges.filter(([a, b]) => (b || now) > t0.getTime());
+    return `<div class="pad" data-key="${key}" style="margin-top:24px"><div class="info-card wide sm-level pr-strip-card"><span>${esc(label)} · ${Kit.dur(R.reduce((s, [a, b]) => s + ((b || now) - Math.max(a, t0.getTime())), 0) / 1000)}</span>
+      <div class="ct-strip"><div class="bar">${R.map(([a, b]) => `<i style="left:${pct(a).toFixed(2)}%;width:max(3px,${(pct(b || now) - pct(a)).toFixed(2)}%)"></i>`).join('')}<b style="left:${pct(now).toFixed(2)}%"></b></div><div class="axis"><span>0:00</span><span>12:00</span><span>24:00</span></div></div></div></div>`;
   }
   function live(d, root) { UI.setNum(root.querySelector('[data-live="sub"]'), subText(d)); }
 
-  /* ---------- Places in the room: its own pages (places.html) — list + one page per place ---------- */
-  const MAX_PLACES = 10;   // FP1 keeps up to 10 regions
-  const openPlaces = (d, from) => UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=${from}`);
+  // one zone's day (tap a zone card or the zone on the map)
+  function zoneSheet(d, n) {
+    const z = zonesOf(d).find((q) => q.n === +n); if (!z) return;
+    UI.sheet({
+      title: z.name,
+      render: () => {
+        const s = d.st.zs[z.n] || { c: 0, since: Date.now(), today: [] };
+        return `<div class="info-grid">${[['Now', zoneWord(d, z)], [s.c ? 'For' : 'Empty for', Kit.dur((Date.now() - s.since) / 1000)]].map(([a, b]) => `<div class="info-card"><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>`
+          + strip('zstrip', 'Someone here today', s.today).replace('class="pad"', 'class=""')
+          + `<div class="list" style="margin-top:20px"><button class="cell" data-action="pr-zedit" data-n="${z.n}"><span class="cell-main cell-title">Change this zone</span>${icon('chevron-right', 'chev')}</button></div>`;
+      },
+    });
+  }
+  const openPlaces = (d, from, extra = '') => UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=${from}${extra}`);
+  function bindPage(d, ctx) {
+    UI.on({
+      'pr-zones': () => openPlaces(d, 'device'),
+      'pr-setup': () => openPlaces(d, 'device', '&guide=1'),
+      'pr-zone': ({ n }) => zoneSheet(d, n),
+      'pr-zedit': ({ n }) => { UI.closeSheet(); openPlaces(d, 'device', `&z=${n}`); },
+      'pr-fallok': () => { d.st.fall = null; d.phys.people.forEach((p) => { p.fall = false; }); Kit.logEv(d, 'fallok'); Store.save(); ctx.render(); },
+      'pr-maptap': (a, el, e) => {   // tap a zone on the map = its day
+        if (!has(d, 'zones') || !e) return; const cv = el.querySelector('canvas'), r = cv.getBoundingClientRect(), m = room(d), px = r.width / m.cols;
+        const k = `${Math.floor((e.clientX - r.left) / px) + 1},${Math.floor((e.clientY - r.top) / px) + 1}`, z = zonesOf(d).find((q) => q.cells.includes(k));
+        if (z) zoneSheet(d, z.n);
+      },
+    });
+  }
+
+  /* ---------- Settings ---------- */
+  // How it is mounted: four pictures of what it sees from there (the same wedge the map shades)
+  function mountPic(at) {
+    const W = 120, H = 84, cx = at === 'left' ? 6 : at === 'right' ? W - 6 : W / 2, cy = at === 'ceiling' ? H / 2 : 6;
+    const R = at === 'ceiling' ? 28 : 74, a0 = at === 'left' ? 0 : at === 'right' ? 90 : 30, a1 = at === 'left' ? 90 : at === 'right' ? 180 : 150;
+    const P = (a) => `${(cx + R * Math.cos(a * Math.PI / 180)).toFixed(1)} ${(cy + R * Math.sin(a * Math.PI / 180)).toFixed(1)}`;
+    const view = at === 'ceiling' ? `<circle cx="${cx}" cy="${cy}" r="${R}" class="pr-mp-view"/>` : `<path d="M${cx} ${cy} L${P(a0)} A${R} ${R} 0 0 1 ${P(a1)} Z" class="pr-mp-view"/>`;
+    return `<svg viewBox="0 0 ${W} ${H}" class="pr-mp" aria-hidden="true"><rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="10" class="pr-mp-room"/>${view}<rect x="${cx - 6}" y="${cy - 3}" width="12" height="6" rx="3" class="pr-mp-dev"/></svg>`;
+  }
+  function mountHTML(v) {
+    const hs = v.at === 'ceiling' ? [[2.6, '2.6 m'], [2.8, '2.8 m'], [3, '3 m']] : [[1.5, '1.5 m'], [1.8, '1.8 m'], [2, '2 m']];
+    return `<div class="pr-mounts">${MOUNTS.map(([k, l, s]) => `<button class="pr-mount" data-action="pr-mount" data-v="${k}" aria-pressed="${v.at === k}">${mountPic(k)}<span class="pr-mount-t">${esc(l)}</span><span class="pr-mount-s">${esc(s)}</span></button>`).join('')}</div>
+      <div class="list-header" style="margin-top:24px">${v.at === 'ceiling' ? 'Ceiling height' : 'Height from the floor'}</div>
+      <div class="segmented" role="tablist">${hs.map(([x, l]) => `<button class="${v.h === x ? 'on' : ''}" aria-selected="${v.h === x}" data-action="pr-mh" data-v="${x}">${l}</button>`).join('')}</div>`;
+  }
+  function bindMount(d, commit) {
+    UI.on({
+      'pr-mount': ({ v }) => { const m = S(d, 'mount'); m.at = v; m.h = v === 'ceiling' ? 2.8 : 1.8; if (v === 'ceiling' && has(d, 'detectMode') && S(d, 'detectMode') === 'zones') d.settings.detectMode = 'fall'; commit(); },
+      'pr-mh': ({ v }) => { S(d, 'mount').h = +v; commit(); },
+    });
+  }
   function openIgnore(d, ctx) {
     const s = UI.sheet({
       title: 'Parts not to watch', sub: 'Tap a strip of the room where a fan or a curtain moves — the radar will ignore it (a person there won’t be seen either)',
-      render: () => `<div class="pad"><div class="pr-room">${plan(d, { strips: true })}</div><div class="list-footer" style="padding-left:4px;padding-right:4px">Tap a strip to stop watching it, tap it again to watch it again.${has(d, 'range') ? ` Strips past ${S(d, 'range').max} m are out of range — change it in Detection range.` : ''}</div></div>`,
+      render: () => `<div class="pr-strips">${S(d, 'ignore').map((on, r) => { const R = has(d, 'range') ? S(d, 'range') : { min: 0, max: 7 }, out = r + 1 <= R.min || r >= R.max;
+        return `<button class="pr-stripbtn ${out ? 'out' : on ? 'on' : ''}" ${out ? 'disabled' : `data-action="pr-band" data-i="${r}"`}><span>${r}–${r + 1} m</span><b>${out ? 'Out of range' : on ? 'Not watched' : 'Watched'}</b></button>`; }).join('')}</div>`,
     });
     UI.on({ 'pr-band': ({ i }) => { S(d, 'ignore')[+i] = !S(d, 'ignore')[+i]; Store.save(); ctx.render(); s.refresh(); } });
   }
-  function bindPage(d) { UI.on({ 'pr-zones': () => openPlaces(d, 'device') }); }
-  const settings = (d) => Kit.settingsHTML(F, GROUPS, d, { foot: { Detection: 'Stored in the sensor.', 'Zones & areas': 'Shown on the room on the device page.' } });
-  const EV = { in: (e) => `Someone came in${e.z ? ' · ' + e.z : ''}`, out: 'Room empty', zone: (e) => `Moved to the ${e.z.toLowerCase()}`, relay: (e) => `Light ${e.on ? 'on' : 'off'}`, learned: 'Learned the empty room', offline: 'Stopped answering' };
+  const settings = (d) => Kit.settingsHTML(F, GROUPS, d, { foot: { Detection: 'Stored in the sensor.' } });
+  const EV = { in: (e) => `Someone came in${e.z ? ' · ' + e.z : ''}`, out: 'Room empty', zin: (e) => `Someone at the ${e.z.toLowerCase()}`, zout: (e) => `${e.z} empty`, fall: (e) => `Someone fell${e.z ? ' at the ' + e.z.toLowerCase() : ''}`, fallok: 'Marked as OK', relay: (e) => `Light ${e.on ? 'on' : 'off'}`, learned: 'Learned the empty room', offline: 'Stopped answering', cleared: 'Map cleared' };
   function bindSettings(d, ctx) {
-    Kit.bindSettings(F, d, ctx, { learn: () => { d.st.learnUntil = Date.now() + 8000; Store.save(); ctx.render(); UI.toast('Leave the room — learning for a moment'); } });
+    Kit.bindSettings(F, d, ctx, {
+      learn: () => { d.st.learnUntil = Date.now() + 8000; Store.save(); ctx.render(); UI.toast('Leave the room — learning for a moment'); },
+      clearAll: () => { Object.assign(d.st, { targets: [], tkey: '', emptyAt: Date.now() - 1 }); d.phys.people = []; Kit.logEv(d, 'cleared'); tick(d); Store.save(); ctx.render(); UI.toast('The map is clear'); },
+    });
     UI.on({ 'pr-zones': () => openPlaces(d, 'settings'), 'pr-ignore': () => openIgnore(d, ctx), 'rs-history': () => Kit.historySheet(d, EV, 'When the room was occupied') });
   }
   const about = (d) => [['Room', word(d)], ...(has(d, 'zones') && d.st.zone ? [['Place', d.st.zone]] : [])];
 
-  /* The prototype's room is the user's own places: one button per place (plus the middle), how the person moves,
-     someone coming in through the door, a walk around every place. Out of range / ignored strips say so. */
-  const marked = (d) => d.zones.map((z, i) => ({ z, i })).filter(({ z }) => z.cells.length && !z.draft);   // places that have squares
-  function spotOf(z) {   // where a person stands for a place: its middle (or, for an odd shape, the square nearest the middle)
-    if (!z.cells.length) return MIDDLE;
-    const pts = z.cells.map((c) => c.split(',').map(Number).map((n) => n - .5)), mx = pts.reduce((q, p) => q + p[0], 0) / pts.length, my = pts.reduce((q, p) => q + p[1], 0) / pts.length;
-    if (z.cells.includes(cellOf(mx, my + .01))) return [mx, my + .01];
-    return pts.reduce((m, p) => (Math.hypot(p[0] - mx, p[1] - my) < Math.hypot(m[0] - mx, m[1] - my) ? p : m));
-  }
-  const placeAt = (d, x, y) => (d.zones.find((z) => z.cells.includes(cellOf(x, y))) || {}).name || null;   // the real room, whatever the sensor knows
-  const MIDDLE = [2.0, 3.5];
-  const entrance = (d) => { const z = d.zones.find((q) => /door|entr/i.test(q.name)); return z ? spotOf(z) : [2.0, 6.5]; };
-  function outOfSight(d, y) {
-    const R = reach(d);
-    if (y < R.min || y > R.max) return 'is outside the detection range — the sensor can’t see them there';
-    if (has(d, 'ignore') && S(d, 'ignore')[Math.min(ROWS - 1, Math.floor(y))]) return 'is in a part the sensor doesn’t watch';
-    return '';
-  }
-  let walkT = 0;
+  /* ---------- Prototype panel: the real room — people come and go, walk to a zone, fall; a fan fools the radar ---------- */
+  let walkT = {};
   function protoPanel(d) {
-    const P = d.phys, at = P.here ? placeAt(d, P.x, P.y) : null;
-    const MV = [['still', 'Sitting still'], ['small', 'A little'], ['large', 'Walking']];
-    const status = P.here ? `a person ${({ large: 'walking', small: 'moving a little', still: 'sitting still' })[P.move]} ${at ? 'at the ' + at.toLowerCase() : 'in the room'}` : 'nobody';
+    const P = d.phys.people, Z = (d.zones || []).filter((z) => z.cells.length && (z.kind || 'zone') !== 'edge');
+    const MV = [['still', 'Still'], ['small', 'A little'], ['large', 'Walking']], max = presetOf(d).people || 1;
+    const placeOf = (p) => { const z = zoneAt(d, p.x, p.y); return z ? z.name : 'the room'; };
     return Kit.protoHead('Presence sensor prototype', '9. Presence_Sensor_Interface.html', PRESETS, d) + `
-      <h3>The room · <span style="font-weight:400">${esc(status)}${P.fan ? ' · fan on' : ''}</span></h3>
-      <div class="pp-row">${Kit.ppBtn('pp-in', P.here ? '🚶 Walks around' : '🚶 Someone comes in')}${P.here ? Kit.ppBtn('pp-leave', '👋 Leaves the room') : ''}</div>
-      <h3>Goes to</h3>
-      <div class="pp-seg pp-wrap">${marked(d).map(({ z, i }) => `<button class="${P.here && at === z.name ? 'on' : ''}" data-action="pp-go" data-i="${i}">${esc(z.name)}</button>`).join('')}<button class="${P.here && !at ? 'on' : ''}" data-action="pp-go" data-i="-1">Middle</button></div>
-      ${P.here ? `<h3>Moves</h3><div class="pp-seg">${MV.map(([k, l]) => `<button class="${P.move === k ? 'on' : ''}" data-action="pp-move" data-m="${k}">${l}</button>`).join('')}</div>` : ''}
+      <h3>The room · <span style="font-weight:400">${P.length ? P.length + (P.length > 1 ? ' people' : ' person') : 'nobody'}${d.phys.fan ? ' · fan on' : ''}</span></h3>
+      <div class="pp-row">${Kit.ppBtn('pp-in', '🚶 Someone comes in', P.length < max)}${Kit.ppBtn('pp-walk', '🔁 Everyone walks around', P.length > 0)}</div>
+      ${P.map((p, i) => `<div class="pp-group">Person ${i + 1} · ${esc(placeOf(p))}${p.fall ? ' · fell' : ''}</div>
+        <div class="pp-seg pp-wrap">${Z.map((z) => `<button class="${zoneAt(d, p.x, p.y) === z ? 'on' : ''}" data-action="pp-go" data-p="${p.id}" data-n="${z.n}">${esc(z.name)}</button>`).join('')}</div>
+        <div class="pp-seg">${MV.map(([k, l]) => `<button class="${p.move === k ? 'on' : ''}" data-action="pp-move" data-p="${p.id}" data-m="${k}">${l}</button>`).join('')}</div>
+        <div class="pp-row">${Kit.ppBtn('pp-leave', '👋 Leaves')}${Kit.ppBtn('pp-fall', '🆘 Falls down', has(d, 'detectMode') && !p.fall)}</div>`.replace(/data-action="pp-(leave|fall)"/g, `data-action="pp-$1" data-p="${p.id}"`)).join('')}
       <h3>Around the sensor</h3>
-      <div class="pp-row">${Kit.ppBtn('pp-fan', P.fan ? '🌀 Fan off' : '🌀 Fan on (fools the radar)')}${Kit.ppBtn('pp-dark', d.st.lux < 30 ? '☀️ Daylight' : '🌙 Evening (dark)', has(d, 'light') || has(d, 'presenceLight'))}</div>
+      <div class="pp-row">${Kit.ppBtn('pp-fan', d.phys.fan ? '🌀 Fan off' : '🌀 Fan on (fools the radar)')}${Kit.ppBtn('pp-dark', d.st.lux < 30 ? '☀️ Daylight' : '🌙 Evening (dark)', has(d, 'light'))}</div>
       <div class="pp-row">${Kit.ppBtn('pp-batt', d.battery <= 20 ? '🔋 New battery' : '🔋 Battery low', has(d, 'battery'))}${Kit.ppBtn('pp-online', d.online ? '📴 Stops answering' : '📶 Answers again')}</div>` + Kit.protoFeatures(F, GROUPS, d);
   }
   function bindProto(d, ctx) {
-    const P = d.phys;
-    // a little script of steps [x, y, move, ms]; the room picture eases between them
-    const script = (steps, loop) => {
-      clearTimeout(walkT);
-      const run = (i) => { const [x, y, move, ms] = steps[i]; Object.assign(P, { here: true, x, y, move }); tick(d); Store.save(); ctx.render();
-        const n = i + 1 < steps.length ? i + 1 : loop ? 0 : -1; if (n >= 0) walkT = setTimeout(() => run(n), ms); };
+    const P = () => d.phys.people, per = (id) => P().find((p) => p.id === id);
+    const speed = 0.9;   // m/s
+    // a little script of steps [x, y, move]; each person walks on their own
+    const script = (p, steps, loop) => {
+      clearTimeout(walkT[p.id]);
+      const run = (i) => {
+        if (!per(p.id)) return;
+        const [x, y, move] = steps[i], ms = Math.round(Math.hypot(x - p.x, y - p.y) / speed * 1000);
+        Object.assign(p, { x, y, move: ms > 200 ? 'large' : move }); tick(d); Store.save(); ctx.render();
+        walkT[p.id] = setTimeout(() => { p.move = move; tick(d); Store.save(); ctx.render(); const n = i + 1 < steps.length ? i + 1 : loop ? 0 : -1; if (n >= 0) walkT[p.id] = setTimeout(() => run(n), loop ? 1500 : 0); }, ms + 200);
+      };
       run(0);
     };
-    const travel = (x, y) => Math.round(Math.hypot((x - P.x) / COLS, (y - P.y) / ROWS) / 0.16 * 1000) + 900;   // time the picture needs to get there
-    const goTo = ([x, y], settle) => { const first = !P.here; if (first) Object.assign(P, { x, y }); script([[x, y, first ? settle : 'large', first ? 0 : travel(x, y)], [x, y, settle, 0]]); };
-    const warn = (name, y) => { const w = outOfSight(d, y); return w ? `${name} ${w}` : ''; };
-    const stop = (f) => (a) => { clearTimeout(walkT); return f(a); };
+    const spots = () => (d.zones || []).filter((z) => z.cells.length && (z.kind || 'zone') === 'zone').map((z) => middleOf(d, z)).concat([middle(d)]);
+    const jitter = (q, k) => [q[0] + (k % 2 ? 0.35 : -0.35) * (k > 0), q[1] + (k > 1 ? 0.35 : 0)];
     Kit.bindProto(F, PRESETS, d, ctx, {
-      'pp-in': stop(() => {
-        if (!P.here) { const e = entrance(d); Object.assign(P, { x: e[0], y: e[1] }); script([[e[0], e[1], 'large', 2200], [MIDDLE[0], MIDDLE[1], 'large', travel(...MIDDLE) + 600], [MIDDLE[0], MIDDLE[1], 'small', 0]]); return warn('The door', e[1]); }
-        const spots = marked(d).map(({ z }) => spotOf(z)).concat([MIDDLE]); let x = P.x, y = P.y;
-        script(spots.map((q) => { const ms = Math.round(Math.hypot((q[0] - x) / COLS, (q[1] - y) / ROWS) / 0.16 * 1000) + 1600; x = q[0]; y = q[1]; return [q[0], q[1], 'large', ms]; }), true);
-      }),
-      'pp-go': stop(({ i }) => {
-        const z = d.zones[+i], q = z ? spotOf(z) : MIDDLE, settle = z && /door|entr/i.test(z.name) ? 'small' : 'still';
-        goTo(q, settle); return warn(z ? z.name : 'The middle', q[1]);
-      }),
-      'pp-move': stop(({ m }) => { P.move = m; }),
-      'pp-leave': stop(() => { P.here = false; return `The sensor waits ${has(d, 'timing') ? S(d, 'timing').leave : 30} s before saying “empty”`; }),
-      'pp-fan': () => { P.fan = !P.fan; if (P.fan && !P.here) return 'An empty room with a fan: the radar may think someone is here — “Parts not to watch” or Learn fixes it'; },
+      'pp-in': () => {
+        const e = entrance(d), id = 'p' + Date.now().toString(36), p = { id, x: e[0], y: e[1], move: 'large' }; P().push(p);
+        const free = spots().find((q) => !P().some((o) => o !== p && Math.hypot(o.x - q[0], o.y - q[1]) < 0.6)) || middle(d);
+        script(p, [[e[0], e[1], 'large'], [free[0], free[1], 'still']]);
+      },
+      'pp-walk': () => { const sp = spots(); P().forEach((p, k) => script(p, sp.map((q, i) => { const r = sp[(i + k) % sp.length]; return [...jitter(r, k), 'small']; }), true)); },
+      'pp-go': ({ p: id, n }) => { const p = per(id), z = (d.zones || []).find((q) => q.n === +n); if (!p || !z) return; const k = P().filter((o) => o !== p && zoneAt(d, o.x, o.y) === z).length, q = jitter(middleOf(d, z), k);
+        script(p, [[q[0], q[1], z.kind === 'door' ? 'small' : 'still']]);
+        if (z.kind === 'noise') return 'A person can walk into a “moves by itself” zone — the sensor keeps following them'; },
+      'pp-move': ({ p: id, m }) => { clearTimeout(walkT[id]); const p = per(id); if (p) p.move = m; },
+      'pp-leave': ({ p: id }) => { clearTimeout(walkT[id]); const p = per(id); if (!p) return; const e = entrance(d);
+        script(p, [[e[0], e[1], 'large']]); setTimeout(() => { d.phys.people = P().filter((o) => o.id !== id); tick(d); Store.save(); ctx.render(); }, Math.hypot(e[0] - p.x, e[1] - p.y) / speed * 1000 + 600);
+        if (P().length === 1) return `The sensor waits ${leaveDelay(d)} s before saying “empty”`; },
+      'pp-fall': ({ p: id }) => { clearTimeout(walkT[id]); const p = per(id); if (!p) return; p.fall = true; p.move = 'still';
+        if (!canFall(d)) return S(d, 'detectMode') !== 'fall' ? 'Turn on Falls in What to watch for to see falls' : 'Falls are seen only when the sensor is on the ceiling'; },
+      'pp-fan': () => { d.phys.fan = !d.phys.fan; if (d.phys.fan && !d.st.learned) return 'A fan near the window: the radar may think someone is there — mark it as “Moves by itself” or Learn the empty room'; },
       'pp-dark': () => { d.st.lux = d.st.lux < 30 ? 320 : 12; },
       'pp-batt': () => { d.battery = d.battery <= 20 ? 100 : 12; },
       'pp-online': () => { d.online = !d.online; if (!d.online) Kit.logEv(d, 'offline'); else d.st.lastSeen = Date.now(); },
-    }, null, tick);
+    }, (dd) => { dd.mapV = 0; dd.zones = []; applyDefaults(dd); }, tick);
   }
 
   return {
     label: 'Presence sensor', F, PRESETS, GROUPS, create, applyDefaults, defaultName: 'Presence sensor',
     icon: () => 'dev-presence', describe: (p) => `${p.manufacturer} · presence radar`,
     historyValue: (d) => (has(d, 'history') ? word(d) : null),
-    homeTiles, page, bindPage, live, afterRender, settings, bindSettings, about, tick, busy: (d) => d.st.occ || !!d.st.learnUntil,
+    homeTiles, scnTiles, zoneSig, page, bindPage, live, afterRender, settings, bindSettings, about, tick, busy: (d) => d.st.occ || !!d.st.learnUntil,
     protoPanel, bindProto,
-    places: { plan, NAMES, MAX: MAX_PLACES },
+    canFall, room, zonesOf, nextN, presetOf, mountHTML, bindMount, learnFan, NAMES, KIND_NAME, multi,
   };
 })();

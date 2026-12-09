@@ -32,9 +32,10 @@ const Store = (() => {
       leakSeed(),
       smokeSeed(),
       ...WAVE2.filter((t) => Devices[t[0]]).map(wave2Seed),
+      ...(Devices.presence ? [fp2Seed()] : []),
     ];
     devices.forEach((d) => { d.isNew = false; });
-    return { home: { name: 'My Home' }, rooms, devices, notifications: 8, curtainAdded: true, contactAdded: true, lightAdded: true, climateAdded: true, motionAdded: true, plugAdded: true, leakAdded: true, smokeAdded: true, wave2: Object.fromEntries(WAVE2.filter((t) => Devices[t[0]]).map((t) => [t[0], true])) };
+    return { home: { name: 'My Home' }, rooms, devices, notifications: 8, fp2Added: true, curtainAdded: true, contactAdded: true, lightAdded: true, climateAdded: true, motionAdded: true, plugAdded: true, leakAdded: true, smokeAdded: true, wave2: Object.fromEntries(WAVE2.filter((t) => Devices[t[0]]).map((t) => [t[0], true])) };
   }
   /** Example curtain: a track motor that is paired but not set up yet (shows the setup flow). */
   function curtainSeed() {
@@ -73,6 +74,8 @@ const Store = (() => {
     ['ir', 'zs06', 'Bedroom remote', 'r-bedroom', 'd-ir'],
     ['remote', 'tuya4', 'Living room switch', 'r-living', 'd-remote'],   // wireless switch: presses start scenarios (2026-12-04)
   ];
+  /** The Aqara FP2 (2026-12-07): the living room as a map — zones, furniture, two people. */
+  function fp2Seed() { const d = Devices.presence.create('fp2', { name: 'Living room FP2', roomId: 'r-living' }); d.id = 'd-fp2'; d.setupDone = true; return d; }
   function wave2Seed([type, preset, name, roomId, id]) { const d = Devices[type].create(preset, { name, roomId }); d.id = id; return d; }
   /** Existing data from before curtains existed: add the example curtain once (stays deleted if removed). */
   function ensureCurtain() {
@@ -109,6 +112,7 @@ const Store = (() => {
       const d = wave2Seed(t); d.isNew = true; if (!state.rooms.some((r) => r.id === d.roomId)) d.roomId = (state.rooms[0] || {}).id || null;
       state.devices.push(d); state.wave2 = Object.assign({}, state.wave2, { [t[0]]: true }); save();
     });
+    if (!ED && !state.fp2Added && Devices.presence) { if (!state.devices.some((x) => x.id === 'd-fp2')) { const d = fp2Seed(); d.isNew = true; if (!state.rooms.some((r) => r.id === d.roomId)) d.roomId = (state.rooms[0] || {}).id || null; state.devices.push(d); } state.fp2Added = true; save(); }
     // notifications: a real list (was only a count) — seeded once with a few everyday examples (Figma "Уведомления" 5412:21693)
     if (!Array.isArray(state.notes)) { state.notes = noteSeed(); save(); }
     // bring saved devices up to the current model (new settings get defaults, renamed values are mapped)

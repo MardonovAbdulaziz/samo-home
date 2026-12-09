@@ -222,7 +222,7 @@
   }
   /** role: 'trig' | 'cond' | 'cwhen'; x0 = an existing draft (edit) or null (new, then part says what) */
   function devSheet(role, id, ch, i, x0, part = 'ev') {
-    const d = Store.device(id), list = role === 'cond' ? SC.cap(d).st : SC.cap(d).ev;
+    const d = Store.device(id), list = role === 'cond' ? SC.cap(d, ch).st : SC.cap(d, ch).ev;
     const x1 = x0 || blank(role, d, ch, part), p0 = partOf(x1);
     const opKey = role === 'cond' ? 'op' : 'ev';
     const metrics = SC.metricsOf(d), tabs = p0.startsWith('m:') && metrics.length > 1;   // temperature AND humidity → one sheet, tabs on top

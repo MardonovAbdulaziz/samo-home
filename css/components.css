@@ -2240,3 +2240,54 @@ button, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-
 .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .sheet .banner.mo-need { margin-bottom: 20px; }   /* a state above the slider card, apart from it (proximity: separate block) */
+
+/* ---------- Presence map (Aqara FP2 study, 2026-12-07): device page + Zones and furniture ---------- */
+.pr-map { margin-top: 20px; }   /* 20 px under the navbar, like every device picture */
+.pr-map canvas, .pr-edit canvas { display: block; width: 100%; height: 343px; }   /* the height follows the room (JS) */
+.pr-edit canvas { cursor: crosshair; -webkit-user-select: none; user-select: none; }
+.pr-edit.furniture canvas { cursor: grab; }
+.pr-zcard { text-align: left; border: 0; color: var(--label-primary); font: inherit; -webkit-tap-highlight-color: transparent; transition: transform 160ms var(--ease-out); }
+.pr-zcard:active { transform: scale(.97); }
+.pr-zdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.pr-zdot.lg { width: 14px; height: 14px; margin: 0; vertical-align: middle; }
+.pr-zdot.lg[data-k="noise"], .pr-zdot.lg[data-k="edge"] { box-shadow: inset 0 0 0 1.5px var(--label-tertiary); background: repeating-linear-gradient(135deg, var(--label-tertiary) 0 1.5px, transparent 1.5px 4px) !important; }
+.pr-zdot.lg[data-k="door"] { background: none !important; box-shadow: inset 0 0 0 2px var(--green); }
+/* How it is mounted: 2 × 2 picture cards — the chosen one gets the blue ring */
+.pr-mounts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pr-mount { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; border: 0; border-radius: var(--radius-md); background: var(--fill-tertiary); color: var(--label-primary); text-align: left; box-shadow: inset 0 0 0 2px transparent; transition: box-shadow 200ms var(--ease-out), transform 160ms var(--ease-out); }
+.pr-mount:active { transform: scale(.97); }
+.pr-mount[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--primary); }
+.pr-mp { display: block; width: 100%; height: auto; margin-bottom: 8px; }
+.pr-mp-room { fill: var(--fill-quaternary); stroke: var(--separator); }
+.pr-mp-view { fill: var(--primary); fill-opacity: .24; }
+.pr-mp-dev { fill: var(--label-primary); }
+.pr-mount-t { font: var(--body-sm-accent); }
+.pr-mount-s { font: var(--body-xs); color: var(--label-secondary); }
+.pr-gap { margin-top: 32px; }
+.sheet .pr-mounts + .list-header { padding-left: 16px; }
+/* Set up the room: step, title, one goal line */
+.pr-step { padding: 8px calc(var(--screen-pad) + 4px) 20px; }
+.pr-step span { font: var(--body-sm-accent); color: var(--primary); }
+.pr-step h2 { margin: 4px 0 0; font: 700 28px/34px var(--font); letter-spacing: .36px; color: var(--label-primary); }
+.pr-step p { margin: 8px 0 0; font: var(--body-md); color: var(--label-secondary); }
+/* Furniture: the pieces to add (4 per row) and the tools for the chosen one */
+.pr-stks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pr-stk { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px 8px; border: 0; border-radius: var(--radius-md); background: var(--fill-tertiary); color: var(--label-secondary); font: var(--body-xs); transition: transform 160ms var(--ease-out); }
+.pr-stk:active { transform: scale(.95); }
+.pr-stk span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-tools { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.pr-tools-name { flex: 1; min-width: 0; font: var(--body-sm-accent); color: var(--label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-tools button { height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: var(--fill-tertiary); color: var(--label-primary); font: var(--body-sm-accent); }
+.pr-tools button.danger { color: var(--red); }
+.pr-tools button:disabled { color: var(--label-tertiary); }
+/* Ready-made rooms: 2 per row, a small map each */
+.pr-tpls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pr-tpl { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 12px; border: 0; border-radius: var(--radius-md); background: var(--fill-tertiary); color: var(--label-primary); font: var(--body-sm-accent); text-align: left; }
+.pr-tpl canvas { display: block; width: 100%; height: 120px; }
+.pr-tpl span { padding-left: 4px; }
+/* Parts not to watch: one strip per metre */
+.pr-strips { display: flex; flex-direction: column; gap: 6px; }
+.pr-stripbtn { display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--fill-tertiary); color: var(--label-primary); font: var(--body-md); }
+.pr-stripbtn b { font: var(--body-sm); color: var(--label-secondary); }
+.pr-stripbtn.on { background: transparent; box-shadow: inset 0 0 0 1.5px var(--label-quaternary); }
+.pr-stripbtn.out { opacity: 1; background: transparent; color: var(--label-tertiary); }
