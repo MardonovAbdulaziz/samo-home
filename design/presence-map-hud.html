@@ -174,6 +174,49 @@
     const y = H - M - 6, x0 = W / 2 - 60; c.fillStyle = `rgba(${CY},.5)`; for (let i = 0; i <= 24; i++) c.fillRect(x0 + i * 5, y - (i % 6 === 0 ? 6 : 3), 1, i % 6 === 0 ? 6 : 3);
   }
 
+  /* ============ C · Clean hologram — A without the clutter (user 2026-12-09) ============
+     kept: the tilted plane, the glowing room edge, furniture as its own glowing line drawing, targets with a light pillar
+     gone: HUD readouts, ruler, range arcs and rays, banners on leader lines, coordinates, the big crossing dots
+     new: one quiet radar wave from the sensor across the floor; a zone that has someone in it lights up and counts */
+  function cleanHolo(c, W, H, t, cam) {
+    const { pr } = cam;
+    const bg = c.createRadialGradient(W / 2, H * 0.6, 10, W / 2, H * 0.6, H); bg.addColorStop(0, '#0b1a40'); bg.addColorStop(1, '#03060f');
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    // the floor: a fine even weave of tiny dots, a little brighter towards you
+    for (let x = 0.0625; x < RW; x += 0.125) for (let y = 0.0625; y < RD; y += 0.125) {
+      const q = pr(x, y, 0); c.fillStyle = `rgba(${CY},${0.05 + 0.11 * (y / RD)})`; c.fillRect(q.x - 0.5, q.y - 0.5, 1, 1);
+    }
+    // the radar wave: a soft band leaving the sensor every 4 s, only inside what it sees
+    const wave = ((t / 4) % 1) * 8.5, sx = RW / 2;
+    for (let x = 0.0625; x < RW; x += 0.125) for (let y = 0.0625; y < RD; y += 0.125) {
+      const dx = x - sx, r = Math.hypot(dx, y), a = Math.atan2(y, dx) * 180 / Math.PI; if (a < 30 || a > 150) continue;
+      const k = Math.exp(-((r - wave) ** 2) / 0.06) * (1 - wave / 8.5); if (k < 0.04) continue;
+      const q = pr(x, y, 0); c.fillStyle = `rgba(${CY},${0.55 * k})`; c.fillRect(q.x - 0.75, q.y - 0.75, 1.5, 1.5);
+    }
+    c.save(); c.globalCompositeOperation = 'lighter';
+    glowPoly(c, [pr(0, 0, 0), pr(RW, 0, 0), pr(RW, RD, 0), pr(0, RD, 0)], `rgba(${CY},.7)`, 1.2, 8);
+    // zones: a thin edge and a soft wash; with someone in it the wash and the edge light up
+    m.zones.forEach((z) => { const b = zb(z), n = occ(z), rgb = n ? PINK : z.kind === 'door' ? '80,230,150' : CY, poly = [pr(b.x0, b.y0, 0), pr(b.x1, b.y0, 0), pr(b.x1, b.y1, 0), pr(b.x0, b.y1, 0)];
+      c.fillStyle = `rgba(${rgb},${n ? 0.14 : 0.04})`; c.beginPath(); poly.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath(); c.fill();
+      glowPoly(c, poly, `rgba(${rgb},${n ? 0.95 : 0.4})`, n ? 1.4 : 1, n ? 12 : 0); });
+    m.stickers.forEach((s) => mapTex(c, lineArt(s, CY).cv, lineArt(s, CY), HGT[s.kind] || 0, pr, cam.dpr, 0.9));
+    // people: two rings breathing out on the floor and a thin pillar of light
+    alive().forEach((p) => {
+      if (p.path.length > 2) for (let j = 1; j < p.path.length; j++) { const a = p.path[j - 1], b = p.path[j], k = Math.max(0, 1 - (t - b.t) / 4) * p.a; line(c, pr(a.x, a.y, 0), pr(b.x, b.y, 0), `rgba(${HOT},${0.7 * k})`, 1.6 * k + 0.3, 6); }
+      for (let j = 0; j < 2; j++) { const e = ((t * 0.5 + j / 2) % 1); ring(c, p.x, p.y, 0.16 + e * 0.6, `rgba(${HOT},${0.7 * (1 - e) * p.a})`, 1.2, pr); }
+      ring(c, p.x, p.y, 0.14, `rgba(${HOT},${p.a})`, 1.6, pr, true);
+      const f = pr(p.x, p.y, 0), top = pr(p.x, p.y, 1.6), g = c.createLinearGradient(0, top.y, 0, f.y); g.addColorStop(0, `rgba(${HOT},0)`); g.addColorStop(1, `rgba(${HOT},${0.8 * p.a})`);
+      c.fillStyle = g; c.fillRect(f.x - 0.8, top.y, 1.6, f.y - top.y);
+      c.fillStyle = `rgba(255,225,210,${p.a})`; c.beginPath(); c.arc(f.x, f.y, 2.2, 0, TAU); c.fill();
+    });
+    c.restore();
+    // zone names: small, on the floor at the zone's far corner; a count when someone is there
+    // just above the zone's far edge, so they never sit on the furniture lines
+    m.zones.forEach((z) => { const b = zb(z), n = occ(z), q = pr(b.x0, b.y0, 0); c.font = MONO(8.5); c.textBaseline = 'bottom';
+      c.fillStyle = n ? `rgba(${PINK},1)` : z.kind === 'door' ? 'rgba(80,230,150,.75)' : `rgba(${CY},.7)`; c.fillText(z.name.toUpperCase() + (n ? ` · ${n}` : ''), q.x + 1, q.y - 3); });
+    const sp = pr(RW / 2, 0, 0.2); c.fillStyle = '#fff'; c.fillRect(sp.x - 8, sp.y - 2.5, 16, 5);
+  }
+
   /* ============ B · Navigation HUD, top-down (ref 3) ============ */
   function nav(c, W, H, t) {
     const pad = 14, sc = Math.min((W - pad * 2 - 8) / RW, (H - pad * 2 - 74) / RD), ox = (W - RW * sc) / 2, oy = pad + 26;
@@ -214,6 +257,7 @@
 
   /* ---------- page ---------- */
   const VARIANTS = [
+    ['C', 'Clean hologram', 'Your pick, the perspective, with everything extra taken away: no readouts, rulers, banners or big dots. A fine dotted floor, one quiet radar wave from the sensor, furniture as its own glowing lines; a person is two rings and a thin pillar of light, and their zone lights up and counts.', cleanHolo, 'persp'],
     ['A', 'Holographic plane', 'Refs 1 + 2: the room as a tilted holographic plane in deep blue, the floor in halftone dots, a glowing outline; furniture as its own line drawing raised to its height; each person a pulsing target with a pillar of light and a label banner; the path walked burns on the floor.', holo, 'persp'],
     ['B', 'Navigation HUD', 'Ref 3: top-down, blue blocks for furniture with their shapes in fine lines, dark thick walls like roads, zone pins, the walked route as a white line, each person a locator with a turning tick ring; a HUD frame with readouts.', nav, 'flat'],
   ];
@@ -222,12 +266,12 @@
   const cvs = [...grid.querySelectorAll('canvas')];
   document.getElementById('state').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.v; [...e.currentTarget.children].forEach((x) => x.setAttribute('aria-pressed', x === b)); if (mode === 'walk') { P[0].x = door[0]; P[0].y = door[1]; wi = 1; P[0].path = []; } });
   // the camera for A: pitched 52° from looking straight down, fitted to the canvas
-  function camera(W, H, dpr) {
+  function camera(W, H, dpr, clean) {
     const th = 40 * Math.PI / 180, D = 13;
     const raw = (x, y, h) => { const X = x - RW / 2, Y = y - RD / 2, depth = D - Y * Math.sin(th) - h * Math.cos(th), f = 1 / depth; return { x: X * f, y: (Y * Math.cos(th) - h * Math.sin(th)) * f, f }; };
     const pts = [[0, 0, 0], [RW, 0, 0], [0, RD, 0], [RW, RD, 0]].map(([x, y, h]) => raw(x, y, h));
     const minX = Math.min(...pts.map((p) => p.x)), maxX = Math.max(...pts.map((p) => p.x)), minY = Math.min(...pts.map((p) => p.y)), maxY = Math.max(...pts.map((p) => p.y));
-    const k = Math.min((W - 28) / (maxX - minX), (H - 96) / (maxY - minY)), ox = W / 2 - (minX + maxX) / 2 * k, oy = 70 - minY * k;
+    const k = Math.min((W - (clean ? 20 : 28)) / (maxX - minX), (H - (clean ? 36 : 96)) / (maxY - minY)), ox = W / 2 - (minX + maxX) / 2 * k, oy = (clean ? (H - (maxY - minY) * k) / 2 : 70) - minY * k;
     return { dpr, k, pr: (x, y, h) => { const r = raw(x, y, h); return { x: ox + r.x * k, y: oy + r.y * k, s: r.f * k * 0.06 }; } };
   }
   let last = 0;
@@ -235,10 +279,10 @@
     const t = now / 1000, dt = Math.min(0.05, last ? t - last : 0.016); last = t; world(t, dt);
     const n = alive().filter((p) => p.a > 0.5).length, inZ = m.zones.filter((z) => z.kind === 'zone' && occ(z)).map((z) => z.name);
     cvs.forEach((cv, i) => {
-      const W = cv.clientWidth || 343, H = i === 0 ? 330 : 440, dpr = window.devicePixelRatio || 1;
+      const kind = VARIANTS[i][4], W = cv.clientWidth || 343, H = kind === 'persp' ? 330 : 440, dpr = window.devicePixelRatio || 1;
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px'; }
       const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-      if (i === 0) holo(c, W, H, t, camera(W, H, dpr)); else nav(c, W, H, t);
+      if (kind === 'persp') VARIANTS[i][3](c, W, H, t, camera(W, H, dpr, VARIANTS[i][0] === 'C')); else nav(c, W, H, t);
       const ro = cv.parentNode.querySelector('.ro'); ro.querySelector('.w').textContent = n > 1 ? `${n} people` : n ? 'Someone here' : 'Empty'; ro.querySelector('.s').textContent = n ? (inZ.join(' · ') || 'Walking') : 'Nobody in the room';
     });
     requestAnimationFrame(loop);
