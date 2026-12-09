@@ -492,7 +492,7 @@ def build_hig_pages():
     """hig/*.html — the live, multi-file iOS 26 version (fast: cached CSS/JS, no 1.3 MB reload per page)."""
     out = ROOT / 'hig'; out.mkdir(exist_ok=True)
     for page in sorted(ROOT.glob('*.html')):
-        html = page.read_text(encoding='utf-8')
+        html = re.sub(r'\?v=[0-9a-f]{8}"', '"', page.read_text(encoding='utf-8'))   # the root pages carry their own stamps
         if '<head>' not in html or 'css/components.css' not in html: continue
         html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  ' + HIG_HEAD, 1)
         html = html.replace('<link rel="stylesheet" href="css/components.css">', '<link rel="stylesheet" href="css/components.css">\n  <link rel="stylesheet" href="css/variant-hig.css">', 1)
@@ -505,9 +505,24 @@ def build_hig_pages():
     print(f'{out}/  {len(list(out.glob("*.html")))} pages')
 
 
+def stamp_root_pages():
+    """The live root pages (GitHub Pages) load css/js by plain path, so browsers kept old files after a push (user saw
+    old layouts twice, 2026-12-09). Every local css/js link gets ?v=<content hash>: a changed file = a new URL."""
+    n = 0
+    for page in sorted(ROOT.glob('*.html')):
+        html = page.read_text(encoding='utf-8')
+        def bust(m):
+            f = ROOT / m.group(2)
+            return m.group(1) + m.group(2) + ('?v=' + hashlib.md5(f.read_bytes()).hexdigest()[:8] if f.exists() else '') + m.group(3)
+        new = re.sub(r'((?:href|src)=")((?:css|js)/[^"?]+\.(?:css|js))(?:\?v=[0-9a-f]{8})?(")', bust, html)
+        if new != html: page.write_text(new, encoding='utf-8'); n += 1
+    print(f'stamped {n} root pages')
+
+
 if __name__ == '__main__':
     import sys
     args = sys.argv[1:]
+    stamp_root_pages()
     if '--edition' in args:
         build(args[args.index('--edition') + 1])
     elif '--variant' in args:
