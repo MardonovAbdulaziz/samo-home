@@ -198,10 +198,11 @@ const RoomMap = (() => {
     // user 2026-12-09: the grey “not seen” corners only confused — the room stays clean; a zone outside the view gets a note instead.
     // Only a ceiling sensor (falls) shows its 2 m circle: a fall outside it is not noticed.
     if (o.blind) { c.save(); c.beginPath(); c.rect(0, 0, W, H); view(); c.fillStyle = 'rgba(0,0,0,.42)'; c.fill('evenodd'); c.restore(); }
-    // 3 · a 1 m grid (0.5 m lines only while editing, very faint)
-    const step = 1 / m.cell;
-    for (let i = 1; i < m.cols; i++) { const whole = i % step === 0; if (!whole && !o.edit) continue; c.fillStyle = whole ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.03)'; c.fillRect(Math.round(X(i)), 0, 1, H); }
-    for (let j = Math.ceil(r0) + 1; j < r1; j++) { const whole = j % step === 0; if (!whole && !o.edit) continue; c.fillStyle = whole ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.03)'; c.fillRect(0, Math.round(Y(j)), W, 1); }
+    // 3 · the grid: a line every 0.5 m (user 2026-12-09: the 1 m squares looked too big), every metre a little brighter.
+    // Each line is exactly one device pixel on the pixel grid, so it stays sharp (no blurry 2-px lines).
+    const hair = 1 / dpr, snap = (v) => (Math.round(v * dpr) + 0.5) / dpr, step = 1 / m.cell;
+    for (let i = 1; i < m.cols; i++) { c.fillStyle = i % step === 0 ? 'rgba(255,255,255,.11)' : 'rgba(255,255,255,.05)'; c.fillRect(snap(X(i)) - hair / 2, 0, hair, H); }
+    for (let j = Math.ceil(r0) + 1; j < r1; j++) { c.fillStyle = j % step === 0 ? 'rgba(255,255,255,.11)' : 'rgba(255,255,255,.05)'; c.fillRect(0, snap(Y(j)) - hair / 2, W, hair); }
     // 4 · the edge of what it sees: dashed blue, with words
     if (o.blind || ceil) {
       c.save(); c.setLineDash([5, 4]); c.strokeStyle = rgba('blue', 0.6); c.lineWidth = 1.25; c.beginPath();
@@ -301,7 +302,7 @@ const RoomMap = (() => {
       c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx, by - 4); c.lineTo(bx, by + 3); c.lineTo(bx + L, by + 3); c.lineTo(bx + L, by - 4); c.stroke();
     }
     c.restore();
-    c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1; rr(c, 0.5, 0.5, W - 1, H - 1, 14); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.14)'; c.lineWidth = hair; rr(c, hair / 2, hair / 2, W - hair, H - hair, 14); c.stroke();   // the room's edge: one device pixel too
     if (o.off) { c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, 0, 0, W, H, 14); c.fill(); }
     return { px, r0, W, H };
   }

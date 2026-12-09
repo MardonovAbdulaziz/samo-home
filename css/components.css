@@ -2341,3 +2341,8 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .swatches.pr-swatches { flex-wrap: nowrap; gap: 12px; padding: 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
 .swatches.pr-swatches::-webkit-scrollbar { display: none; }
 .swatches.pr-swatches .swatch { flex: 0 0 36px; scroll-snap-align: start; }
+/* the height row inside a padded block (guide, sheets) takes the full width like the cards above it (user 2026-12-09) */
+.pad .pr-height, .sheet .pr-height { margin-left: 0; margin-right: 0; }
+/* one mounting place only (falls → ceiling): the card fills the row */
+.pr-mounts:has(> .pr-mount:only-child) { grid-template-columns: 1fr; }
+.pr-mounts:has(> .pr-mount:only-child) .pr-mp { max-width: 240px; }
