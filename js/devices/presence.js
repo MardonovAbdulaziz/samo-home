@@ -20,6 +20,10 @@ Devices.presence = (() => {
     people: { name: 'How many people', grp: 'Device page', short: 'Follows up to 5 people at once and shows where each one is' },
     motionState: { name: 'Moving or still', grp: 'Device page', short: 'Large movement, small movement, or still' },
     distance: { name: 'Distance to the person', grp: 'Device page', short: 'How far the nearest person is' },
+    mount: { name: 'How it is mounted', grp: 'Zones & areas', def: { at: 'wall', h: 1.8 }, short: 'On a wall, in a corner or on the ceiling — the map turns to match',
+      long: (d) => (!has(d, 'detectMode') ? '' : S(d, 'detectMode') === 'fall' ? 'For falls it goes on the ceiling, in the middle of the room — it looks straight down' : S(d, 'detectMode') === 'sleep' ? 'For sleep it goes beside the bed, facing it — it watches one person' : ''),
+      summary: (d, v) => MOUNTS.find((m) => m[0] === v.at)[1], sheet: (d, v) => mountHTML(v, mountsFor(d)) + (has(d, 'areas') ? `<div class="list" style="margin-top:24px"><button class="cell" data-action="pr-guide"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room again</span><span class="cell-sub" style="display:block">5 short steps after you move the sensor</span></span>${icon('chevron-right', 'chev')}</button></div>` : ''),
+      bindSheet: (d, commit) => bindMount(d, commit) },
     zones: { name: 'Zones and furniture', grp: 'Zones & areas', short: 'Draw where the sofa, bed or desk is — the sensor then says who is where',
       row: (d) => Kit.row('pr-zones', 'z', 'Zones and furniture', zonesOf(d).length ? `${zonesOf(d).length} zone${zonesOf(d).length > 1 ? 's' : ''}` : 'None yet') },
     areas: { name: 'Doors, walls and things that move', grp: 'Zones & areas', hidden: true, short: 'Zones that are not for people: a door, the other side of a wall, a fan' },
@@ -33,10 +37,6 @@ Devices.presence = (() => {
     light: { name: 'Light level', grp: 'Device page', short: 'So “someone here + dark → light on” needs one device' },
     climate: { name: 'Temperature & humidity', grp: 'Device page', short: 'Some also measure these' },
     battery: { name: 'Battery', grp: 'Device page', short: 'Battery ones (PIR + radar) report charge' },
-    mount: { name: 'How it is mounted', grp: 'Detection', def: { at: 'wall', h: 1.8 }, short: 'On a wall, in a corner or on the ceiling — the map turns to match',
-      long: (d) => (!has(d, 'detectMode') ? '' : S(d, 'detectMode') === 'fall' ? 'For falls it goes on the ceiling, in the middle of the room — it looks straight down' : S(d, 'detectMode') === 'sleep' ? 'For sleep it goes beside the bed, facing it — it watches one person' : ''),
-      summary: (d, v) => MOUNTS.find((m) => m[0] === v.at)[1], sheet: (d, v) => mountHTML(v, mountsFor(d)) + (has(d, 'areas') ? `<div class="list" style="margin-top:24px"><button class="cell" data-action="pr-guide"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room again</span><span class="cell-sub" style="display:block">5 short steps after you move the sensor</span></span>${icon('chevron-right', 'chev')}</button></div>` : ''),
-      bindSheet: (d, commit) => bindMount(d, commit) },
     detectMode: { name: 'What to watch for', grp: 'Detection', type: 'choice', def: 'zones', short: 'Where people are, falls or sleep',
       opts: [['zones', 'Where people are', 'Who is in which zone'], ['fall', 'Falls', 'Tells you at once when someone falls · ceiling only'], ['sleep', 'Sleep', 'Knows when the person in bed falls asleep']],
       sheet: (d, v) => modeHTML(v), bindSheet: (d) => UI.on({ 'pr-mode': ({ v }) => switchMode(d, v) }) },
@@ -72,7 +72,7 @@ Devices.presence = (() => {
     identify: { name: 'Find this device', grp: 'Sensor', type: 'action', short: 'Blinks the sensor', done: 'The sensor is blinking' },
     history: { name: 'Presence history', grp: 'Log', app: true, short: 'When the room was occupied today' },
   };
-  const GROUPS = ['Device page', 'Detection', 'Zones & areas', 'Sensor', 'Notifications', 'Log'];
+  const GROUPS = ['Device page', 'Zones & areas', 'Detection', 'Sensor', 'Notifications', 'Log'];
   const PRESETS = [
     { id: 'fp2', name: 'Aqara presence sensor FP2', model: 'PS-S02D', manufacturer: 'Aqara', people: 5, tpl: 'living',
       feats: ['presence', 'people', 'motionState', 'zones', 'areas', 'roomSize', 'light', 'mount', 'detectMode', 'presSens', 'approach', 'fallSens', 'fallDelay', 'bedHeight', 'aiPerson', 'flip', 'learn', 'clearAll', 'notify', 'fallAlert', 'indicatorNight', 'identify', 'history'] },
@@ -360,12 +360,12 @@ Devices.presence = (() => {
     if (has(d, 'battery') && d.battery <= 20) h += Kit.banner('ban-batt', 'warn', 'battery', `<b>Battery low · ${d.battery} %</b>`);
     if (has(d, 'mode') && S(d, 'mode') === 'off') h += Kit.banner('ban-mode', 'info', 'round-info', '<b>Radar is off</b> · Only movement is seen — a still person looks like an empty room');
     if (has(d, 'detectMode') && S(d, 'detectMode') === 'fall' && room(d).mount !== 'ceiling') h += Kit.banner('ban-fallmount', 'info', 'round-info', '<b>Falls are seen only from the ceiling</b> · Change How it is mounted in Settings');
-    if (has(d, 'areas') && !d.setupDone) h += `<div class="list" data-key="setup" style="margin-top:20px"><button class="cell" data-action="pr-setup"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room</span><span class="cell-sub" style="display:block">5 short steps so it sees only real people</span></span>${icon('chevron-right', 'chev')}</button></div>`;
     h += `<div class="pad" data-key="scene"><div class="pr-map" role="img" aria-label="${esc(word(d) + (subText(d) ? ' · ' + subText(d) : ''))}" data-action="pr-maptap"><canvas data-keep data-id="${esc(d.id)}"></canvas></div></div>`;
     h += Kit.readout(word(d), tone(d), subText(d), has(d, 'relay') && st.relay ? 'Light on' : '');
     if (d.online && st.fall) h += `<div class="pad" data-key="fallok" style="margin-top:20px"><button class="btn btn-opposite btn-block" data-action="pr-fallok">They are OK</button></div>`;
     // everything under the readout is ONE grid of cards, 10 px apart like every device page (user 2026-12-09: “why are the gaps so big”):
-    // the zones (who is where; tap = that zone's day) · the readings · Installation | Zones and furniture · today's strip
+    // the zones (who is where; tap = that zone's day) · the readings · today's strip.
+    // Set up the room, How it is mounted and Zones and furniture live in Device Settings → Room (user 2026-12-09)
     const Z = has(d, 'zones') ? zonesOf(d) : [], items = [];
     const group = (list) => list.forEach((html, i) => items.push(html.replace('%W%', list.length % 2 && i === list.length - 1 ? ' wide' : '')));
     group(Z.map((z) => `<button class="info-card pr-zcard%W%" data-key="z${z.n}" data-action="pr-zone" data-n="${z.n}"><span><i class="pr-zdot" style="background:${M().rgba(z.color || 'blue', 1)}"></i>${esc(z.name)}</span><b data-num>${esc(zoneWord(d, z))}</b></button>`));
@@ -377,9 +377,6 @@ Devices.presence = (() => {
       has(d, 'climate') && ['h', 'Humidity', `${Math.round(st.h)} %`, 'count'],
     ].filter(Boolean).map(([k, l, v, n]) => `<div class="info-card%W%" data-key="c-${k}"><span>${esc(l)}</span><b data-num${n ? '="count"' : ''}>${esc(v)}</b></div>`));
     if (has(d, 'battery')) items.push(`<div class="info-card wide" data-key="c-batt"><span>Battery</span><b data-num="count">${d.battery} %</b>${icon('battery')}</div>`);
-    // like the FP2's “Installation mode | Zone management”: two tiles that open the room set-up
-    if (has(d, 'zones')) group([has(d, 'mount') && ['pr-install', 'Installation', MOUNTS.find((x) => x[0] === S(d, 'mount').at)[1]], ['pr-zones', 'Zones and furniture', Z.length ? `${Z.length} zone${Z.length > 1 ? 's' : ''}` : 'Not drawn yet']].filter(Boolean)
-      .map(([a, l, v]) => `<button class="info-card pr-zcard pr-tile%W%" data-key="t-${a}" data-action="${a}"><span>${esc(l)}</span><b>${esc(v)}</b>${icon('chevron-right', 'chev')}</button>`));
     if (has(d, 'history')) items.push(strip('strip', 'Occupied today', st.today, true));
     if (items.length) h += `<div class="pad info-grid" data-key="cards" style="margin-top:24px">${items.join('')}</div>`;
     return h + '<div style="height:28px"></div>';
@@ -408,9 +405,6 @@ Devices.presence = (() => {
   const openPlaces = (d, from, extra = '') => UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=${from}${extra}`);
   function bindPage(d, ctx) {
     UI.on({
-      'pr-zones': () => openPlaces(d, 'device'),
-      'pr-install': () => Kit.openFeature(F, d, 'mount', ctx),
-      'pr-setup': () => openPlaces(d, 'device', '&guide=1'),
       'pr-zone': ({ n }) => zoneSheet(d, n),
       'pr-zedit': ({ n }) => { UI.closeSheet(); openPlaces(d, 'device', `&z=${n}`); },
       'pr-fallok': () => { d.st.fall = null; d.phys.people.forEach((p) => { p.fall = false; }); Kit.logEv(d, 'fallok'); Store.save(); ctx.render(); },
@@ -501,7 +495,7 @@ Devices.presence = (() => {
     UI.on({
       'pr-mount': ({ v }) => { pickMount(S(d, 'mount'), v); commit(); },
       'pr-mh': ({ d: dir }) => { stepHeight(S(d, 'mount'), +dir); commit(); },
-      'pr-guide': () => { UI.closeSheet(); UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=device&guide=1`); },
+      'pr-guide': () => { UI.closeSheet(); UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=settings&guide=1`); },
     });
   }
   function openIgnore(d, ctx) {
@@ -512,14 +506,15 @@ Devices.presence = (() => {
     });
     UI.on({ 'pr-band': ({ i }) => { S(d, 'ignore')[+i] = !S(d, 'ignore')[+i]; Store.save(); ctx.render(); s.refresh(); } });
   }
-  const settings = (d) => Kit.settingsHTML(F, GROUPS, d, { foot: { Detection: 'Stored in the sensor.' } });
+  const setupRow = (d) => (has(d, 'areas') ? `<button class="cell" data-action="pr-setup"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room${d.setupDone ? ' again' : ''}</span><span class="cell-sub" style="display:block">${d.setupDone ? '5 short steps after you move the sensor' : '5 short steps so it sees only real people'}</span></span>${icon('chevron-right', 'chev')}</button>` : '');
+  const settings = (d) => Kit.settingsHTML(F, GROUPS, d, { head: { 'Zones & areas': setupRow(d) }, foot: { Detection: 'Stored in the sensor.' } });
   const EV = { in: (e) => `Someone came in${e.z ? ' · ' + e.z : ''}`, out: 'Room empty', zin: (e) => `Someone at the ${e.z.toLowerCase()}`, zout: (e) => `${e.z} empty`, fall: (e) => `Someone fell${e.z ? ' at the ' + e.z.toLowerCase() : ''}`, fallok: 'Marked as OK', relay: (e) => `Light ${e.on ? 'on' : 'off'}`, learned: 'Learned the empty room', offline: 'Stopped answering', cleared: 'Map cleared' };
   function bindSettings(d, ctx) {
     Kit.bindSettings(F, d, ctx, {
       learn: () => UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=settings&learn=1`),   // its own page with the radar (user 2026-12-09)
       clearAll: () => { Object.assign(d.st, { targets: [], tkey: '', emptyAt: Date.now() - 1 }); d.phys.people = []; Kit.logEv(d, 'cleared'); tick(d); Store.save(); ctx.render(); UI.toast('The map is clear'); },
     });
-    UI.on({ 'pr-zones': () => openPlaces(d, 'settings'), 'pr-ignore': () => openIgnore(d, ctx), 'rs-history': () => Kit.historySheet(d, EV, 'When the room was occupied') });
+    UI.on({ 'pr-zones': () => openPlaces(d, 'settings'), 'pr-setup': () => openPlaces(d, 'settings', '&guide=1'), 'pr-ignore': () => openIgnore(d, ctx), 'rs-history': () => Kit.historySheet(d, EV, 'When the room was occupied') });
   }
   const about = (d) => [['Room', word(d)], ...(has(d, 'zones') && d.st.zone ? [['Place', d.st.zone]] : [])];
 

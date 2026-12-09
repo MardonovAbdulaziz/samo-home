@@ -140,7 +140,7 @@ const Kit = (() => {
     if (f.bindSheet) f.bindSheet(d, commit, s);
   }
   /** Settings page sections from the spec groups. Device page / Log groups are skipped (they live on the page / in
-      Event History). opts.extra[group] = extra rows (html) at the end of that section; opts.foot[group] = footer. */
+      Event History). opts.head[group] / opts.extra[group] = extra rows (html) at the top / end of that section; opts.foot[group] = footer. */
   function settingsHTML(F, groups, d, opts = {}) {
     let h = '';
     groups.filter((g) => !['Device page', 'Log'].includes(g)).forEach((g) => {
@@ -152,8 +152,8 @@ const Kit = (() => {
         if (['choice', 'number', 'fields'].includes(f.type) || f.sheet) return row('kt-feature', k, f.name, summary(F, d, k));
         return '';
       }).filter(Boolean);
-      const extra = (opts.extra || {})[g] || '';
-      if (rows.length || extra) h += `<div class="list-header">${esc(g)}</div><div class="list">${rows.join('')}${extra}</div>${(opts.foot || {})[g] ? `<div class="list-footer">${esc(opts.foot[g])}</div>` : ''}`;
+      const extra = (opts.extra || {})[g] || '', head = (opts.head || {})[g] || '';
+      if (rows.length || extra || head) h += `<div class="list-header">${esc(g)}</div><div class="list">${head}${rows.join('')}${extra}</div>${(opts.foot || {})[g] ? `<div class="list-footer">${esc(opts.foot[g])}</div>` : ''}`;
     });
     return h;
   }

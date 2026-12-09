@@ -2302,9 +2302,6 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 4px; }
 .pr-two { display: flex; gap: 8px; }
 .pr-two .btn { flex: 1; }
-.pr-tile { padding-right: 40px; }
-.pr-tile .chev { position: absolute; right: 12px; top: 50%; margin-top: -12px; width: 24px; height: 24px; color: var(--label-tertiary); }
-.pr-tile b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr-modes { grid-template-columns: 1fr; }
 .pr-modes .pr-mount { display: grid; grid-template-columns: 112px 1fr; grid-template-rows: auto auto 1fr; column-gap: 14px; align-items: start; }
 .pr-modes .pr-mp { grid-row: 1 / 4; margin: 0; }
