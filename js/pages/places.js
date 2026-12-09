@@ -83,11 +83,12 @@
   let walk = 0, learnT = 0;
   function guidePage() {
     const mode = d.settings.detectMode || 'zones';
-    const S0 = step === 2 && mode === 'fall' ? { title: 'Put it on the ceiling', sub: 'In the middle of the room, above where people walk — it looks straight down' } : STEP[step];
+    const S0 = step === 2 && mode === 'fall' ? { title: 'Put it on the ceiling', sub: 'In the middle of the room, above where people walk — it looks straight down' }
+      : step === 2 && mode === 'sleep' ? { title: 'Put it by the bed', sub: 'Beside the bed, facing it — it watches one person sleeping' } : STEP[step];
     let h = UI.toolbar({ title: 'Set up the room', back: step > 1 ? `${listUrl}&guide=1&step=${step - 1}` : back, plain: true });
     h += `<div class="pr-step"><span>Step ${step} of ${STEPS_N}</span><h2>${esc(S0.title)}</h2><p>${esc(S0.sub)}</p></div>`;
     if (step === 1) h += `<div class="pad">${T.modeHTML(mode)}</div>`;
-    if (step === 2) h += `<div class="pad">${T.mountHTML(d.settings.mount, mode === 'fall' ? ['ceiling'] : ['wall', 'left', 'right'])}</div>`;
+    if (step === 2) h += `<div class="pad">${T.mountHTML(d.settings.mount, T.mountsFor(d))}</div>`;
     if (step === 3) h += mapHTML();
     if (step === 4 && d.settings.roomSize) {
       const R = d.settings.roomSize, row = (n, label, v, lo, hi) => `<div class="cell"><span class="cell-main cell-title">${label}</span>${Kit.stepper('pz-rs', n, `${v} m`, v <= lo, v >= hi)}</div>`;
@@ -316,7 +317,7 @@
       UI.confirm({ title: `Use ${RM.TEMPLATES[t].name}?`, text: 'It replaces your zones and furniture. Scenarios that use a zone need to be checked.', ok: 'Replace', onOk: go });
     },
     // the guide
-    'pr-mode': ({ v }) => { d.settings.detectMode = v; const m = d.settings.mount; if (v === 'fall') { m.at = 'ceiling'; m.h = 2.8; } else if (m.at === 'ceiling') { m.at = 'wall'; m.h = 1.8; } save(); render(); },
+    'pr-mode': ({ v }) => { d.settings.detectMode = v; const m = d.settings.mount; if (v === 'fall') T.pickMount(m, 'ceiling'); else if (v === 'sleep') T.pickMount(m, 'bed'); else if (m.at === 'ceiling' || m.at === 'bed') T.pickMount(m, 'wall'); save(); render(); },
     'pr-mount': ({ v }) => { T.pickMount(d.settings.mount, v); save(); render(); },
     'pr-mh': ({ d: dir }) => { T.stepHeight(d.settings.mount, +dir); save(); render(); },
     'pz-dir': ({ v }) => { d.settings.flip = v; save(); UI.go(`${listUrl}&guide=1&step=4`); },

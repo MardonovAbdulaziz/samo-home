@@ -2359,3 +2359,6 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 /* in a sheet: the pictures and the height row line up with the sheet's other cards (16 px from the edges, 20 px apart) */
 .sheet .pr-mounts, .sheet .pr-ceil, .sheet .pr-height { margin-left: var(--screen-pad); margin-right: var(--screen-pad); }
 .sheet .pr-height { margin-top: 20px !important; }
+.pr-cp-room { fill: var(--fill-quaternary); stroke: var(--separator); }
+.pr-cp-bed { fill: var(--label-quaternary); } .pr-cp-pil { fill: var(--label-tertiary); } .pr-cp-duvet { fill: var(--fill-tertiary); }
+.pr-cp-head { fill: var(--label-secondary); }
