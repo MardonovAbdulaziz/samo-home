@@ -10564,7 +10564,9 @@ Devices.presence = (() => {
       row: (d) => Kit.row('pr-zones', 'z', 'Zones and furniture', zonesOf(d).length ? `${zonesOf(d).length} zone${zonesOf(d).length > 1 ? 's' : ''}` : 'None yet') },
     areas: { name: 'Doors, walls and things that move', grp: 'Zones & areas', hidden: true, short: 'Zones that are not for people: a door, the other side of a wall, a fan' },
     ignore: { name: 'Parts not to watch', grp: 'Zones & areas', short: 'Strips of the room the radar should ignore — where a fan or a curtain moves', row: (d) => Kit.row('pr-ignore', 'i', 'Parts not to watch', S(d, 'ignore').some(Boolean) ? `${S(d, 'ignore').filter(Boolean).length} of 7 strips` : 'None'), def: Array(7).fill(false) },
-    roomSize: { name: 'Room size', grp: 'Zones & areas', type: 'fields', def: { w: 6, d: 8 }, short: 'The map is your room — the sensor ignores what is outside it',
+    // the sensor never asks for it — it is the app's version of the FP2's “edges” step, so it lives only in Set up the room
+    // (step 4), not as a setting (user 2026-12-09: “why is Room size here, did the device ask for it?”)
+    roomSize: { name: 'Room size', grp: 'Zones & areas', type: 'fields', hidden: true, def: { w: 6, d: 8 }, short: 'The map is your room — the sensor ignores what is outside it',
       summary: (d, v) => `${v.w} × ${v.d} m`,
       fields: [{ id: 'w', label: 'Width', unit: 'm', min: 2, max: 8, step: 0.5, hint: 'Along the wall with the sensor' }, { id: 'd', label: 'Depth', unit: 'm', min: 2, max: 10, step: 0.5, hint: 'From the sensor to the opposite wall' }] },
     relay: { name: 'Built-in relay', grp: 'Device page', short: 'Switches the light itself: someone here + dark → on' },
