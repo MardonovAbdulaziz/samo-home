@@ -201,12 +201,34 @@
     const shape = (x0, y0, x1, y1, r) => { const a = pr(x0, y0, 0), b = pr(x1, y1, 0); if (cam.flat) { rr(c, a.x, a.y, b.x - a.x, b.y - a.y, r); return; }
       const poly = [a, pr(x1, y0, 0), b, pr(x0, y1, 0)]; c.beginPath(); poly.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath(); };
     const glow = (col, w, blur) => { c.strokeStyle = col; c.lineWidth = w; c.shadowColor = col; c.shadowBlur = blur; c.stroke(); c.shadowBlur = 0; };
-    shape(0, 0, RW, RD, 14); glow(`rgba(${CY},${cam.flat ? 0.9 : 0.7})`, 1.2, 8);
+    // the neon look of an edge (the current path), one of six effects; per = the shape's length in px, box = its corners
+    const fx = cam.fx || 'bloom';
+    const neon = (rgb, a, w, blur, per, box, phase = 0) => {
+      if (fx === 'bloom') return glow(`rgba(${rgb},${a})`, w, blur);
+      if (fx === 'tube') { glow(`rgba(${rgb},${0.45 * a})`, w + 3.5, blur + 8); c.strokeStyle = `rgba(255,255,255,${0.85 * a})`; c.lineWidth = Math.max(0.8, w * 0.7); c.stroke(); return; }
+      if (fx === 'chase') { c.strokeStyle = `rgba(${rgb},${0.35 * a})`; c.lineWidth = w; c.stroke(); const seg = per * 0.18; c.setLineDash([seg, per - seg]); c.lineDashOffset = -((t * 120 + phase) % per);
+        glow(`rgba(${rgb},${a})`, w + 1, blur + 6); c.strokeStyle = `rgba(255,255,255,${0.8 * a})`; c.lineWidth = 0.9; c.stroke(); c.setLineDash([]); return; }
+      if (fx === 'dash') { c.setLineDash([7, 5]); c.lineDashOffset = -t * 18; glow(`rgba(${rgb},${a})`, w, blur); c.setLineDash([]); return; }
+      if (fx === 'inner') { c.save(); c.clip(); glow(`rgba(${rgb},${0.35 * a})`, 10, 14); c.restore(); c.strokeStyle = `rgba(${rgb},${a})`; c.lineWidth = w; c.stroke(); return; }
+      if (fx === 'laser') { c.strokeStyle = `rgba(${rgb},${a})`; c.lineWidth = 0.8; c.stroke();
+        if (box) { const k = cam.flat ? (box.r || 0) * (1 - Math.SQRT1_2) : 0;   // on the rounded corner itself, not outside it
+          [[box.x0 + k, box.y0 + k], [box.x1 - k, box.y0 + k], [box.x1 - k, box.y1 - k], [box.x0 + k, box.y1 - k]].forEach(([x, y]) => { c.fillStyle = `rgba(255,255,255,${a})`; c.shadowColor = `rgba(${rgb},1)`; c.shadowBlur = 8; c.beginPath(); c.arc(x, y, 1.6, 0, TAU); c.fill(); c.shadowBlur = 0; }); }
+        const seg = 3; c.setLineDash([seg, per - seg]); c.lineDashOffset = -((t * 90 + phase) % per); c.strokeStyle = '#fff'; c.lineWidth = 2.2; c.shadowColor = `rgba(${rgb},1)`; c.shadowBlur = 10; c.stroke(); c.shadowBlur = 0; c.setLineDash([]); }
+    };
+    const per = (x0, y0, x1, y1) => { const a = pr(x0, y0, 0), b = pr(x1, y1, 0); return 2 * (Math.abs(b.x - a.x) + Math.abs(b.y - a.y)); };
+    const boxOf = (x0, y0, x1, y1, r) => { const a = pr(x0, y0, 0), b = pr(x1, y1, 0); return { x0: a.x, y0: a.y, x1: b.x, y1: b.y, r }; };
+    shape(0, 0, RW, RD, 14); neon(CY, cam.flat ? 0.9 : 0.7, 1.2, 8, per(0, 0, RW, RD), boxOf(0, 0, RW, RD, 14));
     // zones: a thin edge and a soft wash; with someone in it the wash and the edge light up
     m.zones.forEach((z) => { const b = zb(z), n = occ(z), rgb = n ? PINK : z.kind === 'door' ? '80,230,150' : CY;
       shape(b.x0 + 0.03, b.y0 + 0.03, b.x1 - 0.03, b.y1 - 0.03, 8); c.fillStyle = `rgba(${rgb},${n ? 0.14 : 0.05})`; c.fill();
-      glow(`rgba(${rgb},${n ? 0.95 : cam.flat ? 0.65 : 0.4})`, n ? 1.4 : 1, n ? 12 : 0); });
-    m.stickers.forEach((s) => mapTex(c, lineArt(s, CY).cv, lineArt(s, CY), HGT[s.kind] || 0, pr, cam.dpr, 0.9));
+      shape(b.x0 + 0.03, b.y0 + 0.03, b.x1 - 0.03, b.y1 - 0.03, 8);
+      neon(rgb, n ? 0.95 : cam.flat ? 0.65 : 0.4, n ? 1.4 : 1, n ? 12 : 4, per(b.x0, b.y0, b.x1, b.y1), boxOf(b.x0 + 0.03, b.y0 + 0.03, b.x1 - 0.03, b.y1 - 0.03, 8), b.x0 * 40); });
+    m.stickers.forEach((s) => {
+      const art = lineArt(s, CY), h = HGT[s.kind] || 0;
+      if (fx === 'tube') { c.save(); c.shadowColor = `rgba(${CY},1)`; c.shadowBlur = 8; mapTex(c, art.cv, art, h, pr, cam.dpr, 0.9); c.restore(); mapTex(c, lineArt(s, '255,255,255').cv, art, h, pr, cam.dpr, 0.45); return; }
+      if (fx === 'bloom' || fx === 'chase' || fx === 'dash') { c.save(); c.shadowColor = `rgba(${CY},.8)`; c.shadowBlur = 4; mapTex(c, art.cv, art, h, pr, cam.dpr, 0.9); c.restore(); return; }
+      mapTex(c, art.cv, art, h, pr, cam.dpr, fx === 'laser' ? 0.75 : 0.85);
+    });
     // people: two rings breathing out on the floor and a thin pillar of light
     alive().forEach((p) => {
       if (p.path.length > 2) for (let j = 1; j < p.path.length; j++) { const a = p.path[j - 1], b = p.path[j], k = Math.max(0, 1 - (t - b.t) / 4) * p.a; line(c, pr(a.x, a.y, 0), pr(b.x, b.y, 0), `rgba(${HOT},${0.7 * k})`, 1.6 * k + 0.3, 6); }
@@ -270,7 +292,12 @@
 
   /* ---------- page ---------- */
   const VARIANTS = [
-    ['D', 'Clean hologram · 2D', 'The clean hologram straight from above, no perspective: the fine dotted floor, the glowing room edge, the radar wave from the sensor, furniture as its glowing line drawing; a person is two rings with a soft glow, and their zone lights up and counts.', cleanHolo, 'flat2d'],
+    ['N1', 'Soft bloom', 'The 2D map as it is: every edge glows softly around itself.', cleanHolo, 'flat2d', 'bloom'],
+    ['N2', 'Neon tube', 'Like a real neon tube: a white-hot core inside a coloured glow — on the walls, the zones and the furniture.', cleanHolo, 'flat2d', 'tube'],
+    ['N3', 'Light chase', 'The edges sit dim; a short bright stretch of light runs around the room and around each zone.', cleanHolo, 'flat2d', 'chase'],
+    ['N4', 'Flowing dashes', 'Glowing dashes that flow slowly along every edge, like a signal moving.', cleanHolo, 'flat2d', 'dash'],
+    ['N5', 'Inner glow', 'No glow outside: the light faces inwards, as if each shape were lit glass. Calm and clean.', cleanHolo, 'flat2d', 'inner'],
+    ['N6', 'Laser', 'Thin, sharp lines with bright points on the corners and one laser dot travelling along each edge.', cleanHolo, 'flat2d', 'laser'],
     ['C', 'Clean hologram', 'Your pick, the perspective, with everything extra taken away: no readouts, rulers, banners or big dots. A fine dotted floor, one quiet radar wave from the sensor, furniture as its own glowing lines; a person is two rings and a thin pillar of light, and their zone lights up and counts.', cleanHolo, 'persp'],
     ['A', 'Holographic plane', 'Refs 1 + 2: the room as a tilted holographic plane in deep blue, the floor in halftone dots, a glowing outline; furniture as its own line drawing raised to its height; each person a pulsing target with a pillar of light and a label banner; the path walked burns on the floor.', holo, 'persp'],
     ['B', 'Navigation HUD', 'Ref 3: top-down, blue blocks for furniture with their shapes in fine lines, dark thick walls like roads, zone pins, the walked route as a white line, each person a locator with a turning tick ring; a HUD frame with readouts.', nav, 'flat'],
@@ -296,7 +323,7 @@
       const kind = VARIANTS[i][4], W = cv.clientWidth || 343, H = kind === 'persp' ? 330 : kind === 'flat2d' ? Math.round((W - 24) / RW * RD + 24) : 440, dpr = window.devicePixelRatio || 1;
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px'; }
       const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-      if (kind === 'flat2d') cleanHolo(c, W, H, t, flatCam(W, H, dpr)); else if (kind === 'persp') VARIANTS[i][3](c, W, H, t, camera(W, H, dpr, VARIANTS[i][0] === 'C')); else nav(c, W, H, t);
+      if (kind === 'flat2d') cleanHolo(c, W, H, t, Object.assign(flatCam(W, H, dpr), { fx: VARIANTS[i][5] })); else if (kind === 'persp') VARIANTS[i][3](c, W, H, t, camera(W, H, dpr, VARIANTS[i][0] === 'C')); else nav(c, W, H, t);
       const ro = cv.parentNode.querySelector('.ro'); ro.querySelector('.w').textContent = n > 1 ? `${n} people` : n ? 'Someone here' : 'Empty'; ro.querySelector('.s').textContent = n ? (inZ.join(' · ') || 'Walking') : 'Nobody in the room';
     });
     requestAnimationFrame(loop);
