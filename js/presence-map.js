@@ -19,6 +19,8 @@ const RoomMap = (() => {
     purple: [191, 90, 242], pink: [255, 55, 95], teal: [64, 203, 224], indigo: [94, 92, 230] };
   const rgba = (c, a) => `rgba(${C[c][0]},${C[c][1]},${C[c][2]},${a})`;
   const ZONE_COLORS = ['blue', 'green', 'orange', 'yellow', 'red', 'purple', 'pink', 'teal', 'indigo', 'gray'];
+  let floorCache = '';
+  const FLOOR = () => floorCache || (floorCache = (getComputedStyle(document.documentElement).getPropertyValue('--fill-tertiary') || '').trim() || 'rgba(118,118,128,.24)');
   const FONT = (w, s) => `${w} ${s}px -apple-system, "SF Pro Text", Inter, system-ui, sans-serif`;
 
   /* what a zone is — the FP2's attributes in everyday words */
@@ -188,7 +190,9 @@ const RoomMap = (() => {
     const [sx, sy] = sensorAt(m), SX = X(sx), SY = Y(sy), ceil = m.mount === 'ceiling';
     c.save(); rr(c, 0, 0, W, H, 14); c.clip();
     // 1 · the floor
-    c.fillStyle = '#2a2a2d'; c.fillRect(0, 0, W, H);
+    // the floor = the cards' own see-through fill (fills/tertiary), so the map sits in the page like the cards under it
+    // (user 2026-12-09: a solid grey box didn't belong on the page)
+    c.fillStyle = FLOOR(); c.fillRect(0, 0, W, H);
     // 2 · what the sensor sees: one smooth shape (no stair-steps); everything else a little darker
     const view = () => { c.beginPath(); if (ceil) c.arc(SX, SY, 2 * M, 0, TAU); else { const v = VIEW[m.mount] || VIEW.wall; c.moveTo(SX, SY); c.arc(SX, SY, 8 * M, v[0] * Math.PI / 180, v[1] * Math.PI / 180); c.closePath(); } };
     // user 2026-12-09: the grey “not seen” corners only confused — the room stays clean; a zone outside the view gets a note instead.

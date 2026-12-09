@@ -9797,6 +9797,8 @@ const RoomMap = (() => {
     purple: [191, 90, 242], pink: [255, 55, 95], teal: [64, 203, 224], indigo: [94, 92, 230] };
   const rgba = (c, a) => `rgba(${C[c][0]},${C[c][1]},${C[c][2]},${a})`;
   const ZONE_COLORS = ['blue', 'green', 'orange', 'yellow', 'red', 'purple', 'pink', 'teal', 'indigo', 'gray'];
+  let floorCache = '';
+  const FLOOR = () => floorCache || (floorCache = (getComputedStyle(document.documentElement).getPropertyValue('--fill-tertiary') || '').trim() || 'rgba(118,118,128,.24)');
   const FONT = (w, s) => `${w} ${s}px -apple-system, "SF Pro Text", Inter, system-ui, sans-serif`;
 
   /* what a zone is — the FP2's attributes in everyday words */
@@ -9966,7 +9968,9 @@ const RoomMap = (() => {
     const [sx, sy] = sensorAt(m), SX = X(sx), SY = Y(sy), ceil = m.mount === 'ceiling';
     c.save(); rr(c, 0, 0, W, H, 14); c.clip();
     // 1 · the floor
-    c.fillStyle = '#2a2a2d'; c.fillRect(0, 0, W, H);
+    // the floor = the cards' own see-through fill (fills/tertiary), so the map sits in the page like the cards under it
+    // (user 2026-12-09: a solid grey box didn't belong on the page)
+    c.fillStyle = FLOOR(); c.fillRect(0, 0, W, H);
     // 2 · what the sensor sees: one smooth shape (no stair-steps); everything else a little darker
     const view = () => { c.beginPath(); if (ceil) c.arc(SX, SY, 2 * M, 0, TAU); else { const v = VIEW[m.mount] || VIEW.wall; c.moveTo(SX, SY); c.arc(SX, SY, 8 * M, v[0] * Math.PI / 180, v[1] * Math.PI / 180); c.closePath(); } };
     // user 2026-12-09: the grey “not seen” corners only confused — the room stays clean; a zone outside the view gets a note instead.
@@ -10486,31 +10490,32 @@ Devices.presence = (() => {
     h += `<div class="pad" data-key="scene"><div class="pr-map" role="img" aria-label="${esc(word(d) + (subText(d) ? ' · ' + subText(d) : ''))}" data-action="pr-maptap"><canvas data-keep data-id="${esc(d.id)}"></canvas></div></div>`;
     h += Kit.readout(word(d), tone(d), subText(d), has(d, 'relay') && st.relay ? 'Light on' : '');
     if (d.online && st.fall) h += `<div class="pad" data-key="fallok" style="margin-top:20px"><button class="btn btn-opposite btn-block" data-action="pr-fallok">They are OK</button></div>`;
-    // zones: one card each — the name and who is there; tap = that zone's day
-    const Z = has(d, 'zones') ? zonesOf(d) : [];
-    if (Z.length) h += `<div class="pad info-grid pr-zgrid" data-key="zones" style="margin-top:24px">${Z.map((z, i) => `<button class="info-card pr-zcard${Z.length % 2 && i === Z.length - 1 ? ' wide' : ''}" data-action="pr-zone" data-n="${z.n}"><span><i class="pr-zdot" style="background:${M().rgba(z.color || 'blue', 1)}"></i>${esc(z.name)}</span><b data-num>${esc(zoneWord(d, z))}</b></button>`).join('')}</div>`;
-    h += Kit.cards([
-      has(d, 'light') && ['Light', st.lux < 30 ? 'Dark' : st.lux < 200 ? 'Dim' : 'Bright'],
-      asleep(d) && ['Breathing', `${breath()} a minute`, { count: true }],
-      has(d, 'relay') && ['Ceiling light', st.relay ? 'On' : 'Off'],
-      has(d, 'climate') && ['Temperature', `${st.t.toFixed(1)} °C`, { count: true }],
-      has(d, 'climate') && ['Humidity', `${Math.round(st.h)} %`, { count: true }],
-      has(d, 'battery') && ['Battery', `${d.battery} %`, { wide: true, icon: 'battery', count: true }],
-    ], 'info', 24);
+    // everything under the readout is ONE grid of cards, 10 px apart like every device page (user 2026-12-09: “why are the gaps so big”):
+    // the zones (who is where; tap = that zone's day) · the readings · Installation | Zones and furniture · today's strip
+    const Z = has(d, 'zones') ? zonesOf(d) : [], items = [];
+    const group = (list) => list.forEach((html, i) => items.push(html.replace('%W%', list.length % 2 && i === list.length - 1 ? ' wide' : '')));
+    group(Z.map((z) => `<button class="info-card pr-zcard%W%" data-key="z${z.n}" data-action="pr-zone" data-n="${z.n}"><span><i class="pr-zdot" style="background:${M().rgba(z.color || 'blue', 1)}"></i>${esc(z.name)}</span><b data-num>${esc(zoneWord(d, z))}</b></button>`));
+    group([
+      has(d, 'light') && ['light', 'Light', st.lux < 30 ? 'Dark' : st.lux < 200 ? 'Dim' : 'Bright'],
+      asleep(d) && ['breath', 'Breathing', `${breath()} a minute`, 'count'],
+      has(d, 'relay') && ['relay', 'Ceiling light', st.relay ? 'On' : 'Off'],
+      has(d, 'climate') && ['t', 'Temperature', `${st.t.toFixed(1)} °C`, 'count'],
+      has(d, 'climate') && ['h', 'Humidity', `${Math.round(st.h)} %`, 'count'],
+    ].filter(Boolean).map(([k, l, v, n]) => `<div class="info-card%W%" data-key="c-${k}"><span>${esc(l)}</span><b data-num${n ? '="count"' : ''}>${esc(v)}</b></div>`));
+    if (has(d, 'battery')) items.push(`<div class="info-card wide" data-key="c-batt"><span>Battery</span><b data-num="count">${d.battery} %</b>${icon('battery')}</div>`);
     // like the FP2's “Installation mode | Zone management”: two tiles that open the room set-up
-    if (has(d, 'zones')) {
-      const tiles = [has(d, 'mount') && ['pr-install', 'Installation', MOUNTS.find((x) => x[0] === S(d, 'mount').at)[1]], ['pr-zones', 'Zones and furniture', Z.length ? `${Z.length} zone${Z.length > 1 ? 's' : ''}` : 'Not drawn yet']].filter(Boolean);
-      h += `<div class="pad info-grid" data-key="tiles" style="margin-top:24px">${tiles.map(([a, l, v]) => `<button class="info-card pr-zcard pr-tile${tiles.length === 1 ? ' wide' : ''}" data-action="${a}"><span>${esc(l)}</span><b>${esc(v)}</b>${icon('chevron-right', 'chev')}</button>`).join('')}</div>`;
-    }
-    if (has(d, 'history')) h += strip('strip', 'Occupied today', st.today);
+    if (has(d, 'zones')) group([has(d, 'mount') && ['pr-install', 'Installation', MOUNTS.find((x) => x[0] === S(d, 'mount').at)[1]], ['pr-zones', 'Zones and furniture', Z.length ? `${Z.length} zone${Z.length > 1 ? 's' : ''}` : 'Not drawn yet']].filter(Boolean)
+      .map(([a, l, v]) => `<button class="info-card pr-zcard pr-tile%W%" data-key="t-${a}" data-action="${a}"><span>${esc(l)}</span><b>${esc(v)}</b>${icon('chevron-right', 'chev')}</button>`));
+    if (has(d, 'history')) items.push(strip('strip', 'Occupied today', st.today, true));
+    if (items.length) h += `<div class="pad info-grid" data-key="cards" style="margin-top:24px">${items.join('')}</div>`;
     return h + '<div style="height:28px"></div>';
   }
   const breath = () => 13 + Math.round((Math.sin(Date.now() / 20000) + 1) * 1.5);
-  function strip(key, label, ranges) {
+  function strip(key, label, ranges, bare) {
     const t0 = new Date(); t0.setHours(0, 0, 0, 0); const day = 86400000, now = Date.now(), pct = (t) => ((Math.max(t0.getTime(), t) - t0.getTime()) / day) * 100;
     const R = ranges.filter(([a, b]) => (b || now) > t0.getTime());
-    return `<div class="pad" data-key="${key}" style="margin-top:24px"><div class="info-card wide sm-level pr-strip-card"><span>${esc(label)} · ${Kit.dur(R.reduce((s, [a, b]) => s + ((b || now) - Math.max(a, t0.getTime())), 0) / 1000)}</span>
-      <div class="ct-strip"><div class="bar">${R.map(([a, b]) => `<i style="left:${pct(a).toFixed(2)}%;width:max(3px,${(pct(b || now) - pct(a)).toFixed(2)}%)"></i>`).join('')}<b style="left:${pct(now).toFixed(2)}%"></b></div><div class="axis"><span>0:00</span><span>12:00</span><span>24:00</span></div></div></div></div>`;
+    return `${bare ? '' : `<div class="pad" data-key="${key}" style="margin-top:24px">`}<div class="info-card wide sm-level pr-strip-card"${bare ? ` data-key="${key}"` : ''}><span>${esc(label)} · ${Kit.dur(R.reduce((s, [a, b]) => s + ((b || now) - Math.max(a, t0.getTime())), 0) / 1000)}</span>
+      <div class="ct-strip"><div class="bar">${R.map(([a, b]) => `<i style="left:${pct(a).toFixed(2)}%;width:max(3px,${(pct(b || now) - pct(a)).toFixed(2)}%)"></i>`).join('')}<b style="left:${pct(now).toFixed(2)}%"></b></div><div class="axis"><span>0:00</span><span>12:00</span><span>24:00</span></div></div></div>${bare ? '' : '</div>'}`;
   }
   function live(d, root) { UI.setNum(root.querySelector('[data-live="sub"]'), subText(d)); }
 
@@ -10521,8 +10526,7 @@ Devices.presence = (() => {
       title: z.name,
       render: () => {
         const s = d.st.zs[z.n] || { c: 0, since: Date.now(), today: [] };
-        return `<div class="info-grid">${[['Now', zoneWord(d, z)], [s.c ? 'For' : 'Empty for', Kit.dur((Date.now() - s.since) / 1000)]].map(([a, b]) => `<div class="info-card"><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>`
-          + strip('zstrip', 'Someone here today', s.today).replace('class="pad"', 'class=""')
+        return `<div class="info-grid">${[['Now', zoneWord(d, z)], [s.c ? 'For' : 'Empty for', Kit.dur((Date.now() - s.since) / 1000)]].map(([a, b]) => `<div class="info-card"><span>${a}</span><b>${esc(b)}</b></div>`).join('')}${strip('zstrip', 'Someone here today', s.today, true)}</div>`
           + `<div class="list" style="margin-top:20px"><button class="cell" data-action="pr-zedit" data-n="${z.n}"><span class="cell-main cell-title">Change this zone</span>${icon('chevron-right', 'chev')}</button></div>`;
       },
     });
