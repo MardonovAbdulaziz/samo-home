@@ -220,7 +220,7 @@ const RoomMap = (() => {
     // 6 · furniture
     (m.stickers || []).forEach((s) => {
       const b = stickerBox(m, s, px);
-      c.save(); c.translate(b.cx, b.cy - r0 * px); c.rotate((s.rot || 0) * Math.PI / 2); sticker(c, s.kind, b.w, b.h, o.sel && o.sel.sticker === s.id); c.restore();
+      c.save(); c.translate(b.cx, b.cy - r0 * px); c.rotate((s.rot || 0) * Math.PI / 2); sticker(c, s.kind, b.w, b.h, false); c.restore();
     });
     // the rectangle while drawing a new zone
     if (o.draft) { const d = o.draft, x0 = X(Math.min(d.c0, d.c1)), y0 = Y(Math.min(d.r0, d.r1)), w = (Math.abs(d.c1 - d.c0) + 1) * px, h = (Math.abs(d.r1 - d.r0) + 1) * px;
@@ -243,8 +243,14 @@ const RoomMap = (() => {
       if (p.a < 0.02) return; const x = X(p.x), y = Y(p.y), br = p.still ? (1 - Math.cos(t * TAU / 4.5)) / 2 : 0;
       const hr = 20 + 6 * br, g = c.createRadialGradient(x, y, 0, x, y, hr); g.addColorStop(0, rgba(p.fall ? 'red' : 'blue', 0.4 * p.a)); g.addColorStop(1, rgba('blue', 0));
       c.fillStyle = g; c.beginPath(); c.arc(x, y, hr, 0, TAU); c.fill();
-      c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 4; c.beginPath(); c.arc(x, y, 8.5, 0, TAU); c.fillStyle = `rgba(255,255,255,${0.97 * p.a})`; c.fill(); c.shadowColor = 'transparent'; c.shadowBlur = 0;
-      c.beginPath(); c.arc(x, y, 6.5, 0, TAU); c.fillStyle = rgba(p.fall ? 'red' : 'blue', p.a); c.fill();
+      // a person = a blue disc with a white person in it (user 2026-12-09: “a user icon, not a dot”); red when they fell
+      const R = 11;
+      c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 5; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fillStyle = `rgba(255,255,255,${0.97 * p.a})`; c.fill(); c.shadowColor = 'transparent'; c.shadowBlur = 0;
+      c.beginPath(); c.arc(x, y, R - 1.8, 0, TAU); c.fillStyle = rgba(p.fall ? 'red' : 'blue', p.a); c.fill();
+      c.save(); c.beginPath(); c.arc(x, y, R - 1.8, 0, TAU); c.clip(); c.fillStyle = `rgba(255,255,255,${p.a})`;
+      c.beginPath(); c.arc(x, y - 2.6, 3.1, 0, TAU); c.fill();                       // head
+      c.beginPath(); c.ellipse(x, y + 7.2, 6.2, 5, 0, Math.PI, 0); c.closePath(); c.fill();   // shoulders
+      c.restore();
     });
     // 10 · the sensor: a white pill on the wall (in a corner turned 45°, on the ceiling round), a slow pulse, its name
     if (!o.noSensor) {
@@ -258,6 +264,22 @@ const RoomMap = (() => {
         const lx = m.mount === 'right' ? px0 - 52 : m.mount === 'left' ? px0 + 14 : px0 + 18, ly = ceil ? py0 - 20 : py0 + (m.mount === 'wall' ? 0 : 10);
         c.fillText('Sensor', ceil ? px0 - c.measureText('Sensor').width / 2 : m.mount === 'right' ? lx + 8 : lx, ly);
       }
+    }
+    // the chosen piece of furniture: a dashed frame and its controls right on it (user 2026-12-09) —
+    // × remove (top right) · ↻ turn (bottom left) · ⤡ drag to resize (bottom right)
+    const chosen = o.sel && o.sel.sticker && (m.stickers || []).find((q) => q.id === o.sel.sticker);
+    if (chosen) {
+      const H2 = handles(m, chosen, px, r0), b = H2.box;
+      c.setLineDash([4, 3]); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 1.5; rr(c, b.x, b.y, b.w, b.h, 6); c.stroke(); c.setLineDash([]);
+      [['del', '#ff453a'], ['rot', '#fff'], ['size', '#fff']].forEach(([k, bg]) => {
+        const [hx, hy] = H2[k];
+        c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 6; c.beginPath(); c.arc(hx, hy, HANDLE, 0, TAU); c.fillStyle = bg; c.fill(); c.shadowColor = 'transparent'; c.shadowBlur = 0;
+        c.strokeStyle = k === 'del' ? '#fff' : '#1c1c1e'; c.fillStyle = c.strokeStyle; c.lineWidth = 1.8; c.lineCap = 'round'; c.beginPath();
+        if (k === 'del') { c.moveTo(hx - 4, hy - 4); c.lineTo(hx + 4, hy + 4); c.moveTo(hx + 4, hy - 4); c.lineTo(hx - 4, hy + 4); c.stroke(); }
+        if (k === 'rot') { c.arc(hx, hy, 5, -Math.PI * 0.9, Math.PI * 0.45); c.stroke(); c.beginPath(); const ax = hx + 5 * Math.cos(-Math.PI * 0.9), ay = hy + 5 * Math.sin(-Math.PI * 0.9); c.moveTo(ax - 3.2, ay - 0.6); c.lineTo(ax + 0.4, ay - 3.4); c.lineTo(ax + 1.6, ay + 1.2); c.closePath(); c.fill(); }
+        if (k === 'size') { c.moveTo(hx - 4.5, hy - 4.5); c.lineTo(hx + 4.5, hy + 4.5); c.stroke(); c.beginPath(); c.moveTo(hx - 4.5, hy - 4.5); c.lineTo(hx - 4.5, hy - 0.5); c.moveTo(hx - 4.5, hy - 4.5); c.lineTo(hx - 0.5, hy - 4.5); c.moveTo(hx + 4.5, hy + 4.5); c.lineTo(hx + 4.5, hy + 0.5); c.moveTo(hx + 4.5, hy + 4.5); c.lineTo(hx + 0.5, hy + 4.5); c.stroke(); }
+        c.lineCap = 'butt';
+      });
     }
     // 11 · the scale: “1 m” — so a square has a size
     if (!o.noScale) {
@@ -273,6 +295,16 @@ const RoomMap = (() => {
     return { px, r0, W, H };
   }
 
+  // the controls of a chosen piece of furniture (CSS px): × top right, ↻ bottom left, ⤡ bottom right
+  const HANDLE = 11;
+  function handles(m, s, px, r0 = 0) {
+    const b = stickerBox(m, s, px), cy = b.cy - r0 * px, pad = 5, x0 = b.cx - b.bw / 2 - pad, y0 = cy - b.bh / 2 - pad, x1 = b.cx + b.bw / 2 + pad, y1 = cy + b.bh / 2 + pad;
+    return { box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, del: [x1, y0], rot: [x0, y1], size: [x1, y1], c: [b.cx, cy] };
+  }
+  function handleAt(m, info, s, x, y) {
+    const H = handles(m, s, info.px, info.r0);
+    return ['del', 'rot', 'size'].find((k) => Math.hypot(x - H[k][0], y - H[k][1]) <= HANDLE + 6) || null;
+  }
   /* what is under a point (CSS px inside the canvas) */
   function hit(m, info, x, y) {
     const px = info.px, gx = x / px, gy = y / px + info.r0;
@@ -305,5 +337,5 @@ const RoomMap = (() => {
       stickers: tp.stickers.map(([kind, x, y, rot], i) => ({ id: 's' + i + Date.now().toString(36), kind, x: toC(x + ox), y: toC(y), rot, s: 1 })),
     };
   }
-  return { draw, hit, sees, sensorAt, template, sticker, stickerBox, TEMPLATES: T, STICKERS, KINDS, ZONE_COLORS, MAX_STICKERS, MAX_ZONES, rgba, cellKey, parse };
+  return { draw, hit, handles, handleAt, sees, sensorAt, template, sticker, stickerBox, TEMPLATES: T, STICKERS, KINDS, ZONE_COLORS, MAX_STICKERS, MAX_ZONES, rgba, cellKey, parse };
 })();

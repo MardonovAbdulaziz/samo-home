@@ -138,8 +138,17 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   await go('places.html?id=d-fp2&from=device');
   await click('.footer-cta [data-action="pz-furn"]'); await sl(500);
   await click('[data-action="pz-add"][data-k="bed"]'); await sl(500);
-  s = await ev(() => ({ n: Store.device('d-fp2').stickers.length, tools: !!document.querySelector('[data-action="pz-rot"]') }));
-  ok('Furniture: tapping Bed puts it on the map and shows Turn / Smaller / Bigger / Remove', s.n === 7 && s.tools, JSON.stringify(s));
+  s = await ev(() => ({ n: Store.device('d-fp2').stickers.length, hint: document.querySelector('[data-key="tools"]').textContent }));
+  ok('Furniture: tapping Bed puts it on the map, chosen, with its controls on it (↻ turn, resize, × remove)', s.n === 7 && /Bed: drag it/.test(s.hint), JSON.stringify(s));
+  // the controls sit on the piece itself: ↻ (bottom left) turns it, × (top right) removes it
+  const hb = await ev(() => { const d = Store.device('d-fp2'), st = d.stickers[d.stickers.length - 1], cv = document.getElementById('prMap'), r = cv.getBoundingClientRect(), m = Object.assign(Devices.presence.room(d), { stickers: d.stickers }), H = RoomMap.handles(m, st, r.width / m.cols, 0);
+    return { rot: [r.left + H.rot[0], r.top + H.rot[1]], del: [r.left + H.del[0], r.top + H.del[1]] }; });
+  await pg.mouse.click(...hb.rot); await sl(400);
+  s = await ev(() => Store.device('d-fp2').stickers.slice(-1)[0].rot);
+  ok('Furniture: ↻ next to the piece turns it a quarter', s === 1, s);
+  await pg.mouse.click(...(await ev(() => { const d = Store.device('d-fp2'), st = d.stickers[d.stickers.length - 1], cv = document.getElementById('prMap'), r = cv.getBoundingClientRect(), m = Object.assign(Devices.presence.room(d), { stickers: d.stickers }), H = RoomMap.handles(m, st, r.width / m.cols, 0); return [r.left + H.del[0], r.top + H.del[1]]; }))); await sl(400);
+  s = await ev(() => Store.device('d-fp2').stickers.length);
+  ok('Furniture: × next to the piece removes it', s === 6, s);
 
   // ---- vibration
   await go('device.html?id=d-vibration');

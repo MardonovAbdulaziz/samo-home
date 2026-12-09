@@ -47,9 +47,7 @@
     let h = UI.toolbar({ title: 'Zones and furniture', back, plain: true });
     h += '<div style="height:12px"></div>' + mapHTML();
     const s = (d.stickers || []).find((x) => x.id === sel);
-    h += s ? `<div class="pad pr-tools" data-key="tools"><span class="pr-tools-name">${esc(RM.STICKERS[s.kind][0])}</span>
-        <button data-action="pz-rot">Turn</button><button data-action="pz-size" data-v="-1" ${(s.s || 1) <= 0.6 ? 'disabled' : ''}>Smaller</button><button data-action="pz-size" data-v="1" ${(s.s || 1) >= 1.6 ? 'disabled' : ''}>Bigger</button><button class="danger" data-action="pz-sdel">Remove</button></div>`
-      : `<div class="list-footer" data-key="tools">Tap a zone to change it${full ? ', drag furniture to move it' : ''}.</div>`;
+    h += `<div class="list-footer" data-key="tools">${s ? `${esc(RM.STICKERS[s.kind][0])}: drag it to move · ↻ turns it · drag the corner to resize · × removes it.` : `Tap a zone to change it${full ? ', tap furniture to move it' : ''}.`}</div>`;
     const Z = d.zones.filter((z) => z.cells.length);
     if (Z.length) h += `<div class="list" style="margin-top:24px">${Z.map((z) => `<a class="cell has-icon" href="${listUrl}&z=${z.n}"><span class="cell-icon">${dotHTML(z)}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(z.name)}</span><span class="cell-sub" style="display:block">${esc(sizeText(z))}</span></span>${icon('chevron-right', 'chev')}</a>`).join('')}</div>
       ${Z.length >= MAX ? `<div class="list-footer">This sensor keeps up to ${MAX} zones.</div>` : ''}`;
@@ -185,6 +183,8 @@
     cv.addEventListener('pointerdown', (e) => {
       if (!info) return; const [x, y] = pt(e, cv), h = RM.hit(model(), info, x, y), z = zone();
       g = { x0: x, y0: y, h, moved: false }; cv.setPointerCapture(e.pointerId);
+      const chosen = !z && sel && d.stickers.find((q) => q.id === sel), hd = chosen && RM.handleAt(model(), info, chosen, x, y);
+      if (hd) { g.handle = hd; g.st0 = chosen; g.s0 = chosen.s || 1; const H = RM.handles(model(), chosen, info.px, info.r0); g.c = H.c; g.dist0 = Math.hypot(x - H.c[0], y - H.c[1]); return; }
       if (z) { g.paint = z.cells.includes(RM.cellKey(...h.cell)) ? 'erase' : 'add'; g.done = new Set(); }
       else if (h.sticker) { const s = d.stickers.find((q) => q.id === h.sticker); g.st = s; g.sx = s.x; g.sy = s.y; }
     });
@@ -192,6 +192,8 @@
       if (!g || !info) return; const [x, y] = pt(e, cv);
       if (!g.moved && Math.hypot(x - g.x0, y - g.y0) > 6) g.moved = true;
       if (!g.moved) return;
+      if (g.handle === 'size') { g.st0.s = Math.round(Math.max(0.5, Math.min(2, g.s0 * Math.hypot(x - g.c[0], y - g.c[1]) / Math.max(8, g.dist0))) * 20) / 20; return; }
+      if (g.handle) return;
       const h = RM.hit(model(), info, x, y), z = zone();
       if (z) paintCell(z, h.cell);
       else if (g.st) { const m = model(); g.st.x = Math.max(0, Math.min(m.cols, g.sx + (x - g.x0) / info.px)); g.st.y = Math.max(0, Math.min(m.rows, g.sy + (y - g.y0) / info.px)); sel = g.st.id; }
@@ -199,6 +201,9 @@
     });
     const end = () => {
       if (!g) return; const G = g; g = null; const z = zone();
+      if (G.handle === 'del') { d.stickers = d.stickers.filter((q) => q !== G.st0); sel = null; save(); render(); return; }
+      if (G.handle === 'rot') { G.st0.rot = ((G.st0.rot || 0) + 1) % 4; save(); render(); return; }
+      if (G.handle === 'size') { save(); render(); return; }
       if (z) { if (!G.moved) paintCell(z, G.h.cell, G); save(); render(); return; }
       if (G.st) { if (G.moved) save(); sel = G.st.id; render(); return; }
       if (!G.moved) {   // a tap
