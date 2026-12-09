@@ -29,7 +29,7 @@
   const kindOf = (z) => z.kind || 'zone';
   const save = () => { Store.save(); };
   // “Door or passage · 2 m²” — what it is (when not a place for people) and how big, so two zones are told apart
-  const sizeText = (z) => [kindOf(z) === 'zone' ? '' : KIND_NAME(kindOf(z)), `${+(z.cells.length * 0.25).toFixed(2)} m²`].filter(Boolean).join(' · ');
+  const sizeText = (z) => [kindOf(z) === 'zone' ? '' : KIND_NAME(kindOf(z)), `${+(z.cells.length * 0.25).toFixed(2)} m²`, kindOf(z) === 'zone' && unseen(z) ? 'Partly not seen' : ''].filter(Boolean).join(' · ');
   const dotHTML = (z) => `<i class="pr-zdot lg" style="background:${kindOf(z) === 'zone' ? RM.rgba(z.color || 'blue', 1) : 'transparent'}" data-k="${kindOf(z)}"></i>`;
 
   // after the room got smaller: squares outside it go, furniture outside it moves to the edge
@@ -39,6 +39,9 @@
     (d.stickers || []).forEach((st) => { const b = RM.stickerBox(m, st, 1); st.x = Math.max(b.bw / 2, Math.min(st.x, m.cols - b.bw / 2)); st.y = Math.max(b.bh / 2, Math.min(st.y, m.rows - b.bh / 2)); });
   }
   fit();
+
+  // squares of a zone the sensor can't see (beside a wall sensor, past 8 m, outside a ceiling sensor's 2 m)
+  const unseen = (z) => { const m = model(); return z.cells.filter((k) => { const [a, b2] = RM.parse(k); return !RM.sees(m, a - 0.5, b2 - 0.5); }).length; };
 
   /* ---------- pages ---------- */
   const mapHTML = (cls = '') => `<div class="pad pr-edit ${cls}"><canvas id="prMap" data-keep></canvas></div>`;
@@ -62,7 +65,7 @@
         <button class="field-clear" data-action="pl-clear" aria-label="Clear">${icon('close-circle', 'icon icon-sm')}</button></label>
       ${k === 'zone' || k === 'door' || k === 'nofall' ? `<div class="pad name-chips">${(k === 'door' ? ['Door', 'Hall', 'Balcony', 'Kitchen door'] : k === 'nofall' ? ['Sofa', 'Bed', 'Armchair'] : T.NAMES).map((n) => `<button class="name-chip" data-action="pl-name" data-n="${n}">${n}</button>`).join('')}</div>` : ''}
       <div style="height:32px"></div>${mapHTML()}
-      <div class="list-footer">Drag over the squares to add them to ${esc(z.name)} or take them away.</div>`;
+      <div class="list-footer">${unseen(z) ? `Part of ${esc(z.name)} is outside what the sensor sees — people there won’t be noticed. ` : ''}Drag over the squares to add them to ${esc(z.name)} or take them away.</div>`;
     if (full) h += `<div class="list" style="margin-top:32px"><button class="cell" data-action="pz-kinds"><span class="cell-main cell-title">What is it</span><span class="cell-value">${esc(KIND_NAME(k))}</span>${icon('chevron-right', 'chev')}</button></div>`;
     if (k === 'zone') h += `<div class="list-header" style="margin-top:32px">Colour</div><div class="list"><div class="swatches group-pad sw-card">${RM.ZONE_COLORS.map((c) => `<button class="swatch" style="background:${RM.rgba(c, 1)}" aria-pressed="${(z.color || 'blue') === c}" aria-label="${c}" data-action="pz-color" data-c="${c}"></button>`).join('')}</div></div>`;
     if (!isNew) h += '<div class="pad" style="margin-top:32px"><button class="btn btn-danger btn-block" data-action="pz-del">Remove zone</button></div>';

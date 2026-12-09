@@ -189,15 +189,20 @@ const RoomMap = (() => {
     c.fillStyle = '#2a2a2d'; c.fillRect(0, 0, W, H);
     // 2 · what the sensor sees: one smooth shape (no stair-steps); everything else a little darker
     const view = () => { c.beginPath(); if (ceil) c.arc(SX, SY, 2 * M, 0, TAU); else { const v = VIEW[m.mount] || VIEW.wall; c.moveTo(SX, SY); c.arc(SX, SY, 8 * M, v[0] * Math.PI / 180, v[1] * Math.PI / 180); c.closePath(); } };
-    c.save(); c.beginPath(); c.rect(0, 0, W, H); view(); c.fillStyle = 'rgba(0,0,0,.42)'; c.fill('evenodd'); c.restore();
+    // user 2026-12-09: the grey “not seen” corners only confused — the room stays clean; a zone outside the view gets a note instead.
+    // Only a ceiling sensor (falls) shows its 2 m circle: a fall outside it is not noticed.
+    if (o.blind) { c.save(); c.beginPath(); c.rect(0, 0, W, H); view(); c.fillStyle = 'rgba(0,0,0,.42)'; c.fill('evenodd'); c.restore(); }
     // 3 · a 1 m grid (0.5 m lines only while editing, very faint)
     const step = 1 / m.cell;
     for (let i = 1; i < m.cols; i++) { const whole = i % step === 0; if (!whole && !o.edit) continue; c.fillStyle = whole ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.03)'; c.fillRect(Math.round(X(i)), 0, 1, H); }
     for (let j = Math.ceil(r0) + 1; j < r1; j++) { const whole = j % step === 0; if (!whole && !o.edit) continue; c.fillStyle = whole ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.03)'; c.fillRect(0, Math.round(Y(j)), W, 1); }
     // 4 · the edge of what it sees: dashed blue, with words
-    c.save(); c.setLineDash([5, 4]); c.strokeStyle = rgba('blue', 0.6); c.lineWidth = 1.25; c.beginPath();
-    if (ceil) c.arc(SX, SY, 2 * M, 0, TAU); else { const v = VIEW[m.mount] || VIEW.wall; c.moveTo(SX, SY); c.arc(SX, SY, 8 * M, v[0] * Math.PI / 180, v[1] * Math.PI / 180); c.closePath(); }
-    c.stroke(); c.restore();
+    if (o.blind || ceil) {
+      c.save(); c.setLineDash([5, 4]); c.strokeStyle = rgba('blue', 0.6); c.lineWidth = 1.25; c.beginPath();
+      if (ceil) c.arc(SX, SY, 2 * M, 0, TAU); else { const v = VIEW[m.mount] || VIEW.wall; c.moveTo(SX, SY); c.arc(SX, SY, 8 * M, v[0] * Math.PI / 180, v[1] * Math.PI / 180); c.closePath(); }
+      c.stroke(); c.restore();
+      if (ceil && o.labels !== false) { c.font = FONT(600, 10); c.textBaseline = 'middle'; c.fillStyle = rgba('blue', 0.9); const tx = 'Falls are seen inside', tw = c.measureText(tx).width; c.fillText(tx, SX - tw / 2, Math.min(H - 10, SY + 2 * M + 10)); }
+    }
     // 5 · zones
     const ZK = { door: 'green', noise: 'gray', nofall: 'orange' };
     (m.zones || []).forEach((z, zi) => {
