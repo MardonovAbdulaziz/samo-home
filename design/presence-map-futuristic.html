@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presence Map Futuristic</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: #0b0b0d; color: var(--label-primary); font: var(--body-md); font-family: var(--font); -webkit-font-smoothing: antialiased; padding: 40px 32px 80px; }
+  h1 { font: 700 30px/36px var(--font); margin: 0 0 8px; letter-spacing: .3px; }
+  .lead { color: var(--label-secondary); max-width: 900px; margin: 0 0 20px; font: var(--body-lg); }
+  .bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; padding: 12px 0 16px; margin-bottom: 16px; background: linear-gradient(#0b0b0d 80%, transparent); }
+  .seg { display: inline-flex; padding: 2px; border-radius: 10px; background: var(--fill-tertiary); }
+  .seg button { appearance: none; border: 0; background: transparent; color: var(--label-primary); font: var(--body-sm-accent); font-family: var(--font); height: 30px; padding: 0 14px; border-radius: 8px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--segment-active); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(375px, 1fr)); gap: 40px 28px; }
+  .card h3 { font: var(--body-lg-accent); margin: 0; display: flex; gap: 10px; align-items: baseline; }
+  .card h3 i { font-style: normal; color: var(--primary); font: var(--body-sm-accent); }
+  .card p { margin: 4px 0 12px; color: var(--label-secondary); font: var(--body-sm); min-height: 36px; max-width: 375px; }
+  /* the device page around the map: same gradient, same readout, so the picture is judged in place */
+  .mock { width: 375px; max-width: 100%; border-radius: 32px; overflow: hidden; padding: 20px 16px 20px;
+    background: radial-gradient(120% 60% at 50% 115%, rgba(10,132,255,.42) 0%, rgba(10,132,255,.22) 35%, rgba(10,132,255,.06) 70%, rgba(10,132,255,0) 100%), #0d1118; }
+  .mock canvas { display: block; width: 343px; max-width: 100%; }
+  .ro { padding: 20px 4px 0; }
+  .ro .w { font: 700 34px/40px var(--font); letter-spacing: .4px; }
+  .ro .s { color: var(--label-secondary); font: var(--body-md); margin-top: 2px; }
+  @media (max-width: 480px) { body { padding: 24px 12px 60px; } .grid { grid-template-columns: 1fr; } .mock { width: 100%; } }
+</style>
+</head>
+<body>
+  <h1>Presence map — futuristic</h1>
+  <p class="lead">Six other looks for the FP2 room map, the app's map is not changed. Same room, same zones, same furniture, same people — only the drawing differs: dots, dashes, a sweep, neon lines, particles, a hologram. Pick one (or parts of several) and it can replace the device-page map.</p>
+  <div class="bar">
+    <div class="seg" id="state"><button data-v="two" aria-pressed="true">2 people</button><button data-v="walk" aria-pressed="false">Someone walks</button><button data-v="empty" aria-pressed="false">Empty</button></div>
+  </div>
+  <div class="grid" id="grid"></div>
+
+<script src="../js/presence-map.js"></script>
+<script>
+(() => {
+  const RM = RoomMap, TAU = Math.PI * 2;
+  const m = { cols: 12, rows: 16, cell: 0.5, mount: 'wall' };
+  const T = RM.template('living', m); Object.assign(m, T);
+  const zoneCol = { blue: '#0A84FF', orange: '#FF7C0A', green: '#30D158' };
+  const zc = (z) => (z.kind === 'door' ? zoneCol.green : zoneCol[z.color] || zoneCol.blue);
+  const box = (z) => { const p = z.cells.map(RM.parse); const a0 = Math.min(...p.map((q) => q[0])) - 1, a1 = Math.max(...p.map((q) => q[0])), b0 = Math.min(...p.map((q) => q[1])) - 1, b1 = Math.max(...p.map((q) => q[1])); return { a0, a1, b0, b1 }; };
+  const [SX, SY] = RM.sensorAt(m);
+  const VARIANTS = [
+    ['A', 'Dot grid', 'The floor is a grid of dots, not lines. Dots light up blue around a person. Zones are only their corner brackets; furniture is a soft white silhouette.', dotGrid],
+    ['B', 'Blueprint', 'Dashed lines like an architect’s drawing: dashed grid, dashed furniture outlines, metre marks on the edges. People are crosshairs with their place in metres.', blueprint],
+    ['C', 'Radar sweep', 'Rings every metre and rays from the sensor; a beam sweeps the 120° it sees. People flash when the beam passes and leave a fading echo.', radar],
+    ['D', 'Neon wireframe', 'No grid. Furniture is a thin glowing line around its shape, zones a neon frame. People are bright orbs with a short light trail when they walk.', neon],
+    ['E', 'Particle floor', 'The floor is made of tiny drifting particles. They gather light around people, take the zone’s colour inside a zone and dim under furniture.', particles],
+    ['F', 'Hologram scan', 'A cyan hologram: scan lines, a bright bar scanning down the room, furniture with a slight colour split. People stand in a beam of light.', hologram],
+  ];
+
+  /* ---------- the world: people walk, sit, leave ---------- */
+  let mode = 'two';
+  const sofa = [5.5, 8.2], chair = [10.5, 6.5], door = [1.5, 14.6], mid = [6.5, 11.5];
+  const P = [{ id: 1, x: sofa[0], y: sofa[1], tx: sofa[0], ty: sofa[1], a: 1, trail: [] }, { id: 2, x: chair[0], y: chair[1], tx: chair[0], ty: chair[1], a: 1, trail: [] }];
+  const walkPath = [door, mid, sofa, chair, mid, door]; let walkI = 0;
+  function world(t, dt) {
+    if (mode === 'two') { P[0].tx = sofa[0]; P[0].ty = sofa[1]; P[1].tx = chair[0]; P[1].ty = chair[1]; P.forEach((p) => { p.ta = 1; }); }
+    if (mode === 'walk') { const q = walkPath[walkI]; P[0].tx = q[0]; P[0].ty = q[1]; if (Math.hypot(P[0].x - q[0], P[0].y - q[1]) < 0.15) walkI = (walkI + 1) % walkPath.length; P[0].ta = 1; P[1].ta = 0; }
+    if (mode === 'empty') P.forEach((p) => { p.ta = 0; });
+    P.forEach((p) => {
+      const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), sp = 2.4 * dt;   // 1.2 m/s in cells
+      if (d > 0.01) { p.x += dx / d * Math.min(d, sp); p.y += dy / d * Math.min(d, sp); }
+      p.moving = d > 0.05; p.a += ((p.ta || 0) - p.a) * Math.min(1, dt * 3);
+      p.trail.unshift([p.x, p.y]); p.trail.length = Math.min(p.trail.length, 40);
+    });
+  }
+
+  /* ---------- helpers ---------- */
+  const sil = new Map();   // a sticker's silhouette in one colour (offscreen), and its 1-px outline
+  function silhouette(s, px, color, outline) {
+    const b = RM.stickerBox(m, s, px), key = `${s.id}|${px}|${color}|${outline}`;
+    if (sil.has(key)) return { c: sil.get(key), b };
+    const pad = 6, dpr = 2, W = Math.ceil(b.bw + pad * 2), H = Math.ceil(b.bh + pad * 2);
+    const cv = document.createElement('canvas'); cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext('2d'); c.scale(dpr, dpr);
+    c.translate(W / 2, H / 2); c.rotate((s.rot || 0) * Math.PI / 2); RM.sticker(c, s.kind, b.w, b.h, false);
+    // tint, but keep the inside (cushions, pillows, leaves): a flat silhouette for the outline, a colour wash over the drawing otherwise
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    if (outline) { c.globalCompositeOperation = 'source-in'; c.fillStyle = color; c.fillRect(0, 0, cv.width, cv.height); }
+    else { c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 0.5; c.fillStyle = '#8e8e93'; c.fillRect(0, 0, cv.width, cv.height); c.globalAlpha = 0.5; c.fillStyle = color; c.fillRect(0, 0, cv.width, cv.height); c.globalAlpha = 1; }   // only where the drawing is
+    let out = cv;
+    if (outline) {   // edge = the shape spread by 1 px minus the shape
+      const o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height; const k = o.getContext('2d');
+      [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]].forEach(([x, y]) => k.drawImage(cv, x, y));
+      k.globalCompositeOperation = 'destination-out'; k.drawImage(cv, 0, 0); out = o;
+    }
+    const r = { canvas: out, W, H, pad }; sil.set(key, r); return { c: r, b };
+  }
+  function drawSil(c, s, px, color, alpha = 1, outline = false, dx = 0) {
+    const { c: r, b } = silhouette(s, px, color, outline); c.globalAlpha = alpha;
+    c.drawImage(r.canvas, b.cx - r.W / 2 + dx, b.cy - r.H / 2, r.W, r.H); c.globalAlpha = 1;
+  }
+  const frame = (c, W, H, stroke, dash) => { c.save(); c.setLineDash(dash || []); c.strokeStyle = stroke; c.lineWidth = 1; rr(c, 0.5, 0.5, W - 1, H - 1, 14); c.stroke(); c.restore(); };
+  function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  const mono = '600 9.5px ui-monospace, "SF Mono", Menlo, monospace';
+  const label = (c, x, y, text, color) => { c.font = mono; c.fillStyle = color; c.textBaseline = 'top'; c.fillText(text, x, y); };
+  const sensor = (c, px, t, color = '#fff') => { const x = SX * px, y = 7; for (let i = 0; i < 2; i++) { const e = ((t / 3 + i / 2) % 1); c.strokeStyle = `rgba(10,132,255,${0.4 * (1 - e)})`; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 8 + e * 26, 0, TAU); c.stroke(); } c.fillStyle = color; rr(c, x - 11, y - 4, 22, 8, 4); c.fill(); };
+  const people = () => P.filter((p) => p.a > 0.02);
+
+  /* ---------- A · dot grid ---------- */
+  function dotGrid(c, W, H, px, t) {
+    c.fillStyle = 'rgba(118,118,128,.10)'; rr(c, 0, 0, W, H, 14); c.fill();
+    for (let i = 0; i <= m.cols; i++) for (let j = 0; j <= m.rows; j++) {
+      const x = i * px, y = j * px; let glow = 0; people().forEach((p) => { glow = Math.max(glow, p.a * Math.exp(-((i - p.x) ** 2 + (j - p.y) ** 2) / 3)); });
+      const big = i % 2 === 0 && j % 2 === 0;
+      c.fillStyle = glow > 0.05 ? `rgba(${Math.round(255 - 245 * glow)},${Math.round(255 - 123 * glow)},255,${0.25 + 0.7 * glow})` : `rgba(255,255,255,${big ? 0.28 : 0.13})`;
+      c.beginPath(); c.arc(x, y, (big ? 1.3 : 0.9) + 1.6 * glow, 0, TAU); c.fill();
+    }
+    m.stickers.forEach((s) => drawSil(c, s, px, '#ffffff', 0.2));
+    m.zones.forEach((z) => { const b = box(z), x0 = b.a0 * px + 3, y0 = b.b0 * px + 3, x1 = b.a1 * px - 3, y1 = b.b1 * px - 3, L = 10, col = zc(z), on = occ(z);
+      c.strokeStyle = col; c.globalAlpha = on ? 1 : 0.7; c.lineWidth = 2; c.lineCap = 'round';
+      [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]].forEach(([x, y, sx, sy]) => { c.beginPath(); c.moveTo(x + sx * L, y); c.lineTo(x, y); c.lineTo(x, y + sy * L); c.stroke(); });
+      c.globalAlpha = 1; c.lineCap = 'butt'; label(c, x0 + 6, y0 + 6, z.name.toUpperCase() + (on ? ` · ${on}` : ''), col); });
+    people().forEach((p) => { const x = p.x * px, y = p.y * px, e = (t % 1.6) / 1.6;
+      c.strokeStyle = `rgba(10,132,255,${0.6 * (1 - e) * p.a})`; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 6 + e * 18, 0, TAU); c.stroke();
+      c.fillStyle = `rgba(10,132,255,${p.a})`; c.beginPath(); c.arc(x, y, 6, 0, TAU); c.fill(); c.fillStyle = `rgba(255,255,255,${p.a})`; c.beginPath(); c.arc(x, y, 2.2, 0, TAU); c.fill(); });
+    sensor(c, px, t); frame(c, W, H, 'rgba(255,255,255,.35)', [1, 5]);
+  }
+  /* ---------- B · blueprint ---------- */
+  function blueprint(c, W, H, px, t) {
+    c.fillStyle = 'rgba(10,60,120,.28)'; rr(c, 0, 0, W, H, 14); c.fill();
+    c.save(); c.setLineDash([2, 4]); c.lineWidth = 1;
+    for (let i = 1; i < m.cols; i++) { c.strokeStyle = i % 2 ? 'rgba(140,190,255,.12)' : 'rgba(140,190,255,.24)'; c.beginPath(); c.moveTo(i * px + 0.5, 0); c.lineTo(i * px + 0.5, H); c.stroke(); }
+    for (let j = 1; j < m.rows; j++) { c.strokeStyle = j % 2 ? 'rgba(140,190,255,.12)' : 'rgba(140,190,255,.24)'; c.beginPath(); c.moveTo(0, j * px + 0.5); c.lineTo(W, j * px + 0.5); c.stroke(); }
+    c.restore();
+    for (let i = 2; i < m.cols; i += 2) label(c, i * px + 2, 3, `${i / 2}`, 'rgba(140,190,255,.7)');
+    for (let j = 2; j < m.rows; j += 2) label(c, 4, j * px + 2, `${j / 2}`, 'rgba(140,190,255,.7)');
+    m.stickers.forEach((s) => { drawSil(c, s, px, '#8cbeff', 0.14); drawSil(c, s, px, '#8cbeff', 0.85, true); });
+    m.zones.forEach((z) => { const b = box(z), col = zc(z), on = occ(z); c.save(); c.setLineDash([6, 4]); c.strokeStyle = col; c.globalAlpha = on ? 1 : 0.75; c.lineWidth = 1.2; c.strokeRect(b.a0 * px + 0.5, b.b0 * px + 0.5, (b.a1 - b.a0) * px, (b.b1 - b.b0) * px); c.restore();
+      label(c, b.a0 * px + 4, b.b0 * px + 4, `${z.name.toUpperCase()}${on ? ' · ' + on : ''}  ${((b.a1 - b.a0) / 2).toFixed(1)}×${((b.b1 - b.b0) / 2).toFixed(1)}m`, col); });
+    people().forEach((p) => { const x = p.x * px, y = p.y * px; c.strokeStyle = `rgba(255,255,255,${p.a})`; c.lineWidth = 1.2;
+      c.beginPath(); c.arc(x, y, 8, 0, TAU); c.moveTo(x - 14, y); c.lineTo(x - 4, y); c.moveTo(x + 4, y); c.lineTo(x + 14, y); c.moveTo(x, y - 14); c.lineTo(x, y - 4); c.moveTo(x, y + 4); c.lineTo(x, y + 14); c.stroke();
+      c.fillStyle = `rgba(10,132,255,${p.a})`; c.beginPath(); c.arc(x, y, 3, 0, TAU); c.fill();
+      label(c, x + 12, y + 8, `x${(p.x / 2).toFixed(1)} y${(p.y / 2).toFixed(1)}`, `rgba(255,255,255,${0.8 * p.a})`); });
+    sensor(c, px, t); frame(c, W, H, 'rgba(140,190,255,.6)', [6, 4]);
+  }
+  /* ---------- C · radar sweep ---------- */
+  const echo = new Map();
+  function radar(c, W, H, px, t) {
+    c.fillStyle = 'rgba(0,20,10,.35)'; rr(c, 0, 0, W, H, 14); c.fill();
+    const sx = SX * px, sy = 0, M = 2 * px;
+    c.save(); c.setLineDash([2, 5]);
+    for (let r = 1; r <= 8; r++) { c.strokeStyle = `rgba(48,209,88,${r % 2 ? 0.14 : 0.26})`; c.beginPath(); c.arc(sx, sy, r * M, Math.PI / 6, Math.PI * 5 / 6); c.stroke(); if (r % 2 === 0) label(c, sx + 4, r * M - 12, `${r} m`, 'rgba(48,209,88,.6)'); }
+    for (let a = 30; a <= 150; a += 20) { const k = a * Math.PI / 180; c.strokeStyle = 'rgba(48,209,88,.14)'; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.cos(k) * 8 * M, sy + Math.sin(k) * 8 * M); c.stroke(); }
+    c.restore();
+    m.stickers.forEach((s) => drawSil(c, s, px, '#30d158', 0.16));
+    m.zones.forEach((z) => { const b = box(z), on = occ(z); c.fillStyle = `rgba(48,209,88,${on ? 0.14 : 0.06})`; c.fillRect(b.a0 * px, b.b0 * px, (b.a1 - b.a0) * px, (b.b1 - b.b0) * px); label(c, b.a0 * px + 4, b.b0 * px + 4, z.name.toUpperCase() + (on ? ` · ${on}` : ''), 'rgba(120,255,160,.85)'); });
+    const sweep = Math.PI / 2 + Math.sin(t * 0.9) * (Math.PI / 3);
+    for (let k = 0; k < 18; k++) { const a1 = sweep - k * 0.03, a0 = a1 - 0.03; c.fillStyle = `rgba(48,209,88,${0.22 * (1 - k / 18)})`; c.beginPath(); c.moveTo(sx, sy); c.arc(sx, sy, 8 * M, a0, a1); c.closePath(); c.fill(); }
+    c.strokeStyle = 'rgba(120,255,160,.9)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.cos(sweep) * 8 * M, sy + Math.sin(sweep) * 8 * M); c.stroke();
+    people().forEach((p) => { const x = p.x * px, y = p.y * px, ang = Math.atan2(y - sy, x - sx); if (Math.abs(ang - sweep) < 0.08) echo.set(p.id, { x, y, t });
+      const e = echo.get(p.id); const age = e ? t - e.t : 9, k = Math.max(0, 1 - age / 2.2) * p.a;
+      if (e) { c.fillStyle = `rgba(120,255,160,${0.35 * k})`; c.beginPath(); c.arc(e.x, e.y, 14 + age * 6, 0, TAU); c.fill(); }
+      c.fillStyle = `rgba(120,255,160,${(0.35 + 0.65 * k) * p.a})`; c.beginPath(); c.arc(x, y, 5, 0, TAU); c.fill(); });
+    sensor(c, px, t, '#b7ffcb'); frame(c, W, H, 'rgba(48,209,88,.35)');
+  }
+  /* ---------- D · neon wireframe ---------- */
+  function neon(c, W, H, px, t) {
+    const g = c.createRadialGradient(W / 2, H * 0.45, 10, W / 2, H * 0.45, H * 0.8); g.addColorStop(0, 'rgba(40,20,90,.55)'); g.addColorStop(1, 'rgba(5,5,15,.6)');
+    c.fillStyle = g; rr(c, 0, 0, W, H, 14); c.fill();
+    c.shadowColor = '#40cbe0'; c.shadowBlur = 8; m.stickers.forEach((s) => drawSil(c, s, px, '#64d2ff', 0.95, true)); c.shadowBlur = 0;
+    m.zones.forEach((z) => { const b = box(z), col = zc(z), on = occ(z); c.save(); c.shadowColor = col; c.shadowBlur = on ? 14 : 6; c.strokeStyle = col; c.lineWidth = on ? 2 : 1.3; rr(c, b.a0 * px + 2, b.b0 * px + 2, (b.a1 - b.a0) * px - 4, (b.b1 - b.b0) * px - 4, 8); c.stroke(); c.restore();
+      c.font = '700 10px -apple-system, "SF Pro Text", Inter, sans-serif'; c.fillStyle = col; c.textBaseline = 'top'; c.fillText(z.name + (on ? ` · ${on}` : ''), b.a0 * px + 8, b.b0 * px + 7); });
+    people().forEach((p) => { if (p.moving) { c.save(); c.lineCap = 'round'; for (let i = 1; i < p.trail.length; i++) { const [x0, y0] = p.trail[i - 1], [x1, y1] = p.trail[i]; c.strokeStyle = `rgba(191,90,242,${(1 - i / p.trail.length) * 0.8 * p.a})`; c.lineWidth = 6 * (1 - i / p.trail.length); c.beginPath(); c.moveTo(x0 * px, y0 * px); c.lineTo(x1 * px, y1 * px); c.stroke(); } c.restore(); }
+      const x = p.x * px, y = p.y * px, gl = c.createRadialGradient(x, y, 0, x, y, 22); gl.addColorStop(0, `rgba(191,90,242,${0.7 * p.a})`); gl.addColorStop(1, 'rgba(191,90,242,0)');
+      c.fillStyle = gl; c.beginPath(); c.arc(x, y, 22, 0, TAU); c.fill(); c.fillStyle = `rgba(255,255,255,${p.a})`; c.beginPath(); c.arc(x, y, 4.5, 0, TAU); c.fill(); });
+    c.shadowColor = '#fff'; c.shadowBlur = 10; sensor(c, px, t); c.shadowBlur = 0; frame(c, W, H, 'rgba(100,210,255,.45)');
+  }
+  /* ---------- E · particle floor ---------- */
+  let pts = null, under = null;
+  function particles(c, W, H, px, t) {
+    if (!pts) { pts = []; for (let i = 0; i < m.cols * 4; i++) for (let j = 0; j < m.rows * 4; j++) pts.push({ x: (i + 0.5) / 4, y: (j + 0.5) / 4, ph: Math.random() * TAU, v: 0 });
+      under = pts.map((q) => m.stickers.some((s) => { const b = RM.stickerBox(m, s, 1); return Math.abs(q.x - b.cx) < b.bw / 2 && Math.abs(q.y - b.cy) < b.bh / 2; })); }
+    c.fillStyle = 'rgba(5,10,20,.45)'; rr(c, 0, 0, W, H, 14); c.fill();
+    const zoneOf = (q) => m.zones.find((z) => { const b = box(z); return q.x > b.a0 && q.x < b.a1 && q.y > b.b0 && q.y < b.b1; });
+    pts.forEach((q, i) => {
+      const jx = Math.sin(t * 0.7 + q.ph) * 0.06, jy = Math.cos(t * 0.6 + q.ph * 1.3) * 0.06; let glow = 0;
+      people().forEach((p) => { glow = Math.max(glow, p.a * Math.exp(-((q.x - p.x) ** 2 + (q.y - p.y) ** 2) / 1.2)); });
+      q.v += (glow - q.v) * 0.12; const z = zoneOf(q);
+      let col = under[i] ? '#d1d1d6' : z ? zc(z) : '#ffffff', a = under[i] ? 0.55 : z ? 0.32 : 0.16;   // furniture = brighter grey particles, so its shape shows
+      if (q.v > 0.05) { col = '#0A84FF'; a = 0.25 + 0.75 * q.v; }
+      c.fillStyle = col; c.globalAlpha = a; c.beginPath(); c.arc((q.x + jx) * px, (q.y + jy) * px, 0.9 + 1.8 * q.v, 0, TAU); c.fill();
+    });
+    c.globalAlpha = 1;
+    m.zones.forEach((z) => { const b = box(z), on = occ(z); c.font = '700 10px -apple-system, sans-serif'; c.fillStyle = zc(z); c.textBaseline = 'top'; c.fillText(z.name + (on ? ` · ${on}` : ''), b.a0 * px + 5, b.b0 * px + 5); });
+    people().forEach((p) => { c.fillStyle = `rgba(255,255,255,${p.a})`; c.beginPath(); c.arc(p.x * px, p.y * px, 3.5, 0, TAU); c.fill(); });
+    sensor(c, px, t); frame(c, W, H, 'rgba(255,255,255,.12)');
+  }
+  /* ---------- F · hologram scan ---------- */
+  function hologram(c, W, H, px, t) {
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,60,80,.5)'); g.addColorStop(1, 'rgba(0,20,40,.5)'); c.fillStyle = g; rr(c, 0, 0, W, H, 14); c.fill();
+    for (let y = (t * 12) % 4; y < H; y += 4) { c.fillStyle = 'rgba(100,230,255,.05)'; c.fillRect(0, y, W, 1); }
+    for (let i = 2; i < m.cols; i += 2) { c.fillStyle = 'rgba(100,230,255,.10)'; c.fillRect(i * px, 0, 1, H); }
+    for (let j = 2; j < m.rows; j += 2) { c.fillStyle = 'rgba(100,230,255,.10)'; c.fillRect(0, j * px, W, 1); }
+    m.stickers.forEach((s) => { drawSil(c, s, px, '#ff375f', 0.25, false, -1.2); drawSil(c, s, px, '#40cbe0', 0.25, false, 1.2); drawSil(c, s, px, '#9ff3ff', 0.42); });
+    m.zones.forEach((z) => { const b = box(z), on = occ(z); c.save(); c.setLineDash([3, 3]); c.strokeStyle = on ? '#9ff3ff' : 'rgba(100,230,255,.6)'; c.lineWidth = 1.2; c.strokeRect(b.a0 * px + 0.5, b.b0 * px + 0.5, (b.a1 - b.a0) * px, (b.b1 - b.b0) * px); c.restore();
+      label(c, b.a0 * px + 4, b.b0 * px + 4, `▸ ${z.name.toUpperCase()}${on ? ' · ' + on : ''}`, '#9ff3ff'); });
+    const sy = ((t * 0.25) % 1.2) * H, sg = c.createLinearGradient(0, sy - 30, 0, sy); sg.addColorStop(0, 'rgba(100,230,255,0)'); sg.addColorStop(1, 'rgba(100,230,255,.28)');
+    c.fillStyle = sg; c.fillRect(0, sy - 30, W, 30); c.fillStyle = 'rgba(160,245,255,.8)'; c.fillRect(0, sy, W, 1);
+    people().forEach((p) => { const x = p.x * px, y = p.y * px, bm = c.createLinearGradient(0, y - 46, 0, y); bm.addColorStop(0, 'rgba(160,245,255,0)'); bm.addColorStop(1, `rgba(160,245,255,${0.55 * p.a})`);
+      c.fillStyle = bm; c.fillRect(x - 6, y - 46, 12, 46);
+      c.strokeStyle = `rgba(160,245,255,${p.a})`; c.lineWidth = 1.5; c.beginPath(); c.ellipse(x, y, 11, 4.5, 0, 0, TAU); c.stroke(); c.fillStyle = `rgba(255,255,255,${p.a})`; c.beginPath(); c.arc(x, y - 2, 3, 0, TAU); c.fill(); });
+    sensor(c, px, t, '#c9f7ff'); frame(c, W, H, 'rgba(100,230,255,.5)', [8, 3]);
+  }
+  function occ(z) { const b = box(z); return people().filter((p) => p.a > 0.5 && p.x > b.a0 && p.x < b.a1 && p.y > b.b0 && p.y < b.b1).length; }
+
+  /* ---------- page ---------- */
+  const grid = document.getElementById('grid');
+  grid.innerHTML = VARIANTS.map(([k, n, d]) => `<div class="card"><h3><i>${k}</i>${n}</h3><p>${d}</p><div class="mock"><canvas data-v="${k}"></canvas><div class="ro"><div class="w"></div><div class="s"></div></div></div></div>`).join('');
+  const cvs = [...grid.querySelectorAll('canvas')];
+  document.getElementById('state').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.v; [...e.currentTarget.children].forEach((x) => x.setAttribute('aria-pressed', x === b)); if (mode === 'walk') { P[0].x = door[0]; P[0].y = door[1]; walkI = 1; } });
+  let last = 0;
+  function loop(now) {
+    const t = now / 1000, dt = Math.min(0.05, last ? t - last : 0.016); last = t; world(t, dt);
+    const n = people().filter((p) => p.a > 0.5).length, inZ = m.zones.filter((z) => z.kind === 'zone' && occ(z)).map((z) => z.name);
+    cvs.forEach((cv, i) => {
+      const W = cv.clientWidth || 343, px = W / m.cols, H = Math.round(m.rows * px), dpr = window.devicePixelRatio || 1;
+      if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px'; }
+      const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+      c.save(); rr(c, 0, 0, W, H, 14); c.clip(); VARIANTS[i][3](c, W, H, px, t); c.restore();
+      const ro = cv.parentNode.querySelector('.ro'); ro.querySelector('.w').textContent = n > 1 ? `${n} people` : n ? 'Someone here' : 'Empty'; ro.querySelector('.s').textContent = n ? (inZ.join(' · ') || 'walking') : 'Nobody in the room';
+    });
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
