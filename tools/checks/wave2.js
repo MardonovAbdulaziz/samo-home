@@ -139,7 +139,7 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   await click('.footer-cta [data-action="pz-furn"]'); await sl(500);
   await click('[data-action="pz-add"][data-k="bed"]'); await sl(500);
   s = await ev(() => ({ n: Store.device('d-fp2').stickers.length, hint: document.querySelector('[data-key="tools"]').textContent }));
-  ok('Furniture: tapping Bed puts it on the map, chosen, with its controls on it (↻ turn, resize, × remove)', s.n === 7 && /Bed: drag it/.test(s.hint), JSON.stringify(s));
+  ok('Furniture: tapping Bed puts it on the map; no how-to text appears for the chosen piece', s.n === 7 && !/drag it|turns it|removes it/.test(s.hint), JSON.stringify(s));
   // the controls sit on the piece itself: ↻ (bottom left) turns it, × (top right) removes it
   const hb = await ev(() => { const d = Store.device('d-fp2'), st = d.stickers[d.stickers.length - 1], cv = document.getElementById('prMap'), r = cv.getBoundingClientRect(), m = Object.assign(Devices.presence.room(d), { stickers: d.stickers }), H = RoomMap.handles(m, st, r.width / m.cols, 0);
     return { rot: [r.left + H.rot[0], r.top + H.rot[1]], del: [r.left + H.del[0], r.top + H.del[1]] }; });

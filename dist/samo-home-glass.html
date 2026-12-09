@@ -13315,8 +13315,8 @@ if (typeof Store !== 'undefined') Scenarios.start();
     d.zones = d.zones.filter((z) => !z.draft);
     let h = UI.toolbar({ title: 'Zones and furniture', back, plain: true });
     h += '<div style="height:12px"></div>' + mapHTML();
-    const s = (d.stickers || []).find((x) => x.id === sel);
-    h += `<div class="list-footer" data-key="tools">${s ? `${esc(RM.STICKERS[s.kind][0])}: drag it to move · ↻ turns it · drag the corner to resize · × removes it.` : `Tap a zone to change it${full ? ', tap furniture to move it' : ''}.`}</div>`;
+    // one quiet line that never changes — the controls on a chosen piece speak for themselves (user 2026-12-09)
+    h += `<div class="list-footer" data-key="tools">Tap a zone to change it${full ? ', tap furniture to move it' : ''}.</div>`;
     const Z = d.zones.filter((z) => z.cells.length);
     if (Z.length) h += `<div class="list" style="margin-top:24px">${Z.map((z) => `<a class="cell has-icon" href="${listUrl}&z=${z.n}"><span class="cell-icon">${dotHTML(z)}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(z.name)}</span><span class="cell-sub" style="display:block">${esc(sizeText(z))}</span></span>${icon('chevron-right', 'chev')}</a>`).join('')}</div>
       ${Z.length >= MAX ? `<div class="list-footer">This sensor keeps up to ${MAX} zones.</div>` : ''}`;
