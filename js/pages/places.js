@@ -82,7 +82,8 @@
   };
   let walk = 0, learnT = 0;
   function guidePage() {
-    const S0 = STEP[step], mode = d.settings.detectMode || 'zones';
+    const mode = d.settings.detectMode || 'zones';
+    const S0 = step === 2 && mode === 'fall' ? { title: 'Put it on the ceiling', sub: 'In the middle of the room, above where people walk — it looks straight down' } : STEP[step];
     let h = UI.toolbar({ title: 'Set up the room', back: step > 1 ? `${listUrl}&guide=1&step=${step - 1}` : back, plain: true });
     h += `<div class="pr-step"><span>Step ${step} of ${STEPS_N}</span><h2>${esc(S0.title)}</h2><p>${esc(S0.sub)}</p></div>`;
     if (step === 1) h += `<div class="pad">${T.modeHTML(mode)}</div>`;
@@ -316,8 +317,8 @@
     },
     // the guide
     'pr-mode': ({ v }) => { d.settings.detectMode = v; const m = d.settings.mount; if (v === 'fall') { m.at = 'ceiling'; m.h = 2.8; } else if (m.at === 'ceiling') { m.at = 'wall'; m.h = 1.8; } save(); render(); },
-    'pr-mount': ({ v }) => { const m = d.settings.mount; m.at = v; m.h = v === 'ceiling' ? 2.8 : 1.8; save(); render(); },
-    'pr-mh': ({ v }) => { d.settings.mount.h = +v; save(); render(); },
+    'pr-mount': ({ v }) => { T.pickMount(d.settings.mount, v); save(); render(); },
+    'pr-mh': ({ d: dir }) => { T.stepHeight(d.settings.mount, +dir); save(); render(); },
     'pz-dir': ({ v }) => { d.settings.flip = v; save(); UI.go(`${listUrl}&guide=1&step=4`); },
     'pz-rs': ({ n, d: dir }) => { const R = d.settings.roomSize, lim = n === 'w' ? 8 : 10; R[n] = Math.max(2, Math.min(lim, R[n] + 0.5 * +dir)); fit(); save(); render(); },
     'pz-autoedge': () => {

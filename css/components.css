@@ -2326,7 +2326,6 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-zdot.lg[data-k="nofall"] { background: none !important; box-shadow: inset 0 0 0 2px var(--orange); }
 /* the height of the sensor: one row with − value + (user 2026-12-09: heights differ in every home) */
 .pr-height { margin-top: 24px; }
-.sheet .pr-height { margin-left: 0; margin-right: 0; }
 /* Learn the empty room: the radar with the seconds in the middle */
 .pr-radar-wrap { position: relative; width: 100%; max-width: 300px; margin: 8px auto 0; }
 .pr-radar-wrap canvas { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; }
@@ -2342,7 +2341,21 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .swatches.pr-swatches::-webkit-scrollbar { display: none; }
 .swatches.pr-swatches .swatch { flex: 0 0 36px; scroll-snap-align: start; }
 /* the height row inside a padded block (guide, sheets) takes the full width like the cards above it (user 2026-12-09) */
-.pad .pr-height, .sheet .pr-height { margin-left: 0; margin-right: 0; }
+.pad .pr-height { margin-left: 0; margin-right: 0; }
 /* one mounting place only (falls → ceiling): the card fills the row */
 .pr-mounts:has(> .pr-mount:only-child) { grid-template-columns: 1fr; }
 .pr-mounts:has(> .pr-mount:only-child) .pr-mp { max-width: 240px; }
+/* falls: a side view of the ceiling sensor instead of a one-option choice */
+.pr-ceil { border-radius: var(--radius-md); background: var(--fill-tertiary); padding: 16px 0 8px; }
+.pr-ceilpic { display: block; width: 100%; height: auto; }
+.pr-cp-wall { fill: var(--label-quaternary); }
+.pr-cp-ring { fill: none; stroke: var(--primary); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.pr-cp-dev { fill: #fff; } .pr-cp-dot { fill: var(--primary); }
+.pr-cp-person { fill: var(--label-secondary); }
+.pr-cp-dim { stroke: var(--label-tertiary); stroke-width: 1; fill: none; }
+.pr-cp-t { font: 600 13px/1 var(--font); fill: var(--label-primary); }
+.pr-cp-s { font: 500 12px/1 var(--font); fill: var(--primary); }
+.sheet .pr-ceil { margin: 0 var(--screen-pad); }
+/* in a sheet: the pictures and the height row line up with the sheet's other cards (16 px from the edges, 20 px apart) */
+.sheet .pr-mounts, .sheet .pr-ceil, .sheet .pr-height { margin-left: var(--screen-pad); margin-right: var(--screen-pad); }
+.sheet .pr-height { margin-top: 20px !important; }

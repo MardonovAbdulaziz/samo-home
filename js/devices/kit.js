@@ -121,7 +121,7 @@ const Kit = (() => {
   function openFeature(F, d, k, ctx) {
     const f = F[k];
     const s = UI.sheet({
-      title: f.name, sub: esc(f.long || f.short),
+      title: f.name, sub: esc((typeof f.long === 'function' ? f.long(d) : f.long) || f.short),   // long may depend on the device (a presence sensor in falls mode)
       render: () => {
         const v = d.settings[k];
         if (f.sheet) return f.sheet(d, v);

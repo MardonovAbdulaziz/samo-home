@@ -32,6 +32,7 @@ Devices.presence = (() => {
     climate: { name: 'Temperature & humidity', grp: 'Device page', short: 'Some also measure these' },
     battery: { name: 'Battery', grp: 'Device page', short: 'Battery ones (PIR + radar) report charge' },
     mount: { name: 'How it is mounted', grp: 'Detection', def: { at: 'wall', h: 1.8 }, short: 'On a wall, in a corner or on the ceiling — the map turns to match',
+      long: (d) => (has(d, 'detectMode') && S(d, 'detectMode') === 'fall' ? 'For falls it goes on the ceiling, in the middle of the room — it looks straight down' : ''),
       summary: (d, v) => MOUNTS.find((m) => m[0] === v.at)[1], sheet: (d, v) => mountHTML(v, mountsFor(d)) + (has(d, 'areas') ? `<div class="list" style="margin-top:24px"><button class="cell" data-action="pr-guide"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room again</span><span class="cell-sub" style="display:block">5 short steps after you move the sensor</span></span>${icon('chevron-right', 'chev')}</button></div>` : ''),
       bindSheet: (d, commit) => bindMount(d, commit) },
     detectMode: { name: 'What to watch for', grp: 'Detection', type: 'choice', def: 'zones', short: 'Where people are, falls or sleep',
@@ -148,6 +149,7 @@ Devices.presence = (() => {
   function applyDefaults(d) {
     Kit.applyDefaults(F, d);
     if (!Array.isArray(d.settings.ignore) || d.settings.ignore.length !== 7) d.settings.ignore = Array(7).fill(false);
+    if (d.settings.mount && !(d.settings.mount.h > 0)) d.settings.mount.h = d.settings.mount.at === 'ceiling' ? 2.8 : 1.8;
     // data from before the map (2026-12-07): one person (phys.x/y in old units), zones on the 4 × 7 plan
     if (!d.mapV) {
       const m = room(d);
@@ -429,12 +431,32 @@ Devices.presence = (() => {
   // the height is the user's own (user 2026-12-09: “every home is different”) — − 1.8 m +, 10 cm steps, with the best range under the name
   const HEIGHT = { wall: [1, 2.5, '1.5–2 m'], ceiling: [2.2, 4, '2.5–2.8 m'] };
   const heightOf = (at) => HEIGHT[at === 'ceiling' ? 'ceiling' : 'wall'];
+  // falls: the only place is the ceiling — no choice to make, so a side view explains it instead (user 2026-12-09):
+  // the ceiling, the sensor, its cone down to a 2 m circle on the floor, a person inside it, and the height you set
+  function ceilingPic(h) {
+    const W = 311, H = 176, cx = W / 2, top = 18, floor = 150, r = 92;
+    return `<svg viewBox="0 0 ${W} ${H}" class="pr-ceilpic" aria-hidden="true">
+      <defs><linearGradient id="prCone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--primary)" stop-opacity=".38"/><stop offset="1" stop-color="var(--primary)" stop-opacity=".06"/></linearGradient></defs>
+      <rect x="0" y="${top - 6}" width="${W}" height="6" rx="2" class="pr-cp-wall"/>
+      <rect x="0" y="${floor}" width="${W}" height="2" rx="1" class="pr-cp-wall"/>
+      <path d="M${cx - 9} ${top + 9} L${cx - r} ${floor} L${cx + r} ${floor} L${cx + 9} ${top + 9} Z" fill="url(#prCone)"/>
+      <ellipse cx="${cx}" cy="${floor}" rx="${r}" ry="9" class="pr-cp-ring"/>
+      <rect x="${cx - 16}" y="${top}" width="32" height="10" rx="5" class="pr-cp-dev"/><circle cx="${cx}" cy="${top + 5}" r="2" class="pr-cp-dot"/>
+      <g class="pr-cp-person" transform="translate(${cx + 34} ${floor - 58})"><circle cx="0" cy="7" r="7"/><path d="M-10 58 V30 a10 10 0 0 1 10 -10 a10 10 0 0 1 10 10 V58 Z"/></g>
+      <line x1="24" y1="${top + 2}" x2="24" y2="${floor - 2}" class="pr-cp-dim"/>
+      <path d="M20 ${top + 2} h8 M20 ${floor - 2} h8" class="pr-cp-dim"/>
+      <text x="32" y="${(top + floor) / 2 + 4}" class="pr-cp-t">${(+h).toFixed(1)} m</text>
+      <text x="${cx}" y="${floor + 24}" text-anchor="middle" class="pr-cp-s">Falls are seen inside this 2 m circle</text>
+    </svg>`;
+  }
   function mountHTML(v, only) {
     const [lo, hi, best] = heightOf(v.at);
+    if (only && only.length === 1 && only[0] === 'ceiling') return `<div class="pr-ceil">${ceilingPic(v.h)}</div>
+      <div class="list pr-height"><div class="cell"><span class="cell-main"><span class="cell-title" style="display:block">Ceiling height</span><span class="cell-sub" style="display:block">Works best at ${best}</span></span>${Kit.stepper('pr-mh', 'h', `${(+v.h).toFixed(1)} m`, v.h <= lo, v.h >= hi)}</div></div>`;
     return `<div class="pr-mounts">${MOUNTS.filter(([k]) => !only || only.includes(k)).map(([k, l, s]) => `<button class="pr-mount" data-action="pr-mount" data-v="${k}" aria-pressed="${v.at === k}">${mountPic(k)}<span class="pr-mount-t">${esc(l)}</span><span class="pr-mount-s">${esc(s)}</span></button>`).join('')}</div>
       <div class="list pr-height"><div class="cell"><span class="cell-main"><span class="cell-title" style="display:block">${v.at === 'ceiling' ? 'Ceiling height' : 'Height from the floor'}</span><span class="cell-sub" style="display:block">Works best at ${best}</span></span>${Kit.stepper('pr-mh', 'h', `${(+v.h).toFixed(1)} m`, v.h <= lo, v.h >= hi)}</div></div>`;
   }
-  const stepHeight = (m, dir) => { const [lo, hi] = heightOf(m.at); m.h = Math.round(Math.max(lo, Math.min(hi, m.h + 0.1 * dir)) * 10) / 10; };
+  const stepHeight = (m, dir) => { const [lo, hi] = heightOf(m.at); if (!isFinite(m.h)) m.h = m.at === 'ceiling' ? 2.8 : 1.8; m.h = Math.round(Math.max(lo, Math.min(hi, m.h + 0.1 * dir)) * 10) / 10; };
   const pickMount = (m, v) => { m.at = v; const [lo, hi] = heightOf(v); if (m.h < lo || m.h > hi) m.h = v === 'ceiling' ? 2.8 : 1.8; };
   // What to watch for (the FP2's detection modes): a picture each — the sensor, what it sees, the person
   const MODES = [['zones', 'Where people are', 'Who is in which zone · up to 5 people', 'On a wall'], ['fall', 'Falls', 'Tells you at once when someone falls · one person', 'On the ceiling'], ['sleep', 'Sleep', 'Knows when the person in bed falls asleep', 'By the bed']];
