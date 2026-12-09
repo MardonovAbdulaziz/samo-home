@@ -118,7 +118,7 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   s = await ev(() => ({ url: location.href.split('/').pop(), z: Store.device('d-fp2').zones.slice(-1)[0] }));
   ok('Zones: New zone → “A place for people” → a 2 × 2 m zone on free floor opens as a new zone page', /&new=1/.test(s.url) && s.z.cells.length === 16 && s.z.draft, JSON.stringify({ url: s.url, n: s.z.cells.length }));
   await go('places.html?id=d-fp2&from=device'); await sl(300);
-  const box = await ev(() => { const r = document.getElementById('prMap').getBoundingClientRect(); return { x: r.left, y: r.top, px: r.width / 16 }; });
+  const box = await ev(() => { const r = document.getElementById('prMap').getBoundingClientRect(); return { x: r.left, y: r.top, px: r.width / Devices.presence.room(Store.device('d-fp2')).cols }; });
   await pg.mouse.move(box.x + box.px * 3.5, box.y + box.px * 10.5); await pg.mouse.down();
   await pg.mouse.move(box.x + box.px * 5, box.y + box.px * 11, { steps: 4 }); await pg.mouse.move(box.x + box.px * 6.5, box.y + box.px * 12.5, { steps: 4 }); await pg.mouse.up(); await sl(900);
   s = await ev(() => ({ url: location.href.split('/').pop(), name: document.getElementById('plName')?.value, add: !!document.querySelector('.footer-cta [data-action="pl-addok"]:not([disabled])'), z: Store.device('d-fp2').zones.slice(-1)[0] }));

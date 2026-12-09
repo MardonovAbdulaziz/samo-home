@@ -31,6 +31,14 @@
   const sizeText = (z) => [kindOf(z) === 'zone' ? '' : KIND_NAME(kindOf(z)), `${+(z.cells.length * 0.25).toFixed(2)} m²`].filter(Boolean).join(' · ');
   const dotHTML = (z) => `<i class="pr-zdot lg" style="background:${kindOf(z) === 'zone' ? RM.rgba(z.color || 'blue', 1) : 'transparent'}" data-k="${kindOf(z)}"></i>`;
 
+  // after the room got smaller: squares outside it go, furniture outside it moves to the edge
+  function fit() {
+    const m = model(), inRoom = (k) => { const [a, b] = RM.parse(k); return a <= m.cols && b <= m.rows; };
+    d.zones.forEach((z) => { z.cells = z.cells.filter(inRoom); }); d.zones = d.zones.filter((z) => z.cells.length || z.draft);
+    (d.stickers || []).forEach((st) => { const b = RM.stickerBox(m, st, 1); st.x = Math.max(b.bw / 2, Math.min(st.x, m.cols - b.bw / 2)); st.y = Math.max(b.bh / 2, Math.min(st.y, m.rows - b.bh / 2)); });
+  }
+  fit();
+
   /* ---------- pages ---------- */
   const mapHTML = (cls = '') => `<div class="pad pr-edit ${cls}"><canvas id="prMap" data-keep></canvas></div>`;
   function listPage() {
@@ -67,7 +75,7 @@
     1: { title: 'What should it watch for?', sub: 'Each one needs the sensor in a different place' },
     2: { title: 'Where is it mounted?', sub: 'Stand facing the wall with the sensor' },
     3: { title: 'Check left and right', sub: 'Stand in front of the sensor and walk to your right. Did the dot go the same way?' },
-    4: { title: 'Where are the walls?', sub: 'Drag over the squares outside your room — reflections from there won’t look like people' },
+    4: { title: 'How big is the room?', sub: 'The map becomes your room. Reflections from outside it won’t look like people' },
     5: { title: 'Learn the empty room', sub: 'Leave the room for half a minute. The sensor learns what moves by itself — a fan, a curtain' },
   };
   let walk = 0, learnT = 0;
@@ -77,11 +85,10 @@
     h += `<div class="pr-step"><span>Step ${step} of ${STEPS_N}</span><h2>${esc(S0.title)}</h2><p>${esc(S0.sub)}</p></div>`;
     if (step === 1) h += `<div class="pad">${T.modeHTML(mode)}</div>`;
     if (step === 2) h += `<div class="pad">${T.mountHTML(d.settings.mount, mode === 'fall' ? ['ceiling'] : ['wall', 'left', 'right'])}</div>`;
-    if (step === 3 || step === 4) h += mapHTML();
-    if (step === 4) {
-      const mine = d.zones.filter((z) => z.kind === 'edge');
-      h += `<div class="list" style="margin-top:24px"><button class="cell" data-action="pz-autoedge"><span class="cell-main"><span class="cell-title" style="display:block">Set the walls for me</span><span class="cell-sub" style="display:block">For a room of about 6 × 8 m — you can change it after</span></span></button></div>`;
-      if (mine.length) h += `<div class="list-footer">Tap a dark part to watch it again.</div>`;
+    if (step === 3) h += mapHTML();
+    if (step === 4 && d.settings.roomSize) {
+      const R = d.settings.roomSize, row = (n, label, v, lo, hi) => `<div class="cell"><span class="cell-main cell-title">${label}</span>${Kit.stepper('pz-rs', n, `${v} m`, v <= lo, v >= hi)}</div>`;
+      h += `<div class="list">${row('w', 'Width', R.w, 2, 8)}${row('d', 'Depth', R.d, 2, 10)}</div><div style="height:24px"></div>${mapHTML()}`;   // the sizes first, the map shows the result
     }
     if (step === 5) {
       const left = d.st.learnUntil ? Math.max(0, Math.ceil((d.st.learnUntil - Date.now()) / 1000)) : null, done = d.st.learned && !d.st.learnUntil && UI.param('learned') === '1';
@@ -268,6 +275,7 @@
     'pr-mount': ({ v }) => { const m = d.settings.mount; m.at = v; m.h = v === 'ceiling' ? 2.8 : 1.8; save(); render(); },
     'pr-mh': ({ v }) => { d.settings.mount.h = +v; save(); render(); },
     'pz-dir': ({ v }) => { d.settings.flip = v; save(); UI.go(`${listUrl}&guide=1&step=4`); },
+    'pz-rs': ({ n, d: dir }) => { const R = d.settings.roomSize, lim = n === 'w' ? 8 : 10; R[n] = Math.max(2, Math.min(lim, R[n] + 0.5 * +dir)); fit(); save(); render(); },
     'pz-autoedge': () => {
       const m = model(), W = m.cols * m.cell, ox = Math.max(0, (W - 6) / 2), owned = new Set(d.zones.filter((z) => z.kind !== 'edge').flatMap((z) => z.cells)), cells = [];
       for (let a = 1; a <= m.cols; a++) for (let b = 1; b <= m.rows; b++) { const x = (a - 0.5) * m.cell, y = (b - 0.5) * m.cell; if ((x < ox || x > W - ox || y > 8) && !owned.has(RM.cellKey(a, b))) cells.push(RM.cellKey(a, b)); }

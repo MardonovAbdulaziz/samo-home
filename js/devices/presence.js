@@ -24,6 +24,9 @@ Devices.presence = (() => {
       row: (d) => Kit.row('pr-zones', 'z', 'Zones and furniture', zonesOf(d).length ? `${zonesOf(d).length} zone${zonesOf(d).length > 1 ? 's' : ''}` : 'None yet') },
     areas: { name: 'Doors, walls and things that move', grp: 'Zones & areas', hidden: true, short: 'Zones that are not for people: a door, the other side of a wall, a fan' },
     ignore: { name: 'Parts not to watch', grp: 'Zones & areas', short: 'Strips of the room the radar should ignore — where a fan or a curtain moves', row: (d) => Kit.row('pr-ignore', 'i', 'Parts not to watch', S(d, 'ignore').some(Boolean) ? `${S(d, 'ignore').filter(Boolean).length} of 7 strips` : 'None'), def: Array(7).fill(false) },
+    roomSize: { name: 'Room size', grp: 'Zones & areas', type: 'fields', def: { w: 6, d: 8 }, short: 'The map is your room — the sensor ignores what is outside it',
+      summary: (d, v) => `${v.w} × ${v.d} m`,
+      fields: [{ id: 'w', label: 'Width', unit: 'm', min: 2, max: 8, step: 0.5, hint: 'Along the wall with the sensor' }, { id: 'd', label: 'Depth', unit: 'm', min: 2, max: 10, step: 0.5, hint: 'From the sensor to the opposite wall' }] },
     homeView: { name: 'Map on the device page', grp: 'Zones & areas', type: 'choice', def: 'fit', opts: [['fit', 'Fit to the room', 'Only the part with your zones, furniture and people'], ['full', 'Everything it can see', 'Up to 8 × 10 m']], short: 'How much of the map to show' },
     relay: { name: 'Built-in relay', grp: 'Device page', short: 'Switches the light itself: someone here + dark → on' },
     light: { name: 'Light level', grp: 'Device page', short: 'So “someone here + dark → light on” needs one device' },
@@ -68,8 +71,8 @@ Devices.presence = (() => {
   };
   const GROUPS = ['Device page', 'Detection', 'Zones & areas', 'Sensor', 'Notifications', 'Log'];
   const PRESETS = [
-    { id: 'fp2', name: 'Aqara presence sensor FP2', model: 'PS-S02D', manufacturer: 'Aqara', grid: [16, 20], people: 5, tpl: 'living',
-      feats: ['presence', 'people', 'motionState', 'zones', 'areas', 'homeView', 'light', 'mount', 'detectMode', 'presSens', 'approach', 'fallSens', 'fallDelay', 'bedHeight', 'aiPerson', 'flip', 'learn', 'clearAll', 'notify', 'fallAlert', 'indicatorNight', 'identify', 'history'] },
+    { id: 'fp2', name: 'Aqara presence sensor FP2', model: 'PS-S02D', manufacturer: 'Aqara', people: 5, tpl: 'living',
+      feats: ['presence', 'people', 'motionState', 'zones', 'areas', 'roomSize', 'light', 'mount', 'detectMode', 'presSens', 'approach', 'fallSens', 'fallDelay', 'bedHeight', 'aiPerson', 'flip', 'learn', 'clearAll', 'notify', 'fallAlert', 'indicatorNight', 'identify', 'history'] },
     { id: 'fp1e', name: 'Aqara presence sensor FP1E', model: 'FP1E', manufacturer: 'Aqara', feats: ['presence', 'motionState', 'distance', 'range', 'sensitivity', 'learn', 'notify', 'history', 'identify'] },
     { id: 'fp1', name: 'Aqara presence sensor FP1 (zones)', model: 'RTCZCGQ11LM', manufacturer: 'Aqara', feats: ['presence', 'zones', 'sensitivity', 'learn', 'notify', 'history'] },
     { id: 'zy', name: 'Tuya ceiling radar', model: 'ZY-M100', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'range', 'sensitivity', 'timing', 'learn', 'notify', 'history'] },
@@ -77,7 +80,7 @@ Devices.presence = (() => {
     { id: 'relay', name: 'Ceiling radar with relay', model: 'MTG075-ZB-RL', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'relay', 'range', 'sensitivity', 'timing', 'indicator', 'notify', 'history'] },
     { id: 'zf24', name: 'Wall radar with room types', model: 'ZF24', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'range', 'sensitivity', 'timing', 'mode', 'roomType', 'notify', 'history'], v: { mode: 'only_radar' } },
     { id: 'fp300', name: 'Aqara FP300 (battery, PIR + radar)', model: 'PS-S04D', manufacturer: 'Aqara', feats: ['presence', 'distance', 'light', 'climate', 'battery', 'ignore', 'range', 'timing', 'learn', 'indicator', 'notify', 'history'] },
-    { id: 'all', name: 'All features (design)', model: 'every feature on', manufacturer: 'Samo', grid: [16, 20], people: 5, tpl: 'living', feats: Object.keys(F).filter((k) => k !== 'indicator') },
+    { id: 'all', name: 'All features (design)', model: 'every feature on', manufacturer: 'Samo', people: 5, tpl: 'living', feats: Object.keys(F).filter((k) => !['indicator', 'homeView'].includes(k)) },
   ];
   const presetOf = (d) => PRESETS.find((p) => p.id === d.preset) || PRESETS[0];
   const MOUNTS = [['wall', 'On a wall', 'Sees 120° and up to 8 m in front'], ['left', 'In the left corner', 'Sees the whole room from its corner'], ['right', 'In the right corner', 'Sees the whole room from its corner'], ['ceiling', 'On the ceiling', 'For falls · sees a circle of 2 m around it']];
@@ -88,7 +91,8 @@ Devices.presence = (() => {
   const multi = (d) => has(d, 'people');
   const canFall = (d) => has(d, 'detectMode') && S(d, 'detectMode') === 'fall' && room(d).mount === 'ceiling';
   function room(d) {
-    const g = presetOf(d).grid || [12, 16];
+    // the map IS the room (user 2026-12-09: “what is the extra space around it for?”) — FP2: the size you give it
+    const g = has(d, 'roomSize') ? [Math.round(S(d, 'roomSize').w / 0.5), Math.round(S(d, 'roomSize').d / 0.5)] : presetOf(d).grid || [12, 16];
     return { cols: g[0], rows: g[1], cell: 0.5, mount: has(d, 'mount') ? S(d, 'mount').at : 'wall', zones: d.zones || [], stickers: d.stickers || [] };
   }
   const zonesOf = (d) => (d.zones || []).filter((z) => (z.kind || 'zone') === 'zone' && z.cells.length && !z.draft);
@@ -127,7 +131,7 @@ Devices.presence = (() => {
   function create(presetId, opts = {}) {
     const p = PRESETS.find((x) => x.id === presetId) || PRESETS[0], now = Date.now();
     const d = Kit.base('presence', p, Object.assign({ name: 'Presence sensor' }, opts), {
-      battery: 78, zones: [], stickers: [], zn: 0, mapV: 2,
+      battery: 78, zones: [], stickers: [], zn: 0, mapV: 3,
       st: { occ: false, targets: [], zs: {}, since: now, lastSeen: now - 20000, emptyAt: 0, lux: 42, t: 22.8, h: 44, relay: false, learnUntil: 0, learned: 0, fall: null,
         today: [[now - 9 * 3600000, now - 8.2 * 3600000], [now - 5 * 3600000, now - 3.9 * 3600000], [now - 47 * 60000, 0]] },
       phys: { people: [], fan: false },
@@ -157,6 +161,19 @@ Devices.presence = (() => {
     }
     // 2026-12-09: ready-made rooms no longer add “Beyond the wall” around the room by themselves (the map was hard to read)
     if (d.mapV === 1) { d.zones = (d.zones || []).filter((z) => !(z.kind === 'edge' && z.name === 'Beyond the wall' && !d.setupEdges)); d.mapV = 2; }
+    // 2026-12-09: the FP2 map was 8 × 10 m with the room in the middle; now the map is the room (6 × 8 m) — move things 1 m left
+    if (d.mapV === 2) {
+      if (has(d, 'roomSize')) {
+        const m = room(d), inRoom = (k) => { const [a, b] = k.split(',').map(Number); return a >= 1 && a <= m.cols && b >= 1 && b <= m.rows; };
+        (d.zones || []).forEach((z) => { z.cells = z.cells.map((k) => { const [a, b] = k.split(',').map(Number); return `${a - 2},${b}`; }).filter(inRoom); });
+        d.zones = d.zones.filter((z) => z.cells.length && z.kind !== 'edge');
+        (d.stickers || []).forEach((st) => { st.x -= 2; });
+        d.stickers = (d.stickers || []).filter((st) => st.x > 0 && st.x < m.cols && st.y < m.rows);
+        (d.phys.people || []).forEach((p) => { p.x = Math.max(0.3, Math.min(m.cols * m.cell - 0.3, p.x - 1)); });
+        d.st.targets = []; d.st.tkey = '';
+      }
+      d.mapV = 3;
+    }
   }
 
   /* ---------- Behaviour: what the radar reports from the room ---------- */
@@ -278,7 +295,7 @@ Devices.presence = (() => {
   function viewRows(d) {   // “Fit to the room”: only the rows that hold something (+ one), at least 8 m² worth
     const m = room(d);
     if (!has(d, 'zones')) return Math.min(m.rows, has(d, 'range') ? Math.ceil(S(d, 'range').max / m.cell) + 1 : 12);   // no zones: as far as it sees
-    if (!has(d, 'homeView') || S(d, 'homeView') === 'full') return m.rows;
+    if (has(d, 'roomSize') || !has(d, 'homeView') || S(d, 'homeView') === 'full') return m.rows;
     let r = 0;
     (d.zones || []).forEach((z) => { if (z.kind === 'edge') return; z.cells.forEach((c) => { r = Math.max(r, +c.split(',')[1]); }); });
     (d.stickers || []).forEach((s) => { r = Math.max(r, Math.ceil(s.y + 1)); });
