@@ -2467,6 +2467,39 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-stripbtn b { font: var(--body-sm); color: var(--label-secondary); }
 .pr-stripbtn.on { background: transparent; box-shadow: inset 0 0 0 1.5px var(--label-quaternary); }
 .pr-stripbtn.out { opacity: 1; background: transparent; color: var(--label-tertiary); }
+/* Zones: the bar that is always at the bottom — Ready-made rooms · Furniture · New zone (user 2026-12-09) */
+.footer-cta.pr-barwrap { padding-top: 12px; }
+.pr-bar { display: flex; gap: 8px; }
+.pr-bar button { flex: 1; min-width: 0; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: var(--radius-md); background: var(--fill-tertiary); color: var(--label-primary); font: var(--body-xs-accent); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); transition: transform 160ms var(--ease-out); }
+.pr-bar button:active { transform: scale(.97); }
+.pr-bar button .icon { width: 24px !important; height: 24px !important; }
+.pr-bar button canvas { display: block; }
+.pr-bar button.pr-bar-main { background: var(--primary); color: #fff; }
+.pr-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 4px; }
+.pr-two { display: flex; gap: 8px; }
+.pr-two .btn { flex: 1; }
+.pr-tile { padding-right: 40px; }
+.pr-tile .chev { position: absolute; right: 12px; top: 50%; margin-top: -12px; width: 24px; height: 24px; color: var(--label-tertiary); }
+.pr-tile b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-modes { grid-template-columns: 1fr; }
+.pr-modes .pr-mount { display: grid; grid-template-columns: 112px 1fr; grid-template-rows: auto auto 1fr; column-gap: 14px; align-items: start; }
+.pr-modes .pr-mp { grid-row: 1 / 4; margin: 0; }
+.pr-mount-tag { justify-self: start; margin-top: 6px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--fill-tertiary); font: var(--body-xs); color: var(--label-secondary); }
+.pr-mp-p { fill: var(--primary); stroke: #fff; stroke-width: 2; }
+.pr-mp-fall { fill: var(--red); }
+.pr-mp-bed { fill: var(--label-quaternary); }
+.pr-mp-pil { fill: var(--label-tertiary); }
+/* Learn the empty room: a ring counting down */
+.pr-learn { position: relative; width: 168px; height: 168px; margin: 24px auto 0; }
+.pr-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.pr-ring-bg { fill: none; stroke: var(--fill-tertiary); stroke-width: 8; }
+.pr-ring-fg { fill: none; stroke: var(--primary); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.pr-ring-v { position: absolute; inset: 0; display: flex; align-items: baseline; justify-content: center; padding-top: 58px; color: var(--primary); }
+.pr-ring-v b { font: 700 44px/48px var(--font); font-variant-numeric: tabular-nums; }
+.pr-ring-v span { font: var(--body-lg-accent); margin-left: 2px; }
+.pr-ring-v .pr-ring-ok { width: 56px !important; height: 56px !important; margin-top: -6px; }
+.pr-learn-t { text-align: center; margin: 20px 32px 0; font: var(--body-md); color: var(--label-secondary); }
+.pr-zdot.lg[data-k="nofall"] { background: none !important; box-shadow: inset 0 0 0 2px var(--orange); }
 
 </style>
 </head>
@@ -9727,122 +9760,181 @@ Devices.air = (() => {
 ;
 /* ===== js/presence-map.js ===== */
 /* ==========================================================================
-   RoomMap — the presence sensor's room, drawn the same way on the device page and in Zone management
-   (Aqara FP2 study, 2026-12-07). One canvas, CSS px, DPR-sharp.
-   · the room: a 0.5 m grid (FP2 16 × 20 = 320 cells; FP1 4 × 7 metre cells) with a hairline wall
-   · the sensor: a small pill on the wall (or a corner / the ceiling) with a soft pulse; outside its view is shaded
-   · zones: a coloured fill + outline; Interference = hatched, Door / passage = dashed, Beyond the wall = dark
-   · furniture: filled silhouettes in a category colour (seating blue, wood orange, light yellow, plants green…)
-     so the shape AND the colour say what it is — calm, no clip-art detail
-   · people: a blue dot with a white ring and a soft halo; several at once (FP2 tracks up to 5)
-   Colours: the app's palette only (tokens.css: blue, green, orange, yellow, red, gray, white).
+   RoomMap — the presence sensor's room, drawn the same way on the device page and in Zones
+   (Aqara FP2 study 2026-12-07; clearer map + real furniture 2026-12-09 after the user: “furniture doesn't look
+   like furniture, the map and coordinates are hard to read”). One canvas, CSS px, DPR-sharp.
+   One meaning per look:
+   · the floor = one calm grey surface with a 1 m grid; a “1 m” scale bar in the corner says how big a square is
+   · what the sensor SEES = the floor with a dashed blue edge and the words “Sensor sees here”;
+     what it does NOT see = darker (outside its view, and zones marked “Beyond the wall”)
+   · zones for people = their colour (brighter + “Sofa · 2” when someone is there); door = dashed green;
+     “moves by itself” = grey dashed; “no fall alarms here” = orange dashed
+   · furniture = top-down drawings you recognise at a glance: sofa with cushions, bed with pillows and a duvet,
+     a table with its chairs, a plant with leaves… in a few solid tones, with a soft shadow so they lift off the floor
+   · people = a blue dot with a white ring (red if they fell); the sensor = a white pill on the wall, labelled
    ========================================================================== */
 const RoomMap = (() => {
   const TAU = Math.PI * 2;
   const C = { blue: [10, 132, 255], green: [48, 209, 88], orange: [255, 124, 10], yellow: [255, 214, 10], red: [255, 69, 58], gray: [142, 142, 147], white: [235, 235, 245] };
   const rgba = (c, a) => `rgba(${C[c][0]},${C[c][1]},${C[c][2]},${a})`;
   const ZONE_COLORS = ['blue', 'green', 'orange', 'yellow', 'red', 'gray'];
+  const FONT = (w, s) => `${w} ${s}px -apple-system, "SF Pro Text", Inter, system-ui, sans-serif`;
 
   /* what a zone is — the FP2's attributes in everyday words */
   const KINDS = {
-    zone: { name: 'A place for people', short: 'Tells when someone is here — use it in scenarios', fp2: 'Detection zone' },
-    noise: { name: 'Moves by itself', short: 'A fan, a curtain, a plant in the wind — ignored', fp2: 'Interference source' },
-    door: { name: 'Door or passage', short: 'Where people come in and leave — seen faster', fp2: 'Entrances and exits' },
-    edge: { name: 'Beyond the wall', short: 'Outside the room — reflections are ignored', fp2: 'Edge' },
+    zone: { name: 'A place for people', short: 'Tells who is there — use it in scenarios', fp2: 'Detection zone' },
+    door: { name: 'Door or passage', short: 'Where people come in and leave', fp2: 'Entrances and exits' },
+    noise: { name: 'Moves by itself', short: 'A fan, a curtain, a robot vacuum — ignored', fp2: 'Interference source' },
+    edge: { name: 'Beyond the wall', short: 'Outside the room — reflections are ignored', fp2: 'Boundary' },
+    nofall: { name: 'No fall alarms here', short: 'A sofa or a bed — lying down is not a fall', fp2: 'Fall detection exclusion zone' },
   };
-  /* furniture: [label, width m, depth m, colour] — 16 kinds, like the FP2's stickers */
+  /* furniture: [label, width m, depth m, colour of its tile in the list] — 16 kinds, like the FP2's stickers */
   const STICKERS = {
-    sofa: ['Sofa', 2.0, 0.9, 'blue'], armchair: ['Armchair', 0.9, 0.9, 'blue'], chair: ['Chair', 0.5, 0.5, 'blue'], bed: ['Bed', 1.6, 2.0, 'blue'],
-    desk: ['Desk', 1.4, 0.7, 'orange'], dining: ['Dining table', 1.2, 1.2, 'orange'], cabinet: ['Cabinet', 1.2, 0.5, 'orange'],
-    tv: ['TV', 1.6, 0.3, 'yellow'], lamp: ['Floor lamp', 0.5, 0.5, 'yellow'], plant: ['Plant', 0.6, 0.6, 'green'],
-    bathtub: ['Bathtub', 0.8, 1.7, 'white'], toilet: ['Toilet', 0.45, 0.7, 'white'], stove: ['Stove', 0.6, 0.6, 'red'], fridge: ['Fridge', 0.7, 0.7, 'white'],
-    door: ['Door', 0.9, 0.9, 'gray'], curtain: ['Curtain', 1.8, 0.25, 'gray'],
+    sofa: ['Sofa', 2.0, 0.9, 'gray'], armchair: ['Armchair', 0.9, 0.85, 'gray'], chair: ['Chair', 0.5, 0.5, 'gray'], bed: ['Bed', 1.6, 2.0, 'gray'],
+    desk: ['Desk', 1.4, 0.7, 'orange'], dining: ['Dining table', 1.4, 1.4, 'orange'], cabinet: ['Wardrobe', 1.2, 0.55, 'orange'], tv: ['TV', 1.6, 0.45, 'orange'],
+    lamp: ['Floor lamp', 0.5, 0.5, 'yellow'], plant: ['Plant', 0.7, 0.7, 'green'], bathtub: ['Bathtub', 0.8, 1.7, 'white'], toilet: ['Toilet', 0.45, 0.7, 'white'],
+    stove: ['Stove', 0.6, 0.6, 'red'], fridge: ['Fridge', 0.7, 0.7, 'white'], door: ['Door', 0.9, 0.9, 'gray'], curtain: ['Window', 1.8, 0.3, 'gray'],
   };
   const MAX_STICKERS = 20, MAX_ZONES = 30;
 
   /* ---------- geometry ---------- */
-  // a model: { cols, rows, cell (m), mount: 'wall' | 'left' | 'right' | 'ceiling', zones, stickers, people, ... }
-  function sensorAt(m) { return m.mount === 'left' ? [0, 0] : m.mount === 'right' ? [m.cols, 0] : m.mount === 'ceiling' ? [m.cols / 2, m.rows * 0.45] : [m.cols / 2, 0]; }
-  // which cells the sensor can see: wall 120°, corners 90°, 8 m; ceiling: a circle of 2 m (fall detection)
+  // a model: { cols, rows, cell (m), mount: 'wall' | 'left' | 'right' | 'ceiling', zones, stickers }
+  function sensorAt(m) { return m.mount === 'left' ? [0, 0] : m.mount === 'right' ? [m.cols, 0] : m.mount === 'ceiling' ? [m.cols / 2, Math.min(m.rows / 2, 8)] : [m.cols / 2, 0]; }
+  const VIEW = { wall: [30, 150], left: [0, 90], right: [90, 180] };
+  // can the sensor see this point (cell units)? wall 120°, corners 90°, 8 m; ceiling: a circle of 2 m (falls)
   function sees(m, x, y) {
     const [sx, sy] = sensorAt(m), dx = (x - sx) * m.cell, dy = (y - sy) * m.cell, r = Math.hypot(dx, dy);
     if (m.mount === 'ceiling') return r <= 2.0;
     if (r > 8) return false;
-    const a = Math.atan2(dy, dx) * 180 / Math.PI;   // 0° = right, 90° = straight out of the wall
-    if (m.mount === 'left') return a >= 0 && a <= 90;
-    if (m.mount === 'right') return a >= 90 && a <= 180;
-    return a >= 30 && a <= 150;
+    const a = Math.atan2(dy, dx) * 180 / Math.PI, v = VIEW[m.mount] || VIEW.wall;
+    return a >= v[0] - 0.01 && a <= v[1] + 0.01;
   }
   const cellKey = (c, r) => `${c},${r}`;   // 1-based, like the stored zones
   const parse = (k) => k.split(',').map(Number);
 
   /* ---------- drawing helpers ---------- */
   function rr(c, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
-  function pill(c, x, y, text, col, on) {
-    c.font = '600 10.5px -apple-system, "SF Pro Text", Inter, system-ui, sans-serif';
-    const w = c.measureText(text).width + 12, h = 18;
-    rr(c, x, y, w, h, 9); c.fillStyle = on ? rgba(col, 0.95) : 'rgba(20,20,22,.78)'; c.fill();
-    c.fillStyle = on ? '#fff' : 'rgba(255,255,255,.86)'; c.textBaseline = 'middle'; c.fillText(text, x + 6, y + h / 2 + 0.5);
+  function pill(c, x, y, text, col, on, maxX) {
+    c.font = FONT(600, 10.5);
+    const w = c.measureText(text).width + 12, h = 18; if (maxX && x + w > maxX) x = Math.max(2, maxX - w);
+    rr(c, x, y, w, h, 9); c.fillStyle = on ? rgba(col, 0.95) : 'rgba(28,28,30,.82)'; c.fill();
+    c.fillStyle = on ? '#fff' : 'rgba(255,255,255,.88)'; c.textBaseline = 'middle'; c.fillText(text, x + 6, y + h / 2 + 0.5);
     return w;
   }
+  // tones of one colour for furniture: dark frame, mid, light cushion
+  const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+  const DARK = [44, 44, 46], WHITE = [255, 255, 255];
+  const tone = (col, k) => { const c = C[col]; const t = k < 0 ? mix(c, DARK, -k) : mix(c, WHITE, k); return `rgb(${t[0]},${t[1]},${t[2]})`; };
+  const WOOD = { frame: tone('orange', -0.55), mid: tone('orange', -0.3), top: tone('orange', -0.12), line: tone('orange', -0.7) };
+  const CERAMIC = { out: '#c7c7cc', in: '#f2f2f7', line: '#8e8e93' };
 
-  /* furniture silhouettes in a local box (w × h px, centred at 0,0) */
+  /* ---------- furniture, drawn top-down in a w × h box centred on 0,0 (the back / wall side is at the top) ---------- */
   function sticker(c, kind, w, h, sel) {
-    const S = STICKERS[kind]; if (!S) return; const col = S[3];
-    const body = rgba(col, 0.28), part = rgba(col, 0.52), line = rgba(col, 0.75);
+    if (!STICKERS[kind]) return;
     const x = -w / 2, y = -h / 2, m = Math.min(w, h);
-    c.lineWidth = 1.2; c.strokeStyle = line;
     const box = (bx, by, bw, bh, r, f) => { rr(c, bx, by, bw, bh, r); c.fillStyle = f; c.fill(); };
     const dot = (dx, dy, r, f) => { c.beginPath(); c.arc(dx, dy, r, 0, TAU); c.fillStyle = f; c.fill(); };
+    const line = (x0, y0, x1, y1, s, lw = 1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.strokeStyle = s; c.lineWidth = lw; c.stroke(); };
+    const shadow = (on) => { c.shadowColor = on ? 'rgba(0,0,0,.45)' : 'transparent'; c.shadowBlur = on ? 6 : 0; c.shadowOffsetY = on ? 1.5 : 0; };
+    // fabric = light warm greys (blue stays for people and zones, so a person on the sofa never disappears in it — user 2026-12-09)
+    const B = { frame: '#636366', mid: '#8e8e93', seat: '#aeaeb2', pillow: '#d1d1d6' };
     switch (kind) {
       case 'sofa': case 'armchair': {
-        box(x, y, w, h, m * 0.18, body); box(x, y, w, h * 0.3, m * 0.14, part);
-        box(x, y, w * (kind === 'sofa' ? 0.11 : 0.18), h, m * 0.12, part); box(x + w * (kind === 'sofa' ? 0.89 : 0.82), y, w * (kind === 'sofa' ? 0.11 : 0.18), h, m * 0.12, part);
-        if (kind === 'sofa') { c.beginPath(); c.moveTo(0, y + h * 0.34); c.lineTo(0, y + h * 0.94); c.stroke(); }
+        const n = kind === 'sofa' ? 3 : 1, arm = w * (kind === 'sofa' ? 0.09 : 0.17);
+        shadow(true); box(x, y, w, h, m * 0.18, B.frame); shadow(false);
+        box(x + 1.5, y + 1.5, w - 3, h * 0.3, m * 0.14, B.mid);                                   // back
+        box(x + 1.5, y + 1.5, arm, h - 3, m * 0.14, B.mid); box(x + w - 1.5 - arm, y + 1.5, arm, h - 3, m * 0.14, B.mid);   // arms
+        const sx = x + arm + 3, sw = (w - 2 * arm - 6 - (n - 1) * 2) / n;
+        for (let i = 0; i < n; i++) box(sx + i * (sw + 2), y + h * 0.32, sw, h * 0.66 - 3, m * 0.1, B.seat);   // seat cushions
+        if (kind === 'sofa') { box(sx + 2, y + h * 0.18, m * 0.32, m * 0.26, m * 0.08, B.pillow); box(x + w - arm - 5 - m * 0.32, y + h * 0.18, m * 0.32, m * 0.26, m * 0.08, B.pillow); }
         break; }
-      case 'chair': box(x, y, w, h, m * 0.25, body); box(x, y, w, h * 0.3, m * 0.2, part); break;
+      case 'chair': shadow(true); box(x, y, w, h, m * 0.22, B.mid); shadow(false); box(x + 2, y + h * 0.3, w - 4, h * 0.66, m * 0.18, B.seat); box(x + 1, y + 1, w - 2, h * 0.22, m * 0.12, B.frame); break;
       case 'bed': {
-        box(x, y, w, h, m * 0.08, body);
-        box(x + w * 0.08, y + h * 0.05, w * 0.38, h * 0.16, m * 0.06, part); box(x + w * 0.54, y + h * 0.05, w * 0.38, h * 0.16, m * 0.06, part);
-        box(x + w * 0.03, y + h * 0.36, w * 0.94, h * 0.6, m * 0.06, part);
-        c.beginPath(); c.moveTo(x + w * 0.03, y + h * 0.46); c.lineTo(x + w * 0.97, y + h * 0.46); c.stroke(); break; }
-      case 'desk': box(x, y, w, h, m * 0.1, body); box(x + w * 0.3, y + h * 0.1, w * 0.4, h * 0.16, 2, part); break;
+        shadow(true); box(x, y, w, h, m * 0.06, B.frame); shadow(false);
+        box(x, y, w, h * 0.07, m * 0.04, WOOD.frame);                                              // headboard
+        const pw = (w - 12) / 2; box(x + 4, y + h * 0.1, pw, h * 0.15, m * 0.06, '#e5e5ea'); box(x + 8 + pw, y + h * 0.1, pw, h * 0.15, m * 0.06, '#e5e5ea');   // pillows
+        box(x + 2, y + h * 0.3, w - 4, h * 0.68, m * 0.05, B.mid);                                 // duvet
+        box(x + 2, y + h * 0.3, w - 4, h * 0.09, m * 0.04, B.seat);                                // its folded edge
+        break; }
+      case 'desk': {
+        shadow(true); box(x, y, w, h, 3, WOOD.top); shadow(false);
+        box(-w * 0.2, y + h * 0.12, w * 0.4, h * 0.1, 1.5, '#1c1c1e'); box(-w * 0.04, y + h * 0.2, w * 0.08, h * 0.1, 1, '#3a3a3c');   // monitor on its stand
+        box(-w * 0.16, y + h * 0.5, w * 0.32, h * 0.16, 2, '#d1d1d6'); dot(w * 0.24, y + h * 0.58, m * 0.05, '#d1d1d6');            // keyboard, mouse
+        break; }
       case 'dining': {
-        const R = m * 0.33; [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([a, b]) => dot(a * m * 0.4, b * m * 0.4, m * 0.11, part));
-        c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fillStyle = body; c.fill(); c.stroke(); break; }
-      case 'cabinet': box(x, y, w, h, 3, body); [1, 2].forEach((i) => { c.beginPath(); c.moveTo(x + w * i / 3, y + 3); c.lineTo(x + w * i / 3, y + h - 3); c.stroke(); }); break;
-      case 'tv': box(x, y, w, h, h / 2, part); break;
+        const R = m * 0.32, cw = m * 0.26, ch = m * 0.2;
+        [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([a, b]) => { c.save(); c.translate(a * m * 0.4, b * m * 0.4); c.rotate(Math.atan2(b, a) + Math.PI / 2);
+          shadow(true); box(-cw / 2, -ch / 2, cw, ch, ch * 0.3, WOOD.mid); shadow(false); box(-cw / 2, ch / 2 - ch * 0.3, cw, ch * 0.3, ch * 0.15, WOOD.frame); c.restore(); });
+        shadow(true); c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fillStyle = WOOD.top; c.fill(); shadow(false);
+        c.beginPath(); c.arc(0, 0, R * 0.72, 0, TAU); c.strokeStyle = WOOD.mid; c.lineWidth = 1; c.stroke();
+        break; }
+      case 'cabinet': {
+        shadow(true); box(x, y, w, h, 2, WOOD.mid); shadow(false); box(x + 1.5, y + 1.5, w - 3, h - 3, 1.5, WOOD.top);
+        for (let i = 1; i < 3; i++) line(x + w * i / 3, y + 2, x + w * i / 3, y + h - 2, WOOD.line, 1);
+        [1, 2].forEach((i) => { dot(x + w * i / 3 - 3, y + h * 0.7, 1.4, WOOD.line); dot(x + w * i / 3 + 3, y + h * 0.7, 1.4, WOOD.line); });
+        break; }
+      case 'tv': {
+        shadow(true); box(x, y + h * 0.42, w, h * 0.58, 2, WOOD.mid); shadow(false);                // the TV stand
+        const g2 = c.createLinearGradient(0, y + h * 0.4, 0, y + h * 1.4); g2.addColorStop(0, rgba('blue', 0.28)); g2.addColorStop(1, rgba('blue', 0));
+        c.fillStyle = g2; c.beginPath(); c.moveTo(x + w * 0.08, y + h * 0.4); c.lineTo(x + w * 0.92, y + h * 0.4); c.lineTo(x + w * 1.05, y + h * 1.5); c.lineTo(x - w * 0.05, y + h * 1.5); c.closePath(); c.fill();   // its light on the floor
+        shadow(true); box(x + w * 0.04, y, w * 0.92, h * 0.42, 2.5, '#1c1c1e'); shadow(false);      // the screen (thin, seen from above)
+        line(x + w * 0.08, y + h * 0.36, x + w * 0.92, y + h * 0.36, rgba('blue', 0.95), 1.5);
+        break; }
       case 'lamp': {
-        const g = c.createRadialGradient(0, 0, 0, 0, 0, m * 0.9); g.addColorStop(0, rgba(col, 0.28)); g.addColorStop(1, rgba(col, 0));
-        c.fillStyle = g; c.beginPath(); c.arc(0, 0, m * 0.9, 0, TAU); c.fill(); dot(0, 0, m * 0.32, part); break; }
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, m * 1.1); g.addColorStop(0, rgba('yellow', 0.35)); g.addColorStop(1, rgba('yellow', 0));
+        c.fillStyle = g; c.beginPath(); c.arc(0, 0, m * 1.1, 0, TAU); c.fill();
+        shadow(true); dot(0, 0, m * 0.42, tone('yellow', 0.35)); shadow(false);
+        c.beginPath(); c.arc(0, 0, m * 0.42, 0, TAU); c.strokeStyle = tone('yellow', -0.3); c.lineWidth = 1.2; c.stroke(); dot(0, 0, m * 0.1, tone('yellow', -0.4));
+        break; }
       case 'plant': {
-        for (let i = 0; i < 6; i++) { c.save(); c.rotate(i * TAU / 6); c.beginPath(); c.ellipse(0, -m * 0.26, m * 0.14, m * 0.26, 0, 0, TAU); c.fillStyle = body; c.fill(); c.restore(); }
-        dot(0, 0, m * 0.16, part); break; }
-      case 'bathtub': box(x, y, w, h, m * 0.4, body); box(x + w * 0.14, y + h * 0.08, w * 0.72, h * 0.84, m * 0.32, part); break;
-      case 'toilet': box(x, y, w, h * 0.3, 3, part); c.beginPath(); c.ellipse(0, y + h * 0.64, w * 0.42, h * 0.34, 0, 0, TAU); c.fillStyle = body; c.fill(); c.stroke(); break;
-      case 'stove': box(x, y, w, h, 4, body); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { c.beginPath(); c.arc(a * w * 0.22, b * h * 0.22, m * 0.13, 0, TAU); c.stroke(); }); break;
-      case 'fridge': box(x, y, w, h, 4, body); c.beginPath(); c.moveTo(x + 3, y + h * 0.42); c.lineTo(x + w - 3, y + h * 0.42); c.stroke(); box(x + w * 0.78, y + h * 0.12, 2.4, h * 0.2, 1.2, line); break;
+        shadow(true); dot(0, 0, m * 0.27, WOOD.frame); shadow(false); dot(0, 0, m * 0.22, tone('orange', -0.75));   // pot with soil
+        for (let i = 0; i < 7; i++) { c.save(); c.rotate(i * TAU / 7 + 0.3); c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(m * 0.18, -m * 0.25, 0, -m * 0.5); c.quadraticCurveTo(-m * 0.18, -m * 0.25, 0, 0);
+          c.fillStyle = i % 2 ? tone('green', -0.2) : tone('green', 0.1); c.fill(); line(0, -m * 0.05, 0, -m * 0.42, tone('green', -0.55), 0.8); c.restore(); }
+        break; }
+      case 'bathtub': {
+        shadow(true); box(x, y, w, h, m * 0.3, CERAMIC.out); shadow(false);
+        box(x + w * 0.12, y + h * 0.07, w * 0.76, h * 0.86, m * 0.28, CERAMIC.in); box(x + w * 0.12, y + h * 0.07, w * 0.76, h * 0.86, m * 0.28, rgba('blue', 0.18));
+        dot(0, y + h * 0.82, m * 0.05, CERAMIC.line); box(-w * 0.08, y + 1, w * 0.16, h * 0.04, 1, CERAMIC.line);
+        break; }
+      case 'toilet': {
+        shadow(true); box(x, y, w, h * 0.3, 3, CERAMIC.out); c.beginPath(); c.ellipse(0, y + h * 0.63, w * 0.44, h * 0.36, 0, 0, TAU); c.fillStyle = CERAMIC.out; c.fill(); shadow(false);
+        c.beginPath(); c.ellipse(0, y + h * 0.65, w * 0.3, h * 0.26, 0, 0, TAU); c.fillStyle = CERAMIC.in; c.fill();
+        break; }
+      case 'stove': {
+        shadow(true); box(x, y, w, h, 3, '#3a3a3c'); shadow(false);
+        [[-1, -1, 0.15], [1, -1, 0.12], [-1, 1, 0.12], [1, 1, 0.15]].forEach(([a, b, r]) => { c.beginPath(); c.arc(a * w * 0.22, b * h * 0.2 - h * 0.04, m * r, 0, TAU); c.strokeStyle = rgba('red', 0.85); c.lineWidth = 1.6; c.stroke(); });
+        [-0.3, -0.1, 0.1, 0.3].forEach((k) => dot(k * w, y + h * 0.88, 1.3, '#8e8e93'));
+        break; }
+      case 'fridge': {
+        shadow(true); box(x, y, w, h, 4, CERAMIC.out); shadow(false); box(x + 1.5, y + 1.5, w - 3, h - 3, 3, '#e5e5ea');
+        line(x + 2, y + h * 0.25, x + w - 2, y + h * 0.25, CERAMIC.line, 1); box(x + w * 0.2, y + h * 0.82, w * 0.6, 2.4, 1.2, CERAMIC.line);   // door edge, handle
+        break; }
       case 'door': {
-        c.beginPath(); c.moveTo(x, y); c.arc(x, y, w, 0, Math.PI / 2); c.closePath(); c.fillStyle = rgba(col, 0.12); c.fill();
-        c.setLineDash([3, 3]); c.beginPath(); c.arc(x, y, w, 0, Math.PI / 2); c.stroke(); c.setLineDash([]);
-        c.lineWidth = 3; c.strokeStyle = part; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + h); c.stroke(); c.lineWidth = 1.2; break; }
+        c.beginPath(); c.moveTo(x, y); c.arc(x, y, w, 0, Math.PI / 2); c.closePath(); c.fillStyle = 'rgba(235,235,245,.08)'; c.fill();
+        c.setLineDash([3, 3]); c.beginPath(); c.arc(x, y, w, 0, Math.PI / 2); c.strokeStyle = 'rgba(235,235,245,.5)'; c.lineWidth = 1; c.stroke(); c.setLineDash([]);
+        box(x - 1.5, y, 3.5, h, 1.5, '#c7c7cc');                                                   // the door leaf, open
+        box(x - 3, y - 2, 6, 4, 1, '#8e8e93');                                                     // the hinge
+        break; }
       case 'curtain': {
-        c.lineWidth = 2.4; c.strokeStyle = part; c.beginPath();
-        for (let i = 0; i <= 24; i++) { const px = x + (w * i) / 24, py = Math.sin(i * Math.PI / 2) * h * 0.3; if (i) c.lineTo(px, py); else c.moveTo(px, py); }
-        c.stroke(); c.lineWidth = 1.2; break; }
-      default: box(x, y, w, h, 4, body);
+        box(x, -2, w, 4, 1, 'rgba(100,210,255,.55)'); line(x, -2, x + w, -2, '#d1d1d6', 1); line(x, 2, x + w, 2, '#d1d1d6', 1);   // the window
+        [[x, 1], [x + w, -1]].forEach(([sx, dir]) => { c.beginPath(); c.moveTo(sx, -h / 2);
+          for (let i = 0; i <= 8; i++) c.lineTo(sx + dir * (w * 0.24 * i / 8), -h / 2 + (i % 2 ? h : h * 0.6));
+          c.lineTo(sx, h / 2); c.closePath(); c.fillStyle = '#8e8e93'; c.fill(); });
+        break; }
+      default: box(x, y, w, h, 4, '#8e8e93');
     }
-    if (sel) { c.setLineDash([4, 3]); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.5; rr(c, x - 4, y - 4, w + 8, h + 8, 6); c.stroke(); c.setLineDash([]); }
+    shadow(false);
+    if (sel) { c.setLineDash([4, 3]); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 1.5; rr(c, x - 4, y - 4, w + 8, h + 8, 6); c.stroke(); c.setLineDash([]); }
   }
   // a sticker's box in px for a model (rot = quarter turns, s = size factor)
   function stickerBox(m, s, px) {
-    const S = STICKERS[s.kind]; const k = s.s || 1, rot = (s.rot || 0) % 2;
+    const S = STICKERS[s.kind] || STICKERS.chair; const k = s.s || 1, rot = (s.rot || 0) % 2;
     const w = S[1] / m.cell * px * k, h = S[2] / m.cell * px * k;
     return { cx: s.x * px, cy: s.y * px, w, h, bw: rot ? h : w, bh: rot ? w : h };
   }
 
   /* ---------- the whole room ---------- */
-  // view: rows [r0, r1) are drawn (Adaptive view crops empty rows at the far end); opts: { t, sel, draft, people, ring, glow, distance }
+  // o: { t, r0, r1 (rows shown), sel: { zone, sticker }, draft, people, occ: { zoneIndex: count }, distance, glow, off, noNames, edit, noScale }
   function draw(cv, m, o = {}) {
     const W = cv.clientWidth; if (!W) return null;
     const r0 = o.r0 || 0, r1 = o.r1 || m.rows, px = W / m.cols, H = Math.round((r1 - r0) * px);
@@ -9850,31 +9942,31 @@ const RoomMap = (() => {
     const dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-    const t = o.t || 0, Y = (y) => (y - r0) * px, X = (x) => x * px;
-    c.save(); rr(c, 0.5, 0.5, W - 1, H - 1, 14); c.clip();
-    // ground + 0.5 m grid (every metre a little brighter)
-    c.fillStyle = 'rgba(118,118,128,.10)'; c.fillRect(0, 0, W, H);
-    for (let i = 1; i < m.cols; i++) { c.fillStyle = (i * m.cell) % 1 === 0 ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.035)'; c.fillRect(Math.round(X(i)), 0, 1, H); }
-    for (let j = Math.ceil(r0) + 1; j < r1; j++) { c.fillStyle = (j * m.cell) % 1 === 0 ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.035)'; c.fillRect(0, Math.round(Y(j)), W, 1); }
-    // what the sensor can't see is shaded (cell by cell, so it follows the grid)
-    for (let cx = 0; cx < m.cols; cx++) for (let cy = Math.floor(r0); cy < r1; cy++) if (!sees(m, cx + 0.5, cy + 0.5)) { c.fillStyle = 'rgba(0,0,0,.30)'; c.fillRect(X(cx), Y(cy), px, px); }
-    // zones
+    const t = o.t || 0, Y = (y) => (y - r0) * px, X = (x) => x * px, M = 1 / m.cell * px;   // M = px per metre
+    const [sx, sy] = sensorAt(m), SX = X(sx), SY = Y(sy), ceil = m.mount === 'ceiling';
+    c.save(); rr(c, 0, 0, W, H, 14); c.clip();
+    // 1 · the floor
+    c.fillStyle = '#2a2a2d'; c.fillRect(0, 0, W, H);
+    // 2 · what the sensor sees: one smooth shape (no stair-steps); everything else a little darker
+    const view = () => { c.beginPath(); if (ceil) c.arc(SX, SY, 2 * M, 0, TAU); else { const v = VIEW[m.mount] || VIEW.wall; c.moveTo(SX, SY); c.arc(SX, SY, 8 * M, v[0] * Math.PI / 180, v[1] * Math.PI / 180); c.closePath(); } };
+    c.save(); c.beginPath(); c.rect(0, 0, W, H); view(); c.fillStyle = 'rgba(0,0,0,.42)'; c.fill('evenodd'); c.restore();
+    // 3 · a 1 m grid (0.5 m lines only while editing, very faint)
+    const step = 1 / m.cell;
+    for (let i = 1; i < m.cols; i++) { const whole = i % step === 0; if (!whole && !o.edit) continue; c.fillStyle = whole ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.03)'; c.fillRect(Math.round(X(i)), 0, 1, H); }
+    for (let j = Math.ceil(r0) + 1; j < r1; j++) { const whole = j % step === 0; if (!whole && !o.edit) continue; c.fillStyle = whole ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.03)'; c.fillRect(0, Math.round(Y(j)), W, 1); }
+    // 4 · the edge of what it sees: dashed blue, with words
+    c.save(); c.setLineDash([5, 4]); c.strokeStyle = rgba('blue', 0.6); c.lineWidth = 1.25; c.beginPath();
+    if (ceil) c.arc(SX, SY, 2 * M, 0, TAU); else { const v = VIEW[m.mount] || VIEW.wall; c.moveTo(SX, SY); c.arc(SX, SY, 8 * M, v[0] * Math.PI / 180, v[1] * Math.PI / 180); c.closePath(); }
+    c.stroke(); c.restore();
+    // 5 · zones
+    const ZK = { door: 'green', noise: 'gray', nofall: 'orange' };
     (m.zones || []).forEach((z, zi) => {
       if (!z.cells.length) return;
-      const kind = z.kind || 'zone', col = z.color || 'blue', set = new Set(z.cells), on = !!(o.occ && o.occ[zi]), selz = o.sel && o.sel.zone === zi;
-      z.cells.forEach((k) => {
-        const [a, b] = parse(k); if (b - 1 >= r1 || b <= r0) return;
-        const x0 = X(a - 1), y0 = Y(b - 1);
-        c.fillStyle = kind === 'edge' ? 'rgba(0,0,0,.42)' : kind === 'noise' ? 'rgba(142,142,147,.14)' : rgba(kind === 'door' ? 'green' : col, on ? 0.34 : kind === 'door' ? 0.12 : 0.18);
-        c.fillRect(x0, y0, px, px);
-        if (kind === 'noise' || kind === 'edge') {   // hatching
-          c.save(); c.beginPath(); c.rect(x0, y0, px, px); c.clip(); c.strokeStyle = kind === 'edge' ? 'rgba(255,255,255,.08)' : 'rgba(142,142,147,.45)'; c.lineWidth = 1;
-          for (let s = -px; s < px * 2; s += 6) { c.beginPath(); c.moveTo(x0 + s, y0); c.lineTo(x0 + s - px, y0 + px); c.stroke(); } c.restore();
-        }
-      });
-      // the outline: only the sides that face outside the zone
-      c.strokeStyle = selz ? '#fff' : kind === 'door' ? rgba('green', 0.8) : kind === 'noise' ? 'rgba(142,142,147,.7)' : kind === 'edge' ? 'rgba(255,255,255,.12)' : rgba(col, on ? 1 : 0.7);
-      c.lineWidth = selz ? 2 : 1.4; if (kind === 'door') c.setLineDash([4, 3]);
+      const kind = z.kind || 'zone', col = ZK[kind] || z.color || 'blue', set = new Set(z.cells), on = !!(o.occ && o.occ[zi]), selz = o.sel && o.sel.zone === zi;
+      c.fillStyle = kind === 'edge' ? 'rgba(0,0,0,.5)' : rgba(col, kind === 'zone' ? (on ? 0.36 : 0.2) : 0.14);
+      z.cells.forEach((k) => { const [a, b] = parse(k); if (b - 1 >= r1 || b <= r0) return; c.fillRect(X(a - 1), Y(b - 1), px, px); });
+      c.strokeStyle = selz ? '#fff' : kind === 'edge' ? 'rgba(255,255,255,.16)' : rgba(col, kind === 'zone' ? (on ? 1 : 0.75) : 0.75);
+      c.lineWidth = selz ? 2 : 1.4; if (kind !== 'zone' && !selz) c.setLineDash([4, 3]);
       c.beginPath();
       z.cells.forEach((k) => {
         const [a, b] = parse(k), x0 = X(a - 1), y0 = Y(b - 1);
@@ -9885,47 +9977,58 @@ const RoomMap = (() => {
       });
       c.stroke(); c.setLineDash([]);
     });
-    // furniture
+    // 6 · furniture
     (m.stickers || []).forEach((s) => {
-      const b = stickerBox(m, s, px); if (b.cy + b.bh / 2 < Y(r0) + r0 * px - 1 && r0) { /* above the view */ }
-      c.save(); c.translate(b.cx, Y(s.y)); c.rotate((s.rot || 0) * Math.PI / 2); sticker(c, s.kind, b.w, b.h, o.sel && o.sel.sticker === s.id); c.restore();
+      const b = stickerBox(m, s, px);
+      c.save(); c.translate(b.cx, b.cy - r0 * px); c.rotate((s.rot || 0) * Math.PI / 2); sticker(c, s.kind, b.w, b.h, o.sel && o.sel.sticker === s.id); c.restore();
     });
-    // the draft rectangle while painting a new zone
+    // the rectangle while drawing a new zone
     if (o.draft) { const d = o.draft, x0 = X(Math.min(d.c0, d.c1)), y0 = Y(Math.min(d.r0, d.r1)), w = (Math.abs(d.c1 - d.c0) + 1) * px, h = (Math.abs(d.r1 - d.r0) + 1) * px;
-      c.fillStyle = rgba('blue', 0.28); c.fillRect(x0, y0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2); }
-    // zone names (after furniture so they stay readable)
-    (m.zones || []).forEach((z, zi) => {
-      if (!z.cells.length || o.noNames) return; const kind = z.kind || 'zone';
+      c.fillStyle = rgba('blue', 0.28); c.fillRect(x0, y0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
+      c.font = FONT(600, 11); c.fillStyle = '#fff'; c.textBaseline = 'top'; c.fillText(`${+(w / M).toFixed(1)} × ${+(h / M).toFixed(1)} m`, x0 + 6, y0 + 6); }
+    // 7 · distance-only sensors: a soft band at the distance it reports; presence-only: the view glows
+    if (o.distance != null) { const R = o.distance * M; c.strokeStyle = rgba('blue', 0.4); c.lineWidth = Math.max(10, 0.5 * M); const v = VIEW[m.mount] || VIEW.wall;
+      c.beginPath(); c.arc(SX, SY, R, v[0] * Math.PI / 180, v[1] * Math.PI / 180); c.stroke(); }
+    if (o.glow) { c.save(); view(); c.clip(); const g = c.createRadialGradient(SX, SY, 0, SX, SY, ceil ? 2 * M : 8 * M); g.addColorStop(0, rgba('blue', 0.3 * o.glow)); g.addColorStop(1, rgba('blue', 0.04 * o.glow)); c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore(); }
+    // 8 · zone names (after the furniture so they stay readable)
+    if (!o.noNames) (m.zones || []).forEach((z, zi) => {
+      if (!z.cells.length) return;
       const pts = z.cells.map(parse), a0 = Math.min(...pts.map((p) => p[0])), b0 = Math.min(...pts.map((p) => p[1]));
       if (b0 - 1 >= r1) return;
-      const n = o.occ && o.occ[zi], label = kind === 'edge' ? '' : n ? `${z.name} · ${n}` : z.name;
-      if (label) pill(c, X(a0 - 1) + 4, Math.max(2, Y(b0 - 1) + 4), label, kind === 'door' ? 'green' : z.color || 'blue', !!n);
+      const kind = z.kind || 'zone', n = o.occ && o.occ[zi];
+      pill(c, X(a0 - 1) + 4, Math.max(4, Y(b0 - 1) + 4), n ? `${z.name} · ${n}` : z.name, ZK[kind] || z.color || 'blue', !!n, W - 4);
     });
-    // distance-only sensors: a soft band at the reported distance
-    const [sx, sy] = sensorAt(m), SX = X(sx), SY = Y(sy);
-    if (o.distance != null) { const R = o.distance / m.cell * px; c.strokeStyle = rgba('blue', 0.35); c.lineWidth = Math.max(8, 0.5 / m.cell * px);
-      c.beginPath(); c.arc(SX, SY, R, m.mount === 'left' ? 0 : m.mount === 'right' ? Math.PI / 2 : Math.PI / 6, m.mount === 'left' ? Math.PI / 2 : m.mount === 'right' ? Math.PI : Math.PI * 5 / 6); c.stroke(); }
-    // presence-only: the whole view glows softly
-    if (o.glow) { const g = c.createRadialGradient(SX, SY, 0, SX, SY, H * 0.9); g.addColorStop(0, rgba('blue', 0.22 * o.glow)); g.addColorStop(1, rgba('blue', 0)); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-    // people
+    // 9 · people
     (o.people || []).forEach((p) => {
       if (p.a < 0.02) return; const x = X(p.x), y = Y(p.y), br = p.still ? (1 - Math.cos(t * TAU / 4.5)) / 2 : 0;
-      const hr = 20 + 6 * br, g = c.createRadialGradient(x, y, 0, x, y, hr); g.addColorStop(0, rgba('blue', 0.32 * p.a)); g.addColorStop(1, rgba('blue', 0));
+      const hr = 20 + 6 * br, g = c.createRadialGradient(x, y, 0, x, y, hr); g.addColorStop(0, rgba(p.fall ? 'red' : 'blue', 0.4 * p.a)); g.addColorStop(1, rgba('blue', 0));
       c.fillStyle = g; c.beginPath(); c.arc(x, y, hr, 0, TAU); c.fill();
-      c.beginPath(); c.arc(x, y, 8, 0, TAU); c.fillStyle = `rgba(255,255,255,${0.95 * p.a})`; c.fill();
-      c.beginPath(); c.arc(x, y, 6, 0, TAU); c.fillStyle = rgba(p.fall ? 'red' : 'blue', p.a); c.fill();
+      c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 4; c.beginPath(); c.arc(x, y, 8.5, 0, TAU); c.fillStyle = `rgba(255,255,255,${0.97 * p.a})`; c.fill(); c.shadowColor = 'transparent'; c.shadowBlur = 0;
+      c.beginPath(); c.arc(x, y, 6.5, 0, TAU); c.fillStyle = rgba(p.fall ? 'red' : 'blue', p.a); c.fill();
     });
-    // the sensor: a pill on the wall with a slow pulse
+    // 10 · the sensor: a white pill on the wall (in a corner turned 45°, on the ceiling round), a slow pulse, its name
     if (!o.noSensor) {
-      if (!o.off) for (let i = 0; i < 2; i++) { const e = ((t / 3 + i / 2) % 1), R = 8 + e * 34; c.strokeStyle = rgba('blue', 0.35 * (1 - e)); c.lineWidth = 1.5; c.beginPath(); c.arc(SX, SY, R, 0, TAU); c.stroke(); }
-      // the device sits on the wall line (inside the room, so it is never cut by the canvas edge); in a corner it turns 45°
-      const ceil = m.mount === 'ceiling', ang = m.mount === 'left' ? Math.PI / 4 : m.mount === 'right' ? -Math.PI / 4 : 0;
-      c.save(); c.translate(Math.min(W - 12, Math.max(12, SX)), ceil ? SY : Math.max(6, SY + 6)); c.rotate(ang);
-      c.fillStyle = o.off ? 'rgba(255,255,255,.4)' : '#fff'; rr(c, ceil ? -9 : -11, ceil ? -9 : -4, ceil ? 18 : 22, ceil ? 18 : 8, ceil ? 9 : 4); c.fill();
+      const ang = m.mount === 'left' ? -Math.PI / 4 : m.mount === 'right' ? Math.PI / 4 : 0, px0 = Math.min(W - 12, Math.max(12, SX)), py0 = ceil ? SY : Math.max(7, SY + 7);
+      if (!o.off) for (let i = 0; i < 2; i++) { const e = ((t / 3 + i / 2) % 1), R = 8 + e * 30; c.strokeStyle = rgba('blue', 0.4 * (1 - e)); c.lineWidth = 1.5; c.beginPath(); c.arc(px0, py0, R, 0, TAU); c.stroke(); }
+      c.save(); c.translate(px0, py0); c.rotate(ang);
+      c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 4; c.fillStyle = o.off ? 'rgba(255,255,255,.4)' : '#fff'; rr(c, ceil ? -9 : -12, ceil ? -9 : -4.5, ceil ? 18 : 24, ceil ? 18 : 9, ceil ? 9 : 4.5); c.fill(); c.shadowColor = 'transparent'; c.shadowBlur = 0;
       c.fillStyle = rgba('blue', o.off ? 0.3 : 1); c.beginPath(); c.arc(0, 0, 2, 0, TAU); c.fill(); c.restore();
+      if (o.labels !== false) {
+        c.font = FONT(600, 10); c.textBaseline = 'middle'; c.fillStyle = 'rgba(255,255,255,.6)';
+        const lx = m.mount === 'right' ? px0 - 52 : m.mount === 'left' ? px0 + 14 : px0 + 18, ly = ceil ? py0 - 20 : py0 + (m.mount === 'wall' ? 0 : 10);
+        c.fillText('Sensor', ceil ? px0 - c.measureText('Sensor').width / 2 : m.mount === 'right' ? lx + 8 : lx, ly);
+      }
+    }
+    // 11 · the scale: “1 m” — so a square has a size
+    if (!o.noScale) {
+      const L = M, bx = W - 14 - L, by = H - 14;
+      c.font = FONT(600, 10); const tw = c.measureText('1 m').width;
+      rr(c, bx - tw - 16, by - 11, L + tw + 24, 20, 10); c.fillStyle = 'rgba(28,28,30,.82)'; c.fill();
+      c.fillStyle = 'rgba(255,255,255,.8)'; c.textBaseline = 'middle'; c.fillText('1 m', bx - tw - 8, by - 0.5);
+      c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx, by - 4); c.lineTo(bx, by + 3); c.lineTo(bx + L, by + 3); c.lineTo(bx + L, by - 4); c.stroke();
     }
     c.restore();
-    c.strokeStyle = 'rgba(255,255,255,.14)'; c.lineWidth = 1; rr(c, 0.5, 0.5, W - 1, H - 1, 14); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1; rr(c, 0.5, 0.5, W - 1, H - 1, 14); c.stroke();
     if (o.off) { c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, 0, 0, W, H, 14); c.fill(); }
     return { px, r0, W, H };
   }
@@ -9939,32 +10042,26 @@ const RoomMap = (() => {
     return { cell, x: gx, y: gy, sticker: st ? st.id : null, zone: zi >= 0 ? zi : null };
   }
 
-  /* ---------- templates (metres from the sensor wall; converted to cells for the model) ---------- */
+  /* ---------- ready-made rooms (metres from the sensor wall, 6 × 8 m, centred on a wider grid) ---------- */
   const T = {
     living: { name: 'Living room', zones: [['Sofa', 'zone', 'blue', 1.5, 3.0, 4.0, 4.5], ['Armchair', 'zone', 'orange', 4.5, 2.5, 6.0, 4.0], ['Door', 'door', 'green', 0, 6.5, 1.5, 8.0]],
-      stickers: [['sofa', 2.75, 4.0, 0], ['tv', 2.75, 0.4, 0], ['armchair', 5.25, 3.25, 3], ['lamp', 5.6, 2.3, 0], ['plant', 0.6, 0.6, 0], ['door', 0.2, 7.3, 3]] },
-    bedroom: { name: 'Bedroom', zones: [['Bed', 'zone', 'blue', 1.8, 1.0, 4.2, 3.6], ['Desk', 'zone', 'orange', 4.6, 5.0, 6.0, 6.5], ['Curtain', 'noise', 'gray', 0, 0, 1.0, 3.0]],
-      stickers: [['bed', 3.0, 2.2, 0], ['desk', 5.3, 5.6, 1], ['chair', 4.6, 5.6, 1], ['curtain', 0.2, 1.5, 1], ['cabinet', 3.0, 7.4, 0], ['door', 0.2, 7.3, 3]] },
-    office: { name: 'Office', zones: [['Desk 1', 'zone', 'blue', 0.6, 1.4, 2.6, 3.0], ['Desk 2', 'zone', 'orange', 3.4, 1.4, 5.4, 3.0], ['Meeting', 'zone', 'green', 1.6, 4.6, 4.4, 7.0], ['Fan', 'noise', 'gray', 5.4, 0, 6.0, 0.8]],
-      stickers: [['desk', 1.6, 1.9, 0], ['chair', 1.6, 2.6, 0], ['desk', 4.4, 1.9, 0], ['chair', 4.4, 2.6, 0], ['dining', 3.0, 5.8, 0], ['plant', 5.6, 7.4, 0]] },
-    kitchen: { name: 'Kitchen', zones: [['Cooking', 'zone', 'red', 0, 0, 3.0, 1.4], ['Table', 'zone', 'orange', 1.6, 3.4, 4.6, 6.0]],
-      stickers: [['stove', 1.0, 0.4, 0], ['fridge', 2.4, 0.45, 0], ['cabinet', 4.2, 0.35, 0], ['dining', 3.1, 4.7, 0], ['door', 5.8, 7.3, 2]] },
+      stickers: [['sofa', 2.75, 4.0, 0], ['tv', 2.75, 0.5, 0], ['armchair', 5.25, 3.25, 3], ['lamp', 5.6, 2.3, 0], ['plant', 0.6, 0.7, 0], ['door', 0.1, 7.1, 3]] },
+    bedroom: { name: 'Bedroom', zones: [['Bed', 'zone', 'blue', 1.8, 1.0, 4.2, 3.6], ['Desk', 'zone', 'orange', 4.6, 5.0, 6.0, 6.5], ['Curtain', 'noise', 'gray', 0, 0.5, 1.0, 3.0]],
+      stickers: [['bed', 3.0, 2.2, 0], ['desk', 5.5, 5.7, 1], ['chair', 4.9, 5.7, 1], ['curtain', 0.2, 1.7, 1], ['cabinet', 3.0, 7.6, 2], ['door', 0.1, 7.1, 3]] },
+    office: { name: 'Office', zones: [['Desk 1', 'zone', 'blue', 0.6, 1.4, 2.6, 3.0], ['Desk 2', 'zone', 'orange', 3.4, 1.4, 5.4, 3.0], ['Meeting', 'zone', 'green', 1.6, 4.4, 4.4, 7.0], ['Fan', 'noise', 'gray', 5.4, 0.5, 6.0, 1.0]],
+      stickers: [['desk', 1.6, 1.9, 0], ['chair', 1.6, 2.6, 0], ['desk', 4.4, 1.9, 0], ['chair', 4.4, 2.6, 0], ['dining', 3.0, 5.7, 0], ['plant', 5.5, 7.4, 0]] },
+    kitchen: { name: 'Kitchen', zones: [['Cooking', 'zone', 'red', 0, 0, 3.0, 1.5], ['Table', 'zone', 'orange', 1.5, 3.5, 4.5, 6.0]],
+      stickers: [['stove', 1.0, 0.45, 0], ['fridge', 2.3, 0.5, 0], ['cabinet', 4.2, 0.4, 0], ['dining', 3.0, 4.75, 0], ['door', 5.9, 7.1, 2]] },
     hall: { name: 'Hall', zones: [['Entrance', 'door', 'green', 1.5, 6.0, 4.5, 8.0], ['Hall', 'zone', 'blue', 1.5, 1.0, 4.5, 6.0]],
-      stickers: [['cabinet', 0.3, 3.0, 1], ['door', 3.0, 7.6, 3], ['plant', 5.5, 0.6, 0]] },
-    blank: { name: 'Blank', zones: [], stickers: [] },
+      stickers: [['cabinet', 0.4, 3.0, 1], ['door', 2.5, 7.9, 0], ['plant', 5.5, 0.7, 0]] },
+    blank: { name: 'Empty room', zones: [], stickers: [] },
   };
   function template(id, m) {
     const tp = T[id]; if (!tp) return null;
-    // the ready-made rooms are 6 × 8 m; on a wider grid they sit in the middle, and the rest becomes “beyond the wall”
-    const W = m.cols * m.cell, D = m.rows * m.cell, ox = Math.max(0, (W - 6) / 2);
+    const W = m.cols * m.cell, ox = Math.max(0, (W - 6) / 2);
     const toC = (v) => v / m.cell, cells = (x0, y0, x1, y1) => { const out = []; for (let a = Math.floor(toC(x0)) + 1; a <= Math.ceil(toC(x1)); a++) for (let b = Math.floor(toC(y0)) + 1; b <= Math.ceil(toC(y1)); b++) if (a >= 1 && a <= m.cols && b >= 1 && b <= m.rows) out.push(cellKey(a, b)); return out; };
-    const zones = tp.zones.map(([name, kind, color, x0, y0, x1, y1]) => ({ name, kind, color, cells: cells(x0 + ox, y0, x1 + ox, y1) }));
-    if (id !== 'blank' && (ox > 0 || D > 8)) {
-      const edge = new Set([...(ox > 0 ? cells(0, 0, ox, D).concat(cells(W - ox, 0, W, D)) : []), ...(D > 8 ? cells(0, 8, W, D) : [])]);
-      zones.push({ name: 'Beyond the wall', kind: 'edge', color: 'gray', cells: [...edge] });
-    }
     return {
-      zones: zones.filter((z) => z.cells.length),
+      zones: tp.zones.map(([name, kind, color, x0, y0, x1, y1]) => ({ name, kind, color, cells: cells(x0 + ox, y0, x1 + ox, y1) })).filter((z) => z.cells.length),
       stickers: tp.stickers.map(([kind, x, y, rot], i) => ({ id: 's' + i + Date.now().toString(36), kind, x: toC(x + ox), y: toC(y), rot, s: 1 })),
     };
   }
@@ -10005,7 +10102,8 @@ Devices.presence = (() => {
     climate: { name: 'Temperature & humidity', grp: 'Device page', short: 'Some also measure these' },
     battery: { name: 'Battery', grp: 'Device page', short: 'Battery ones (PIR + radar) report charge' },
     mount: { name: 'How it is mounted', grp: 'Detection', def: { at: 'wall', h: 1.8 }, short: 'On a wall, in a corner or on the ceiling — the map turns to match',
-      summary: (d, v) => MOUNTS.find((m) => m[0] === v.at)[1], sheet: (d, v) => mountHTML(v), bindSheet: (d, commit) => bindMount(d, commit) },
+      summary: (d, v) => MOUNTS.find((m) => m[0] === v.at)[1], sheet: (d, v) => mountHTML(v) + (has(d, 'areas') ? `<div class="list" style="margin-top:24px"><button class="cell" data-action="pr-guide"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room again</span><span class="cell-sub" style="display:block">5 short steps after you move the sensor</span></span>${icon('chevron-right', 'chev')}</button></div>` : ''),
+      bindSheet: (d, commit) => bindMount(d, commit) },
     detectMode: { name: 'What to watch for', grp: 'Detection', type: 'choice', def: 'zones', short: 'Where people are, falls or sleep',
       opts: [['zones', 'Where people are', 'Who is in which zone'], ['fall', 'Falls', 'Tells you at once when someone falls · ceiling only'], ['sleep', 'Sleep', 'Knows when the person in bed falls asleep']] },
     presSens: { name: 'Sensitivity', grp: 'Detection', type: 'choice', def: 'medium', short: 'High notices the smallest breath; low ignores more',
@@ -10014,6 +10112,13 @@ Devices.presence = (() => {
       opts: [[1, 'Within 1 m'], [2, 'Within 2 m'], [3, 'Within 3 m']] },
     fallSens: { name: 'Fall sensitivity', grp: 'Detection', type: 'choice', def: 'medium', short: 'High catches more falls but may mistake sitting down slowly for one',
       opts: [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], row: (d) => (S(d, 'detectMode') === 'fall' ? Kit.row('kt-feature', 'fallSens', 'Fall sensitivity', ({ high: 'High', medium: 'Medium', low: 'Low' })[S(d, 'fallSens')]) : '') },
+    fallDelay: { name: 'Wait before a fall alarm', grp: 'Detection', type: 'choice', def: 0, short: 'Gives the person a moment to get up by themselves',
+      opts: [[0, 'At once'], [30, 'After 30 s'], [60, 'After 1 min'], [120, 'After 2 min']], row: (d) => (S(d, 'detectMode') === 'fall' ? Kit.row('kt-feature', 'fallDelay', 'Wait before a fall alarm', ({ 0: 'At once', 30: '30 s', 60: '1 min', 120: '2 min' })[S(d, 'fallDelay')]) : '') },
+    bedHeight: { name: 'Bed and sofa height', grp: 'Detection', type: 'number', def: 40, min: 0, max: 100, step: 5, unit: 'cm', label: 'Height from the floor', short: 'So lying down on them is not taken for a fall. 0 if there are none',
+      row: (d) => (['fall', 'sleep'].includes(S(d, 'detectMode')) ? Kit.row('kt-feature', 'bedHeight', 'Bed and sofa height', `${S(d, 'bedHeight')} cm`) : '') },
+    aiPerson: { name: 'Only people', grp: 'Detection', type: 'toggle', def: false, short: 'A cat, a dog or a robot vacuum is not taken for someone' },
+    flip: { name: 'Left and right', grp: 'Detection', type: 'choice', def: 'auto', short: 'If people move the wrong way on the map',
+      opts: [['auto', 'Automatic', 'The sensor works it out from how it is mounted'], ['off', 'As it is'], ['on', 'Swapped', 'For a sensor mounted upside down']] },
     range: { name: 'Detection range', grp: 'Detection', type: 'fields', def: { min: 0.3, max: 4.5 }, short: 'Cut it short so it doesn’t see through a wall',
       fields: [{ id: 'min', label: 'Ignore closer than', unit: 'm', min: 0, max: 3, step: 0.5, hint: 'Shown on the map' }, { id: 'max', label: 'Watch up to', unit: 'm', min: 1, max: 7, step: 0.5, hint: 'Shown on the map' }] },
     sensitivity: { name: 'Sensitivity', grp: 'Detection', type: 'fields', def: { move: 7, still: 6 }, short: 'How small a movement counts',
@@ -10036,7 +10141,7 @@ Devices.presence = (() => {
   const GROUPS = ['Device page', 'Detection', 'Zones & areas', 'Sensor', 'Notifications', 'Log'];
   const PRESETS = [
     { id: 'fp2', name: 'Aqara presence sensor FP2', model: 'PS-S02D', manufacturer: 'Aqara', grid: [16, 20], people: 5, tpl: 'living',
-      feats: ['presence', 'people', 'motionState', 'zones', 'areas', 'homeView', 'light', 'mount', 'detectMode', 'presSens', 'approach', 'fallSens', 'learn', 'clearAll', 'notify', 'fallAlert', 'indicatorNight', 'identify', 'history'] },
+      feats: ['presence', 'people', 'motionState', 'zones', 'areas', 'homeView', 'light', 'mount', 'detectMode', 'presSens', 'approach', 'fallSens', 'fallDelay', 'bedHeight', 'aiPerson', 'flip', 'learn', 'clearAll', 'notify', 'fallAlert', 'indicatorNight', 'identify', 'history'] },
     { id: 'fp1e', name: 'Aqara presence sensor FP1E', model: 'FP1E', manufacturer: 'Aqara', feats: ['presence', 'motionState', 'distance', 'range', 'sensitivity', 'learn', 'notify', 'history', 'identify'] },
     { id: 'fp1', name: 'Aqara presence sensor FP1 (zones)', model: 'RTCZCGQ11LM', manufacturer: 'Aqara', feats: ['presence', 'zones', 'sensitivity', 'learn', 'notify', 'history'] },
     { id: 'zy', name: 'Tuya ceiling radar', model: 'ZY-M100', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'range', 'sensitivity', 'timing', 'learn', 'notify', 'history'] },
@@ -10094,7 +10199,7 @@ Devices.presence = (() => {
   function create(presetId, opts = {}) {
     const p = PRESETS.find((x) => x.id === presetId) || PRESETS[0], now = Date.now();
     const d = Kit.base('presence', p, Object.assign({ name: 'Presence sensor' }, opts), {
-      battery: 78, zones: [], stickers: [], zn: 0, mapV: 1,
+      battery: 78, zones: [], stickers: [], zn: 0, mapV: 2,
       st: { occ: false, targets: [], zs: {}, since: now, lastSeen: now - 20000, emptyAt: 0, lux: 42, t: 22.8, h: 44, relay: false, learnUntil: 0, learned: 0, fall: null,
         today: [[now - 9 * 3600000, now - 8.2 * 3600000], [now - 5 * 3600000, now - 3.9 * 3600000], [now - 47 * 60000, 0]] },
       phys: { people: [], fan: false },
@@ -10122,6 +10227,8 @@ Devices.presence = (() => {
       Object.assign(d.st, { targets: [], zs: {}, fall: null });
       d.mapV = 1;
     }
+    // 2026-12-09: ready-made rooms no longer add “Beyond the wall” around the room by themselves (the map was hard to read)
+    if (d.mapV === 1) { d.zones = (d.zones || []).filter((z) => !(z.kind === 'edge' && z.name === 'Beyond the wall' && !d.setupEdges)); d.mapV = 2; }
   }
 
   /* ---------- Behaviour: what the radar reports from the room ---------- */
@@ -10143,6 +10250,9 @@ Devices.presence = (() => {
     // a fan looks like a person — unless it sits in a “moves by itself” zone, an ignored strip, or the room was learned
     const fan = FAN(d);
     if (d.phys.fan && !st.learned && !zoneAt(d, fan[0], fan[1], 'noise') && sees(d, { x: fan[0], y: fan[1] })) seen.push({ id: 'ghost', x: fan[0], y: fan[1], move: 'small' });
+    // a robot vacuum (or a pet) looks like a small person — unless “Only people” is on or it runs in a “moves by itself” zone
+    if (d.phys.robot && !(has(d, 'aiPerson') && S(d, 'aiPerson'))) { const m = room(d), k = now / 1000, rx = m.cols * m.cell / 2 + Math.sin(k / 3) * 1.8, ry = 5.4 + Math.cos(k / 4) * 0.8;
+      if (!zoneAt(d, rx, ry, 'noise') && sees(d, { x: rx, y: ry })) seen.push({ id: 'robot', x: rx, y: ry, move: 'large' }); }
     if (!multi(d)) seen = seen.slice(0, 1);
     if (seen.length) {
       st.emptyAt = 0;
@@ -10291,7 +10401,7 @@ Devices.presence = (() => {
     if (has(d, 'battery') && d.battery <= 20) h += Kit.banner('ban-batt', 'warn', 'battery', `<b>Battery low · ${d.battery} %</b>`);
     if (has(d, 'mode') && S(d, 'mode') === 'off') h += Kit.banner('ban-mode', 'info', 'round-info', '<b>Radar is off</b> · Only movement is seen — a still person looks like an empty room');
     if (has(d, 'detectMode') && S(d, 'detectMode') === 'fall' && room(d).mount !== 'ceiling') h += Kit.banner('ban-fallmount', 'info', 'round-info', '<b>Falls are seen only from the ceiling</b> · Change How it is mounted in Settings');
-    if (has(d, 'areas') && !d.setupDone) h += `<div class="list" data-key="setup" style="margin-top:20px"><button class="cell" data-action="pr-setup"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room</span><span class="cell-sub" style="display:block">3 short steps so it sees only real people</span></span>${icon('chevron-right', 'chev')}</button></div>`;
+    if (has(d, 'areas') && !d.setupDone) h += `<div class="list" data-key="setup" style="margin-top:20px"><button class="cell" data-action="pr-setup"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room</span><span class="cell-sub" style="display:block">5 short steps so it sees only real people</span></span>${icon('chevron-right', 'chev')}</button></div>`;
     h += `<div class="pad" data-key="scene"><div class="pr-map" role="img" aria-label="${esc(word(d) + (subText(d) ? ' · ' + subText(d) : ''))}" data-action="pr-maptap"><canvas data-keep data-id="${esc(d.id)}"></canvas></div></div>`;
     h += Kit.readout(word(d), tone(d), subText(d), has(d, 'relay') && st.relay ? 'Light on' : '');
     if (d.online && st.fall) h += `<div class="pad" data-key="fallok" style="margin-top:20px"><button class="btn btn-opposite btn-block" data-action="pr-fallok">They are OK</button></div>`;
@@ -10306,7 +10416,11 @@ Devices.presence = (() => {
       has(d, 'climate') && ['Humidity', `${Math.round(st.h)} %`, { count: true }],
       has(d, 'battery') && ['Battery', `${d.battery} %`, { wide: true, icon: 'battery', count: true }],
     ], 'info', 24);
-    if (has(d, 'zones')) h += Kit.actionRows('rows', [['pr-zones', 'Zones and furniture', Z.length ? `${Z.length} zone${Z.length > 1 ? 's' : ''}${(d.stickers || []).length ? ` · ${d.stickers.length} piece${d.stickers.length > 1 ? 's' : ''} of furniture` : ''}` : 'Draw where the sofa or desk is']]);
+    // like the FP2's “Installation mode | Zone management”: two tiles that open the room set-up
+    if (has(d, 'zones')) {
+      const tiles = [has(d, 'mount') && ['pr-install', 'Installation', MOUNTS.find((x) => x[0] === S(d, 'mount').at)[1]], ['pr-zones', 'Zones and furniture', Z.length ? `${Z.length} zone${Z.length > 1 ? 's' : ''}` : 'Not drawn yet']].filter(Boolean);
+      h += `<div class="pad info-grid" data-key="tiles" style="margin-top:24px">${tiles.map(([a, l, v]) => `<button class="info-card pr-zcard pr-tile${tiles.length === 1 ? ' wide' : ''}" data-action="${a}"><span>${esc(l)}</span><b>${esc(v)}</b>${icon('chevron-right', 'chev')}</button>`).join('')}</div>`;
+    }
     if (has(d, 'history')) h += strip('strip', 'Occupied today', st.today);
     return h + '<div style="height:28px"></div>';
   }
@@ -10336,6 +10450,7 @@ Devices.presence = (() => {
   function bindPage(d, ctx) {
     UI.on({
       'pr-zones': () => openPlaces(d, 'device'),
+      'pr-install': () => Kit.openFeature(F, d, 'mount', ctx),
       'pr-setup': () => openPlaces(d, 'device', '&guide=1'),
       'pr-zone': ({ n }) => zoneSheet(d, n),
       'pr-zedit': ({ n }) => { UI.closeSheet(); openPlaces(d, 'device', `&z=${n}`); },
@@ -10357,16 +10472,26 @@ Devices.presence = (() => {
     const view = at === 'ceiling' ? `<circle cx="${cx}" cy="${cy}" r="${R}" class="pr-mp-view"/>` : `<path d="M${cx} ${cy} L${P(a0)} A${R} ${R} 0 0 1 ${P(a1)} Z" class="pr-mp-view"/>`;
     return `<svg viewBox="0 0 ${W} ${H}" class="pr-mp" aria-hidden="true"><rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="10" class="pr-mp-room"/>${view}<rect x="${cx - 6}" y="${cy - 3}" width="12" height="6" rx="3" class="pr-mp-dev"/></svg>`;
   }
-  function mountHTML(v) {
+  function mountHTML(v, only) {
     const hs = v.at === 'ceiling' ? [[2.6, '2.6 m'], [2.8, '2.8 m'], [3, '3 m']] : [[1.5, '1.5 m'], [1.8, '1.8 m'], [2, '2 m']];
-    return `<div class="pr-mounts">${MOUNTS.map(([k, l, s]) => `<button class="pr-mount" data-action="pr-mount" data-v="${k}" aria-pressed="${v.at === k}">${mountPic(k)}<span class="pr-mount-t">${esc(l)}</span><span class="pr-mount-s">${esc(s)}</span></button>`).join('')}</div>
+    return `<div class="pr-mounts">${MOUNTS.filter(([k]) => !only || only.includes(k)).map(([k, l, s]) => `<button class="pr-mount" data-action="pr-mount" data-v="${k}" aria-pressed="${v.at === k}">${mountPic(k)}<span class="pr-mount-t">${esc(l)}</span><span class="pr-mount-s">${esc(s)}</span></button>`).join('')}</div>
       <div class="list-header" style="margin-top:24px">${v.at === 'ceiling' ? 'Ceiling height' : 'Height from the floor'}</div>
       <div class="segmented" role="tablist">${hs.map(([x, l]) => `<button class="${v.h === x ? 'on' : ''}" aria-selected="${v.h === x}" data-action="pr-mh" data-v="${x}">${l}</button>`).join('')}</div>`;
   }
+  // What to watch for (the FP2's detection modes): a picture each — the sensor, what it sees, the person
+  const MODES = [['zones', 'Where people are', 'Who is in which zone · up to 5 people', 'On a wall'], ['fall', 'Falls', 'Tells you at once when someone falls · one person', 'On the ceiling'], ['sleep', 'Sleep', 'Knows when the person in bed falls asleep', 'By the bed']];
+  function modePic(k) {
+    const room = '<rect x=".5" y=".5" width="119" height="83" rx="10" class="pr-mp-room"/>';
+    if (k === 'zones') return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}<path d="M60 6 L-4 80 A74 74 0 0 0 124 80 Z" class="pr-mp-view" transform="translate(0 0)"/><circle cx="34" cy="52" r="5" class="pr-mp-p"/><circle cx="70" cy="40" r="5" class="pr-mp-p"/><circle cx="88" cy="64" r="5" class="pr-mp-p"/><rect x="54" y="3" width="12" height="6" rx="3" class="pr-mp-dev"/></svg>`;
+    if (k === 'fall') return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}<circle cx="60" cy="42" r="30" class="pr-mp-view"/><rect x="46" y="52" width="26" height="9" rx="4.5" class="pr-mp-fall"/><circle cx="76" cy="56.5" r="5" class="pr-mp-fall"/><circle cx="60" cy="42" r="6" class="pr-mp-dev"/></svg>`;
+    return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}<path d="M8 42 L70 8 A70 70 0 0 1 70 76 Z" class="pr-mp-view"/><rect x="58" y="20" width="48" height="44" rx="5" class="pr-mp-bed"/><rect x="94" y="25" width="8" height="34" rx="3" class="pr-mp-pil"/><circle cx="90" cy="42" r="5" class="pr-mp-p"/><rect x="5" y="36" width="6" height="12" rx="3" class="pr-mp-dev"/></svg>`;
+  }
+  const modeHTML = (cur) => `<div class="pr-mounts pr-modes">${MODES.map(([k, l, s, where]) => `<button class="pr-mount" data-action="pr-mode" data-v="${k}" aria-pressed="${cur === k}">${modePic(k)}<span class="pr-mount-t">${esc(l)}</span><span class="pr-mount-s">${esc(s)}</span><span class="pr-mount-tag">${esc(where)}</span></button>`).join('')}</div>`;
   function bindMount(d, commit) {
     UI.on({
       'pr-mount': ({ v }) => { const m = S(d, 'mount'); m.at = v; m.h = v === 'ceiling' ? 2.8 : 1.8; if (v === 'ceiling' && has(d, 'detectMode') && S(d, 'detectMode') === 'zones') d.settings.detectMode = 'fall'; commit(); },
       'pr-mh': ({ v }) => { S(d, 'mount').h = +v; commit(); },
+      'pr-guide': () => { UI.closeSheet(); UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=device&guide=1`); },
     });
   }
   function openIgnore(d, ctx) {
@@ -10402,6 +10527,7 @@ Devices.presence = (() => {
         <div class="pp-seg">${MV.map(([k, l]) => `<button class="${p.move === k ? 'on' : ''}" data-action="pp-move" data-p="${p.id}" data-m="${k}">${l}</button>`).join('')}</div>
         <div class="pp-row">${Kit.ppBtn('pp-leave', '👋 Leaves')}${Kit.ppBtn('pp-fall', '🆘 Falls down', has(d, 'detectMode') && !p.fall)}</div>`.replace(/data-action="pp-(leave|fall)"/g, `data-action="pp-$1" data-p="${p.id}"`)).join('')}
       <h3>Around the sensor</h3>
+      <div class="pp-row">${Kit.ppBtn('pp-robot', d.phys.robot ? '🤖 Robot vacuum stops' : '🤖 Robot vacuum runs', has(d, 'aiPerson'))}</div>
       <div class="pp-row">${Kit.ppBtn('pp-fan', d.phys.fan ? '🌀 Fan off' : '🌀 Fan on (fools the radar)')}${Kit.ppBtn('pp-dark', d.st.lux < 30 ? '☀️ Daylight' : '🌙 Evening (dark)', has(d, 'light'))}</div>
       <div class="pp-row">${Kit.ppBtn('pp-batt', d.battery <= 20 ? '🔋 New battery' : '🔋 Battery low', has(d, 'battery'))}${Kit.ppBtn('pp-online', d.online ? '📴 Stops answering' : '📶 Answers again')}</div>` + Kit.protoFeatures(F, GROUPS, d);
   }
@@ -10438,6 +10564,7 @@ Devices.presence = (() => {
       'pp-fall': ({ p: id }) => { clearTimeout(walkT[id]); const p = per(id); if (!p) return; p.fall = true; p.move = 'still';
         if (!canFall(d)) return S(d, 'detectMode') !== 'fall' ? 'Turn on Falls in What to watch for to see falls' : 'Falls are seen only when the sensor is on the ceiling'; },
       'pp-fan': () => { d.phys.fan = !d.phys.fan; if (d.phys.fan && !d.st.learned) return 'A fan near the window: the radar may think someone is there — mark it as “Moves by itself” or Learn the empty room'; },
+      'pp-robot': () => { d.phys.robot = !d.phys.robot; if (d.phys.robot && !S(d, 'aiPerson')) return 'The robot vacuum looks like a small person — turn on “Only people” in Settings'; },
       'pp-dark': () => { d.st.lux = d.st.lux < 30 ? 320 : 12; },
       'pp-batt': () => { d.battery = d.battery <= 20 ? 100 : 12; },
       'pp-online': () => { d.online = !d.online; if (!d.online) Kit.logEv(d, 'offline'); else d.st.lastSeen = Date.now(); },
@@ -10450,7 +10577,7 @@ Devices.presence = (() => {
     historyValue: (d) => (has(d, 'history') ? word(d) : null),
     homeTiles, scnTiles, zoneSig, page, bindPage, live, afterRender, settings, bindSettings, about, tick, busy: (d) => d.st.occ || !!d.st.learnUntil,
     protoPanel, bindProto,
-    canFall, room, zonesOf, nextN, presetOf, mountHTML, bindMount, learnFan, NAMES, KIND_NAME, multi,
+    canFall, room, zonesOf, nextN, presetOf, mountHTML, modeHTML, bindMount, learnFan, NAMES, KIND_NAME, multi,
   };
 })();
 
@@ -12975,13 +13102,15 @@ if (typeof Store !== 'undefined') Scenarios.start();
 
 },
 "places.html": function () {
-/* Zones and furniture (presence sensor) — its own pages, like Device Settings (Aqara FP2 study, 2026-12-07)
-   places.html?id=…                the map: draw a zone by dragging across it, tap a zone to change it;
-                                   Furniture tab: add a piece, drag it, turn / resize / remove it; Ready-made rooms
+/* Zones and furniture (presence sensor) — its own pages, like Device Settings (Aqara FP2 study, 2026-12-07/09)
+   places.html?id=…                the map + the zones; a bar at the bottom that is always there:
+                                   Ready-made rooms · Furniture · New zone (user 2026-12-09: “Add zone was hidden”)
+                                   On the map: drag across empty squares = a new zone, drag furniture = move it, tap = choose
    places.html?id=…&z=4            one zone: name (field + chips), its squares (drag over them), what it is, colour, Remove
-   places.html?id=…&z=4&new=1      a zone just drawn: same page, blue Add at the bottom
-   places.html?id=…&guide=1&step=1 Set up the room: 1 how it is mounted · 2 beyond the walls · 3 what moves by itself
-   Everything is saved at once (like every settings page); only a ready-made room asks first, because it replaces. */
+   places.html?id=…&z=4&new=1      a new zone: same page, blue Add at the bottom
+   places.html?id=…&guide=1&step=1 Set up the room (FP2 installation guide): 1 what to watch for · 2 where it is mounted ·
+                                   3 check the direction · 4 the walls · 5 learn the empty room
+   Everything is saved at once (like every settings page); a ready-made room asks first, because it replaces. */
 (() => {
   UI.mount({ variant: 'elevated' });
   const d = Store.device(UI.param('id'));
@@ -12992,45 +13121,33 @@ if (typeof Store !== 'undefined') Scenarios.start();
   const listUrl = `places.html?id=${encodeURIComponent(d.id)}&from=${from}`;
   const zn = UI.param('z') == null ? null : +UI.param('z');
   const isNew = UI.param('new') === '1';
-  const guide = UI.param('guide') === '1', step = +(UI.param('step') || 1);
+  const guide = UI.param('guide') === '1', step = +(UI.param('step') || 1), STEPS_N = 5;
   const full = has(d, 'areas');                       // FP2: doors, walls, things that move, furniture, ready-made rooms
   const MAX = full ? RM.MAX_ZONES : 10;
-  const KINDS = [['zone', 'A place for people', 'Tells who is there — use it in scenarios'], ['door', 'Door or passage', 'Where people come in and leave'], ['noise', 'Moves by itself', 'A fan, a curtain, a plant in the wind — ignored'], ['edge', 'Beyond the wall', 'Outside the room — reflections are ignored']];
-  const STEPS = [
-    { title: 'How is it mounted?', sub: 'So the map turns the right way' },
-    { title: 'Where are the walls?', sub: 'Drag over the squares outside your room. Reflections from there won’t look like people.', kind: 'edge' },
-    { title: 'What moves by itself?', sub: 'Drag over a fan, a curtain or a plant. The sensor will ignore them.', kind: 'noise' },
-  ];
-  let tab = UI.param('tab') === 'furniture' ? 'furniture' : 'zones', sel = null, info = null, g = null;
+  const kinds = () => (full ? ['zone', 'door', 'noise', 'edge'].concat(d.settings.detectMode === 'fall' ? ['nofall'] : []) : ['zone']).map((k) => [k, RM.KINDS[k].name, RM.KINDS[k].short]);
+  const KIND_NAME = (k) => RM.KINDS[k].name;
+  let sel = null, info = null, g = null;
   const model = () => Object.assign(T.room(d), { zones: d.zones, stickers: d.stickers || (d.stickers = []) });
   const zone = () => (zn != null ? d.zones.find((z) => z.n === zn) : null);
   const kindOf = (z) => z.kind || 'zone';
   const save = () => { Store.save(); };
   // “Door or passage · 2 m²” — what it is (when not a place for people) and how big, so two zones are told apart
-  const sizeText = (z) => [kindOf(z) === 'zone' || kindOf(z) === 'edge' ? '' : KINDS.find((k) => k[0] === kindOf(z))[1], `${+(z.cells.length * 0.25).toFixed(2)} m²`].filter(Boolean).join(' · ');
+  const sizeText = (z) => [kindOf(z) === 'zone' ? '' : KIND_NAME(kindOf(z)), `${+(z.cells.length * 0.25).toFixed(2)} m²`].filter(Boolean).join(' · ');
+  const dotHTML = (z) => `<i class="pr-zdot lg" style="background:${kindOf(z) === 'zone' ? RM.rgba(z.color || 'blue', 1) : 'transparent'}" data-k="${kindOf(z)}"></i>`;
 
   /* ---------- pages ---------- */
   const mapHTML = (cls = '') => `<div class="pad pr-edit ${cls}"><canvas id="prMap" data-keep></canvas></div>`;
   function listPage() {
     d.zones = d.zones.filter((z) => !z.draft);
     let h = UI.toolbar({ title: 'Zones and furniture', back, plain: true });
-    h += '<div style="height:12px"></div>';
-    if (full) h += `<div class="pad"><div class="segmented" role="tablist">${[['zones', 'Zones'], ['furniture', 'Furniture']].map(([k, l]) => `<button role="tab" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}" data-action="pz-tab" data-t="${k}">${l}</button>`).join('')}</div></div><div style="height:20px"></div>`;
-    h += mapHTML(tab);
-    if (tab === 'zones') {
-      const Z = d.zones.filter((z) => z.cells.length);
-      h += `<div class="list-footer">Drag across the map to draw a zone — where the sofa, the bed or the desk is.</div>
-        <div class="list" style="margin-top:24px">${Z.map((z) => `<a class="cell has-icon" href="${listUrl}&z=${z.n}"><span class="cell-icon"><i class="pr-zdot lg" style="background:${kindOf(z) === 'zone' ? RM.rgba(z.color || 'blue', 1) : kindOf(z) === 'door' ? RM.rgba('green', 1) : 'transparent'}" data-k="${kindOf(z)}"></i></span><span class="cell-main"><span class="cell-title" style="display:block">${esc(z.name)}</span><span class="cell-sub" style="display:block">${esc(sizeText(z))}</span></span>${icon('chevron-right', 'chev')}</a>`).join('')}
-        ${full ? `<button class="cell" data-action="pz-tpls"><span class="cell-main"><span class="cell-title" style="display:block">Ready-made rooms</span><span class="cell-sub" style="display:block">Living room, bedroom, office, kitchen, hall</span></span>${icon('chevron-right', 'chev')}</button>` : ''}</div>
-        ${Z.length >= MAX ? `<div class="list-footer">This sensor keeps up to ${MAX} zones.</div>` : ''}`;
-    } else {
-      const s = (d.stickers || []).find((x) => x.id === sel);
-      h += s ? `<div class="pad pr-tools" data-key="tools"><span class="pr-tools-name">${esc(RM.STICKERS[s.kind][0])}</span>
-          <button data-action="pz-rot">Turn</button><button data-action="pz-size" data-v="-1" ${(s.s || 1) <= 0.6 ? 'disabled' : ''}>Smaller</button><button data-action="pz-size" data-v="1" ${(s.s || 1) >= 1.6 ? 'disabled' : ''}>Bigger</button><button class="danger" data-action="pz-sdel">Remove</button></div>`
-        : `<div class="list-footer" data-key="tools">Tap a piece below to put it on the map, then drag it into place.</div>`;
-      h += `<div class="pad pr-stks" style="margin-top:24px">${Object.keys(RM.STICKERS).map((k) => `<button class="pr-stk" data-action="pz-add" data-k="${k}" aria-label="Add ${esc(RM.STICKERS[k][0])}"><canvas data-stk="${k}"></canvas><span>${esc(RM.STICKERS[k][0])}</span></button>`).join('')}</div>
-        ${(d.stickers || []).length >= RM.MAX_STICKERS ? `<div class="list-footer">Up to ${RM.MAX_STICKERS} pieces of furniture.</div>` : ''}`;
-    }
+    h += '<div style="height:12px"></div>' + mapHTML();
+    const s = (d.stickers || []).find((x) => x.id === sel);
+    h += s ? `<div class="pad pr-tools" data-key="tools"><span class="pr-tools-name">${esc(RM.STICKERS[s.kind][0])}</span>
+        <button data-action="pz-rot">Turn</button><button data-action="pz-size" data-v="-1" ${(s.s || 1) <= 0.6 ? 'disabled' : ''}>Smaller</button><button data-action="pz-size" data-v="1" ${(s.s || 1) >= 1.6 ? 'disabled' : ''}>Bigger</button><button class="danger" data-action="pz-sdel">Remove</button></div>`
+      : `<div class="list-footer" data-key="tools">Drag across empty squares to draw a zone${full ? ', drag furniture to move it' : ''}. Tap a zone to change it.</div>`;
+    const Z = d.zones.filter((z) => z.cells.length);
+    if (Z.length) h += `<div class="list" style="margin-top:24px">${Z.map((z) => `<a class="cell has-icon" href="${listUrl}&z=${z.n}"><span class="cell-icon">${dotHTML(z)}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(z.name)}</span><span class="cell-sub" style="display:block">${esc(sizeText(z))}</span></span>${icon('chevron-right', 'chev')}</a>`).join('')}</div>
+      ${Z.length >= MAX ? `<div class="list-footer">This sensor keeps up to ${MAX} zones.</div>` : ''}`;
     return h + '<div style="height:32px"></div>';
   }
   function zonePage(z) {
@@ -13040,24 +13157,42 @@ if (typeof Store !== 'undefined') Scenarios.start();
       <label class="field"><span class="field-label">Zone name</span>
         <input id="plName" value="${esc(z.name)}" maxlength="24" autocomplete="off">
         <button class="field-clear" data-action="pl-clear" aria-label="Clear">${icon('close-circle', 'icon icon-sm')}</button></label>
-      ${k === 'zone' || k === 'door' ? `<div class="pad name-chips">${(k === 'door' ? ['Door', 'Hall', 'Balcony', 'Kitchen door'] : T.NAMES).map((n) => `<button class="name-chip" data-action="pl-name" data-n="${n}">${n}</button>`).join('')}</div>` : ''}
+      ${k === 'zone' || k === 'door' || k === 'nofall' ? `<div class="pad name-chips">${(k === 'door' ? ['Door', 'Hall', 'Balcony', 'Kitchen door'] : k === 'nofall' ? ['Sofa', 'Bed', 'Armchair'] : T.NAMES).map((n) => `<button class="name-chip" data-action="pl-name" data-n="${n}">${n}</button>`).join('')}</div>` : ''}
       <div style="height:32px"></div>${mapHTML()}
       <div class="list-footer">Drag over the squares to add them to ${esc(z.name)} or take them away.</div>`;
-    if (full) h += `<div class="list" style="margin-top:32px"><button class="cell" data-action="pz-kinds"><span class="cell-main cell-title">What is it</span><span class="cell-value">${esc(KINDS.find((x) => x[0] === k)[1])}</span>${icon('chevron-right', 'chev')}</button></div>`;
+    if (full) h += `<div class="list" style="margin-top:32px"><button class="cell" data-action="pz-kinds"><span class="cell-main cell-title">What is it</span><span class="cell-value">${esc(KIND_NAME(k))}</span>${icon('chevron-right', 'chev')}</button></div>`;
     if (k === 'zone') h += `<div class="list-header" style="margin-top:32px">Colour</div><div class="list"><div class="swatches group-pad sw-card">${RM.ZONE_COLORS.map((c) => `<button class="swatch" style="background:${RM.rgba(c, 1)}" aria-pressed="${(z.color || 'blue') === c}" aria-label="${c}" data-action="pz-color" data-c="${c}"></button>`).join('')}</div></div>`;
     if (!isNew) h += '<div class="pad" style="margin-top:32px"><button class="btn btn-danger btn-block" data-action="pz-del">Remove zone</button></div>';
     return h + '<div style="height:32px"></div>';
   }
+
+  /* ---------- Set up the room (the FP2 installation guide, in five short steps) ---------- */
+  const STEP = {
+    1: { title: 'What should it watch for?', sub: 'Each one needs the sensor in a different place' },
+    2: { title: 'Where is it mounted?', sub: 'Stand facing the wall with the sensor' },
+    3: { title: 'Check left and right', sub: 'Stand in front of the sensor and walk to your right. Did the dot go the same way?' },
+    4: { title: 'Where are the walls?', sub: 'Drag over the squares outside your room — reflections from there won’t look like people' },
+    5: { title: 'Learn the empty room', sub: 'Leave the room for half a minute. The sensor learns what moves by itself — a fan, a curtain' },
+  };
+  let walk = 0, learnT = 0;
   function guidePage() {
-    const S0 = STEPS[step - 1];
+    const S0 = STEP[step], mode = d.settings.detectMode || 'zones';
     let h = UI.toolbar({ title: 'Set up the room', back: step > 1 ? `${listUrl}&guide=1&step=${step - 1}` : back, plain: true });
-    h += `<div class="pr-step"><span>Step ${step} of 3</span><h2>${esc(S0.title)}</h2><p>${esc(S0.sub)}</p></div>`;
-    if (step === 1) h += T.mountHTML(d.settings.mount).replace('<div class="pr-mounts">', '<div class="pad pr-mounts">').replace('<div class="list-header"', '<div class="list-header pr-gap"').replace('<div class="segmented"', '<div class="pad"><div class="segmented"') + '</div>';
-    else {
-      h += mapHTML();
-      const mine = d.zones.filter((z) => z.kind === S0.kind);
-      if (step === 3) h += `<div class="list" style="margin-top:24px"><button class="cell" data-action="pz-learn" ${d.st.learnUntil ? 'aria-disabled="true"' : ''}><span class="cell-main"><span class="cell-title" style="display:block">${d.st.learnUntil ? 'Learning…' : 'Find them for me'}</span><span class="cell-sub" style="display:block">Leave the room for a minute — the sensor marks what still moves</span></span></button></div>`;
-      if (mine.length) h += `<div class="list-footer">${mine.length} marked · tap one on the map to remove it.</div>`;
+    h += `<div class="pr-step"><span>Step ${step} of ${STEPS_N}</span><h2>${esc(S0.title)}</h2><p>${esc(S0.sub)}</p></div>`;
+    if (step === 1) h += `<div class="pad">${T.modeHTML(mode)}</div>`;
+    if (step === 2) h += `<div class="pad">${T.mountHTML(d.settings.mount, mode === 'fall' ? ['ceiling'] : ['wall', 'left', 'right'])}</div>`;
+    if (step === 3 || step === 4) h += mapHTML();
+    if (step === 4) {
+      const mine = d.zones.filter((z) => z.kind === 'edge');
+      h += `<div class="list" style="margin-top:24px"><button class="cell" data-action="pz-autoedge"><span class="cell-main"><span class="cell-title" style="display:block">Set the walls for me</span><span class="cell-sub" style="display:block">For a room of about 6 × 8 m — you can change it after</span></span></button></div>`;
+      if (mine.length) h += `<div class="list-footer">Tap a dark part to watch it again.</div>`;
+    }
+    if (step === 5) {
+      const left = d.st.learnUntil ? Math.max(0, Math.ceil((d.st.learnUntil - Date.now()) / 1000)) : null, done = d.st.learned && !d.st.learnUntil && UI.param('learned') === '1';
+      const k = left == null ? 0 : 1 - left / 15, C = 2 * Math.PI * 54;
+      h += `<div class="pr-learn" data-key="learn"><svg viewBox="0 0 120 120" class="pr-ring" aria-hidden="true"><circle cx="60" cy="60" r="54" class="pr-ring-bg"/><circle cx="60" cy="60" r="54" class="pr-ring-fg" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C * (done ? 0 : 1 - k)).toFixed(1)}"/></svg>
+        <div class="pr-ring-v">${done ? icon('radio-on', 'icon pr-ring-ok') : `<b data-num>${left == null ? 15 : left}</b><span>s</span>`}</div></div>
+        <p class="pr-learn-t">${done ? 'Ready — the sensor knows your room' : left == null ? 'Nobody should be in the room while it learns' : 'Learning… keep the room empty'}</p>`;
     }
     return h + '<div style="height:32px"></div>';
   }
@@ -13068,9 +13203,15 @@ if (typeof Store !== 'undefined') Scenarios.start();
     if (zn != null && !z) { UI.go(listUrl); return; }
     UI.patch(UI.screen, guide ? guidePage() : z ? zonePage(z) : listPage());
     let f = UI.phone.querySelector('.footer-cta');
-    const cta = guide ? `<button class="btn btn-primary btn-block" data-action="pz-next">${step < 3 ? 'Next' : 'Done'}</button>`
-      : z && isNew ? `<button class="btn btn-primary btn-block" data-action="pl-addok" ${z.name.trim() && z.cells.length ? '' : 'disabled'}>Add</button>` : '';
-    if (cta) { UI.screen.classList.add('with-footer'); if (!f) { f = document.createElement('div'); f.className = 'footer-cta'; UI.phone.appendChild(f); } UI.patch(f, cta); }
+    let cta = '';
+    if (guide) {
+      const learning = !!d.st.learnUntil, learned = UI.param('learned') === '1';
+      cta = step === 3 ? `<div class="pr-two"><button class="btn btn-glass btn-block" data-action="pz-dir" data-v="on">The other way</button><button class="btn btn-primary btn-block" data-action="pz-dir" data-v="off">Same way</button></div>`
+        : step === 5 ? (learned ? '<button class="btn btn-primary btn-block" data-action="pz-finish">Done</button>' : `<button class="btn btn-primary btn-block" data-action="pz-learn" ${learning ? 'disabled' : ''}>${learning ? 'Learning…' : 'Start learning'}</button>`)
+          : '<button class="btn btn-primary btn-block" data-action="pz-next">Next</button>';
+    } else if (z && isNew) cta = `<button class="btn btn-primary btn-block" data-action="pl-addok" ${z.name.trim() && z.cells.length ? '' : 'disabled'}>Add</button>`;
+    else if (!z) cta = `<div class="pr-bar">${full ? `<button data-action="pz-tpls">${icon('menu-room')}<span>Rooms</span></button><button data-action="pz-furn"><canvas data-stk="sofa" data-w="34" data-h="22"></canvas><span>Furniture</span></button>` : ''}<button data-action="pz-new" class="pr-bar-main">${icon('plus')}<span>New zone</span></button></div>`;
+    if (cta) { UI.screen.classList.add('with-footer'); if (!f) { f = document.createElement('div'); f.className = 'footer-cta'; UI.phone.appendChild(f); } f.classList.toggle('pr-barwrap', !guide && !z); UI.patch(f, cta); }
     else if (f) { f.remove(); UI.screen.classList.remove('with-footer'); }
     bindCanvas(); drawMinis(); draw();
   }
@@ -13079,28 +13220,34 @@ if (typeof Store !== 'undefined') Scenarios.start();
   let rect = null, raf = 0;
   function draw() {
     const cv = document.getElementById('prMap'); if (!cv) return;
-    const z = zone(), m = model(), zi = z ? d.zones.indexOf(z) : null;
-    info = RM.draw(cv, m, { t: performance.now() / 1000, sel: { zone: zi, sticker: sel }, draft: rect, noSensor: false,
-      people: [], dim: z ? zi : null });
+    const z = zone(), m = model(), zi = z ? d.zones.indexOf(z) : null, now = performance.now() / 1000;
+    let people = [];
+    if (guide && step === 3) {   // the direction check: someone walks from the middle to their right (or left, if the map is mirrored)
+      const e = ((now - walk) % 4) / 4, dir = d.settings.flip === 'on' ? -1 : 1, [sx] = RM.sensorAt(m);
+      people = [{ x: sx + dir * Math.min(1, e * 1.4) * 4, y: 6, a: e > 0.9 ? 1 - (e - 0.9) * 10 : 1, still: 0 }];
+    }
+    const shown = guide && step === 3 ? Object.assign({}, m, { zones: [], stickers: [] }) : m;   // the direction check: just the room and the walking dot
+    info = RM.draw(cv, shown, { t: now, sel: { zone: zi, sticker: sel }, draft: rect, people, edit: !guide || step === 4 });
     if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); });
   }
   function drawMinis() {
     document.querySelectorAll('canvas[data-stk]').forEach((cv) => {
-      const k = cv.dataset.stk, S = RM.STICKERS[k], W = 56, H = 40, dpr = window.devicePixelRatio || 1;
+      const k = cv.dataset.stk, S = RM.STICKERS[k], W = +(cv.dataset.w || 64), H = +(cv.dataset.h || 46), dpr = window.devicePixelRatio || 1;
       cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
       const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, W / 2 * dpr, H / 2 * dpr);
-      const sc = Math.min((W - 10) / S[1], (H - 10) / S[2], 30); RM.sticker(c, k, S[1] * sc, S[2] * sc, false);
+      const sc = Math.min((W - 8) / S[1], (H - 8) / S[2], 40); RM.sticker(c, k, S[1] * sc, S[2] * sc, false);
     });
   }
   const pt = (e, cv) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   function bindCanvas() {
     const cv = document.getElementById('prMap'); if (!cv || cv.dataset.bound) return; cv.dataset.bound = '1';
-    cv.style.touchAction = 'none';
+    cv.style.touchAction = guide && step === 3 ? 'auto' : 'none';
+    if (guide && step === 3) return;
     cv.addEventListener('pointerdown', (e) => {
       if (!info) return; const [x, y] = pt(e, cv), h = RM.hit(model(), info, x, y), z = zone();
       g = { x0: x, y0: y, h, moved: false }; cv.setPointerCapture(e.pointerId);
       if (z) { g.paint = z.cells.includes(RM.cellKey(...h.cell)) ? 'erase' : 'add'; g.done = new Set(); }
-      else if (!guide && tab === 'furniture' && h.sticker) { const s = d.stickers.find((q) => q.id === h.sticker); g.st = s; g.sx = s.x; g.sy = s.y; }
+      else if (!guide && h.sticker) { const s = d.stickers.find((q) => q.id === h.sticker); g.st = s; g.sx = s.x; g.sy = s.y; }
     });
     cv.addEventListener('pointermove', (e) => {
       if (!g || !info) return; const [x, y] = pt(e, cv);
@@ -13109,28 +13256,25 @@ if (typeof Store !== 'undefined') Scenarios.start();
       const h = RM.hit(model(), info, x, y), z = zone();
       if (z) paintCell(z, h.cell);
       else if (g.st) { const m = model(); g.st.x = Math.max(0, Math.min(m.cols, g.sx + (x - g.x0) / info.px)); g.st.y = Math.max(0, Math.min(m.rows, g.sy + (y - g.y0) / info.px)); sel = g.st.id; }
-      else if (guide || tab === 'zones') rect = { c0: g.h.cell[0] - 1, r0: g.h.cell[1] - 1, c1: h.cell[0] - 1, r1: h.cell[1] - 1 };
+      else rect = { c0: g.h.cell[0] - 1, r0: g.h.cell[1] - 1, c1: h.cell[0] - 1, r1: h.cell[1] - 1 };
     });
     const end = () => {
       if (!g) return; const G = g; g = null; const z = zone();
       if (z) { if (!G.moved) paintCell(z, G.h.cell, G); save(); render(); return; }
-      if (G.st) { if (G.moved) { save(); } sel = G.st.id; render(); return; }
-      if (!guide && tab === 'furniture') { if (!G.moved) { sel = G.h.sticker; render(); } return; }
+      if (G.st) { if (G.moved) save(); sel = G.st.id; render(); return; }
       if (!G.moved) {   // a tap
         const hz = G.h.zone != null ? d.zones[G.h.zone] : null;
-        if (guide) { if (hz && hz.kind === STEPS[step - 1].kind) { d.zones.splice(d.zones.indexOf(hz), 1); save(); render(); } else UI.toast('Drag across the squares to mark them'); return; }
-        if (hz) UI.go(`${listUrl}&z=${hz.n}`); else UI.toast('Drag across the map to draw a zone');
+        if (guide) { if (hz && hz.kind === 'edge') { d.zones.splice(d.zones.indexOf(hz), 1); save(); render(); } else UI.toast('Drag across the squares outside your room'); return; }
+        if (sel) { sel = null; render(); return; }
+        if (hz) UI.go(`${listUrl}&z=${hz.n}`); else UI.toast('Drag across the squares to draw a zone');
         return;
       }
       const r = rect; rect = null; if (!r) return;
       const owned = new Set(d.zones.flatMap((q) => q.cells)), cells = [];
       for (let a = Math.min(r.c0, r.c1); a <= Math.max(r.c0, r.c1); a++) for (let b = Math.min(r.r0, r.r1); b <= Math.max(r.r0, r.r1); b++) { const k = RM.cellKey(a + 1, b + 1); if (!owned.has(k)) cells.push(k); }
       if (!cells.length) { UI.toast('Those squares are already in a zone'); render(); return; }
-      if (d.zones.filter((q) => q.cells.length).length >= MAX) { UI.toast(`This sensor keeps up to ${MAX} zones`); render(); return; }
-      if (guide) { const kind = STEPS[step - 1].kind; d.zones.push({ n: T.nextN(d), name: kind === 'edge' ? 'Beyond the wall' : 'Moves by itself', kind, color: 'gray', cells }); save(); render(); return; }
-      const used = d.zones.map((q) => q.name.toLowerCase()), n = T.nextN(d);
-      d.zones.push({ n, name: T.NAMES.find((x) => !used.includes(x.toLowerCase())) || 'Zone', kind: 'zone', color: RM.ZONE_COLORS[d.zones.filter((q) => kindOf(q) === 'zone').length % RM.ZONE_COLORS.length], cells, draft: true });
-      save(); UI.go(`${listUrl}&z=${n}&new=1`);
+      if (guide) { d.zones.push({ n: T.nextN(d), name: 'Beyond the wall', kind: 'edge', color: 'gray', cells }); save(); render(); return; }
+      newZone('zone', cells);
     };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', () => { g = null; rect = null; });
   }
@@ -13141,15 +13285,51 @@ if (typeof Store !== 'undefined') Scenarios.start();
     if (G.paint === 'add' && !z.cells.includes(k)) z.cells.push(k);
     if (G.paint === 'erase' && z.cells.length > 1) z.cells = z.cells.filter((c) => c !== k);
   }
+  // a new zone: the squares you drew, or (from the New zone button) 2 × 2 m on free floor the sensor can see
+  function freeBlock() {
+    const m = model(), owned = new Set(d.zones.flatMap((q) => q.cells)), [sx, sy] = RM.sensorAt(m), aim = m.mount === 'ceiling' ? sy : sy + 7;
+    const find = (seen) => {
+      const spots = [];
+      for (let b = 1; b <= m.rows - 3; b++) for (let a = 1; a <= m.cols - 3; a++) {
+        let ok = true; const cells = [];
+        for (let i = 0; i < 4 && ok; i++) for (let j = 0; j < 4 && ok; j++) { const k = RM.cellKey(a + i, b + j); if (owned.has(k) || (seen && !RM.sees(m, a + i - 0.5, b + j - 0.5))) ok = false; cells.push(k); }
+        if (ok) spots.push({ cells, dist: Math.hypot(a + 1.5 - sx, b + 1.5 - aim) });
+      }
+      spots.sort((p, q) => p.dist - q.dist);
+      return spots.length ? spots[0].cells : null;
+    };
+    return find(true) || find(false);   // where the sensor sees first; a ceiling sensor sees only 2 m around it, so then anywhere free
+  }
+  function newZone(kind, cells) {
+    if (d.zones.filter((q) => q.cells.length).length >= MAX) { UI.toast(`This sensor keeps up to ${MAX} zones`); render(); return; }
+    cells = cells || freeBlock();
+    if (!cells) { UI.toast('No free space left — draw the zone across the squares'); return; }
+    const used = d.zones.map((q) => q.name.toLowerCase()), n = T.nextN(d);
+    const name = kind === 'zone' ? T.NAMES.find((x) => !used.includes(x.toLowerCase())) || 'Zone' : kind === 'door' ? 'Door' : KIND_NAME(kind);
+    d.zones.push({ n, name, kind, color: kind === 'zone' ? RM.ZONE_COLORS[d.zones.filter((q) => kindOf(q) === 'zone').length % RM.ZONE_COLORS.length] : 'gray', cells, draft: true });
+    save(); UI.go(`${listUrl}&z=${n}&new=1`);
+  }
 
-  /* ---------- ready-made rooms ---------- */
+  /* ---------- sheets: ready-made rooms, furniture, a new zone ---------- */
   function templates() {
     const ids = Object.keys(RM.TEMPLATES);
     UI.sheet({
       title: 'Ready-made rooms', sub: 'Start from a room like yours, then move things to where they really are',
       render: () => `<div class="pr-tpls">${ids.map((k) => `<button class="pr-tpl" data-action="pz-tpl" data-t="${k}"><canvas data-tpl="${k}"></canvas><span>${esc(RM.TEMPLATES[k].name)}</span></button>`).join('')}</div>`,
     });
-    setTimeout(() => document.querySelectorAll('canvas[data-tpl]').forEach((cv) => { const m = model(), t = RM.template(cv.dataset.tpl, m); RM.draw(cv, Object.assign({}, m, t), { r1: 16, noNames: true, noSensor: false }); }), 30);
+    setTimeout(() => document.querySelectorAll('canvas[data-tpl]').forEach((cv) => { const m = model(), t = RM.template(cv.dataset.tpl, m); RM.draw(cv, Object.assign({}, m, t), { r1: 17, noNames: true, noScale: true, labels: false }); }), 30);
+  }
+  function furniture() {
+    UI.sheet({
+      title: 'Furniture', sub: 'Put what is in your room on the map — then you see at once where everyone is',
+      render: () => `<div class="pr-stks">${Object.keys(RM.STICKERS).map((k) => `<button class="pr-stk" data-action="pz-add" data-k="${k}" aria-label="Add ${esc(RM.STICKERS[k][0])}"><canvas data-stk="${k}"></canvas><span>${esc(RM.STICKERS[k][0])}</span></button>`).join('')}</div>
+        ${(d.stickers || []).length >= RM.MAX_STICKERS ? `<div class="list-footer">Up to ${RM.MAX_STICKERS} pieces of furniture.</div>` : ''}`,
+    });
+    setTimeout(drawMinis, 30);
+  }
+  function newZoneSheet() {
+    if (!full) { newZone('zone'); return; }
+    UI.sheet({ title: 'New zone', sub: 'What is this part of the room?', render: () => `<div class="list">${Kit.radio('pz-newkind', '', kinds())}</div>` });
   }
 
   /* ---------- actions ---------- */
@@ -13158,23 +13338,25 @@ if (typeof Store !== 'undefined') Scenarios.start();
   UI.screen.addEventListener('input', (e) => { if (e.target.id === 'plName') setName(e.target.value); });
   UI.screen.addEventListener('focusout', (e) => { if (e.target.id === 'plName' && !e.target.value.trim()) e.target.value = zone().name; });
   UI.on({
-    'pz-tab': ({ t }) => { tab = t; sel = null; history.replaceState(null, '', `${listUrl}${t === 'furniture' ? '&tab=furniture' : ''}`); render(); },
     'pl-name': ({ n }) => { const i = inp(); if (i) i.value = n; setName(n); },
     'pl-clear': () => { const i = inp(); if (i) { i.value = ''; i.focus(); } },
     'pl-addok': () => { const z = zone(); if (!z || !z.cells.length) return; delete z.draft; save(); UI.go(listUrl); },
-    'pz-kinds': () => UI.sheet({ title: 'What is it', render: () => `<div class="list">${Kit.radio('pz-kind', kindOf(zone()), KINDS)}</div>` }),
-    'pz-kind': ({ v }) => { UI.closeSheet(); const z = zone(); z.kind = v; if (v !== 'zone' && T.NAMES.includes(z.name)) z.name = v === 'door' ? 'Door' : RoomMap.KINDS[v].name; save(); render(); },
+    'pz-new': newZoneSheet,
+    'pz-newkind': ({ v }) => { UI.closeSheet(); newZone(v); },
+    'pz-kinds': () => UI.sheet({ title: 'What is it', render: () => `<div class="list">${Kit.radio('pz-kind', kindOf(zone()), kinds())}</div>` }),
+    'pz-kind': ({ v }) => { UI.closeSheet(); const z = zone(); const was = kindOf(z); z.kind = v; if (z.name === KIND_NAME(was) || (v !== 'zone' && T.NAMES.includes(z.name) && v !== 'nofall')) z.name = v === 'door' ? 'Door' : v === 'zone' ? 'Zone' : KIND_NAME(v); save(); render(); },
     'pz-color': ({ c }) => { zone().color = c; save(); render(); },
     'pz-del': () => {
       const z = zone(); if (!z) return;
-      UI.confirm({ title: `Remove ${z.name}?`, text: kindOf(z) === 'zone' ? 'The sensor will stop telling when someone is there. Scenarios that use it will stop.' : 'The sensor will watch these squares again.', ok: 'Remove',
+      UI.confirm({ title: `Remove ${z.name}?`, text: kindOf(z) === 'zone' ? 'The sensor will stop telling when someone is there. Scenarios that use it will stop.' : 'The sensor will treat these squares like the rest of the room.', ok: 'Remove',
         onOk: () => { d.zones.splice(d.zones.indexOf(z), 1); delete d.st.zs[z.n]; save(); UI.go(listUrl); } });
     },
+    'pz-furn': furniture,
     'pz-add': ({ k }) => {
       if ((d.stickers || []).length >= RM.MAX_STICKERS) { UI.toast(`Up to ${RM.MAX_STICKERS} pieces of furniture`); return; }
-      const m = model(), id = 's' + Date.now().toString(36), n = d.stickers.length;
-      d.stickers.push({ id, kind: k, x: m.cols / 2 + (n % 3 - 1) * 1.5, y: Math.min(m.rows - 2, 6 + (n % 4)), rot: 0, s: 1 }); sel = id; save(); render();
-      document.getElementById('prMap')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const m = model(), id = 's' + Date.now().toString(36), n = d.stickers.length, [sx] = RM.sensorAt(m);
+      d.stickers.push({ id, kind: k, x: sx + (n % 3 - 1) * 2, y: 8 + (n % 3), rot: 0, s: 1 }); sel = id; save(); UI.closeSheet(); render();
+      UI.toast(`Drag the ${RM.STICKERS[k][0].toLowerCase()} to where it really is`);
     },
     'pz-rot': () => { const s = d.stickers.find((q) => q.id === sel); if (s) { s.rot = ((s.rot || 0) + 1) % 4; save(); render(); } },
     'pz-size': ({ v }) => { const s = d.stickers.find((q) => q.id === sel); if (s) { s.s = Math.round(Math.max(0.6, Math.min(1.6, (s.s || 1) + 0.2 * +v)) * 10) / 10; save(); render(); } },
@@ -13185,19 +13367,31 @@ if (typeof Store !== 'undefined') Scenarios.start();
       if (!d.zones.length && !(d.stickers || []).length) { go(); return; }
       UI.confirm({ title: `Use ${RM.TEMPLATES[t].name}?`, text: 'It replaces your zones and furniture. Scenarios that use a zone need to be checked.', ok: 'Replace', onOk: go });
     },
-    'pz-learn': () => {
-      if (d.st.learnUntil) return;
-      d.st.learnUntil = Date.now() + 6000; save(); render();
-      setTimeout(() => { d.st.learnUntil = 0; d.st.learned = Date.now(); const before = d.zones.length; T.learnFan(d); save(); render();
-        UI.toast(d.zones.length > before ? 'Found a fan near the window — marked' : 'Nothing moves by itself here'); }, 6000);
-    },
-    'pz-next': () => {
-      if (step < 3) { UI.go(`${listUrl}&guide=1&step=${step + 1}`); return; }
-      d.setupDone = true; save(); UI.go(listUrl);
-    },
+    // the guide
+    'pr-mode': ({ v }) => { d.settings.detectMode = v; const m = d.settings.mount; if (v === 'fall') { m.at = 'ceiling'; m.h = 2.8; } else if (m.at === 'ceiling') { m.at = 'wall'; m.h = 1.8; } save(); render(); },
     'pr-mount': ({ v }) => { const m = d.settings.mount; m.at = v; m.h = v === 'ceiling' ? 2.8 : 1.8; save(); render(); },
     'pr-mh': ({ v }) => { d.settings.mount.h = +v; save(); render(); },
+    'pz-dir': ({ v }) => { d.settings.flip = v; save(); UI.go(`${listUrl}&guide=1&step=4`); },
+    'pz-autoedge': () => {
+      const m = model(), W = m.cols * m.cell, ox = Math.max(0, (W - 6) / 2), owned = new Set(d.zones.filter((z) => z.kind !== 'edge').flatMap((z) => z.cells)), cells = [];
+      for (let a = 1; a <= m.cols; a++) for (let b = 1; b <= m.rows; b++) { const x = (a - 0.5) * m.cell, y = (b - 0.5) * m.cell; if ((x < ox || x > W - ox || y > 8) && !owned.has(RM.cellKey(a, b))) cells.push(RM.cellKey(a, b)); }
+      d.zones = d.zones.filter((z) => z.kind !== 'edge');
+      if (cells.length) d.zones.push({ n: T.nextN(d), name: 'Beyond the wall', kind: 'edge', color: 'gray', cells });
+      save(); render(); UI.toast('Walls set — drag to change them');
+    },
+    'pz-learn': () => {
+      if (d.st.learnUntil) return;
+      d.st.learnUntil = Date.now() + 15000; save(); render();
+      clearInterval(learnT); learnT = setInterval(() => {
+        if (Date.now() < d.st.learnUntil) { render(); return; }
+        clearInterval(learnT); d.st.learnUntil = 0; d.st.learned = Date.now(); T.learnFan(d); save();
+        history.replaceState(null, '', `${listUrl}&guide=1&step=5&learned=1`); render();
+      }, 1000);
+    },
+    'pz-next': () => { if (step < STEPS_N) UI.go(`${listUrl}&guide=1&step=${step + 1}`); },
+    'pz-finish': () => { d.setupDone = true; save(); UI.go(listUrl); },
   });
+  walk = performance.now() / 1000;
   render();
 })();
 

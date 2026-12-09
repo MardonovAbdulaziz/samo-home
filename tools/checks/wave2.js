@@ -90,7 +90,7 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
 
   // FP2: two people, zone cards, a third comes in, a fall from the ceiling
   await go('device.html?id=d-fp2'); await sl(500);
-  s = await ev(() => ({ cards: [...document.querySelectorAll('.pr-zcard')].map((c) => [...c.children].map((x) => x.textContent.trim()).join(' ')), st: document.querySelector('.pr-map canvas').dataset.state }));
+  s = await ev(() => ({ cards: [...document.querySelectorAll('[data-action="pr-zone"]')].map((c) => [...c.children].map((x) => x.textContent.trim()).join(' ')), st: document.querySelector('.pr-map canvas').dataset.state }));
   ok('FP2: “2 people”, one on the sofa and one in the armchair', (await word()) === '2 people' && s.cards.join('|') === 'Sofa Someone|Armchair Someone' && /^here\|2\|/.test(s.st), JSON.stringify(s));
   await click('[data-action="pp-in"]'); await sl(9000);
   ok('FP2: a third person comes in through the door and sits down → “3 people”', (await word()) === '3 people', await word());
@@ -112,7 +112,12 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   // Zones and furniture: drag across the map → a new zone page; name chip; Add; Remove
   await go('places.html?id=d-fp2&from=device'); await sl(500);
   s = await ev(() => ({ rows: document.querySelectorAll('.screen .list a.cell').length, tpl: !!document.querySelector('[data-action="pz-tpls"]') }));
-  ok('Zones: the list has Sofa, Armchair, Door, Beyond the wall + Ready-made rooms', s.rows === 4 && s.tpl, JSON.stringify(s));
+  ok('Zones: the list has Sofa, Armchair, Door; the bar at the bottom has Rooms · Furniture · New zone', s.rows === 3 && s.tpl && await ev(() => !!document.querySelector('.footer-cta [data-action="pz-new"]') && !!document.querySelector('.footer-cta [data-action="pz-furn"]')), JSON.stringify(s));
+  await click('.footer-cta [data-action="pz-new"]'); await sl(600);
+  await click('[data-action="pz-newkind"][data-v="zone"]'); await sl(900);
+  s = await ev(() => ({ url: location.href.split('/').pop(), z: Store.device('d-fp2').zones.slice(-1)[0] }));
+  ok('Zones: New zone → “A place for people” → a 2 × 2 m zone on free floor opens as a new zone page', /&new=1/.test(s.url) && s.z.cells.length === 16 && s.z.draft, JSON.stringify({ url: s.url, n: s.z.cells.length }));
+  await go('places.html?id=d-fp2&from=device'); await sl(300);
   const box = await ev(() => { const r = document.getElementById('prMap').getBoundingClientRect(); return { x: r.left, y: r.top, px: r.width / 16 }; });
   await pg.mouse.move(box.x + box.px * 3.5, box.y + box.px * 10.5); await pg.mouse.down();
   await pg.mouse.move(box.x + box.px * 5, box.y + box.px * 11, { steps: 4 }); await pg.mouse.move(box.x + box.px * 6.5, box.y + box.px * 12.5, { steps: 4 }); await pg.mouse.up(); await sl(900);
@@ -128,8 +133,9 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   await click('[data-action="pz-del"]'); await sl(400); await click('[data-action="confirm-ok"]'); await sl(700);
   s = await dev('d-fp2');
   ok('Zones: Remove zone asks, then removes it', !s.zones.some((z) => z.name === 'Desk'), s.zones.map((z) => z.name).join());
-  await go('places.html?id=d-fp2&from=device&tab=furniture');
-  await click('[data-action="pz-add"][data-k="bed"]'); await sl(300);
+  await go('places.html?id=d-fp2&from=device');
+  await click('.footer-cta [data-action="pz-furn"]'); await sl(500);
+  await click('[data-action="pz-add"][data-k="bed"]'); await sl(500);
   s = await ev(() => ({ n: Store.device('d-fp2').stickers.length, tools: !!document.querySelector('[data-action="pz-rot"]') }));
   ok('Furniture: tapping Bed puts it on the map and shows Turn / Smaller / Bigger / Remove', s.n === 7 && s.tools, JSON.stringify(s));
 

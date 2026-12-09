@@ -2291,3 +2291,36 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-stripbtn b { font: var(--body-sm); color: var(--label-secondary); }
 .pr-stripbtn.on { background: transparent; box-shadow: inset 0 0 0 1.5px var(--label-quaternary); }
 .pr-stripbtn.out { opacity: 1; background: transparent; color: var(--label-tertiary); }
+/* Zones: the bar that is always at the bottom — Ready-made rooms · Furniture · New zone (user 2026-12-09) */
+.footer-cta.pr-barwrap { padding-top: 12px; }
+.pr-bar { display: flex; gap: 8px; }
+.pr-bar button { flex: 1; min-width: 0; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: var(--radius-md); background: var(--fill-tertiary); color: var(--label-primary); font: var(--body-xs-accent); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); transition: transform 160ms var(--ease-out); }
+.pr-bar button:active { transform: scale(.97); }
+.pr-bar button .icon { width: 24px !important; height: 24px !important; }
+.pr-bar button canvas { display: block; }
+.pr-bar button.pr-bar-main { background: var(--primary); color: #fff; }
+.pr-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 4px; }
+.pr-two { display: flex; gap: 8px; }
+.pr-two .btn { flex: 1; }
+.pr-tile { padding-right: 40px; }
+.pr-tile .chev { position: absolute; right: 12px; top: 50%; margin-top: -12px; width: 24px; height: 24px; color: var(--label-tertiary); }
+.pr-tile b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-modes { grid-template-columns: 1fr; }
+.pr-modes .pr-mount { display: grid; grid-template-columns: 112px 1fr; grid-template-rows: auto auto 1fr; column-gap: 14px; align-items: start; }
+.pr-modes .pr-mp { grid-row: 1 / 4; margin: 0; }
+.pr-mount-tag { justify-self: start; margin-top: 6px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--fill-tertiary); font: var(--body-xs); color: var(--label-secondary); }
+.pr-mp-p { fill: var(--primary); stroke: #fff; stroke-width: 2; }
+.pr-mp-fall { fill: var(--red); }
+.pr-mp-bed { fill: var(--label-quaternary); }
+.pr-mp-pil { fill: var(--label-tertiary); }
+/* Learn the empty room: a ring counting down */
+.pr-learn { position: relative; width: 168px; height: 168px; margin: 24px auto 0; }
+.pr-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.pr-ring-bg { fill: none; stroke: var(--fill-tertiary); stroke-width: 8; }
+.pr-ring-fg { fill: none; stroke: var(--primary); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.pr-ring-v { position: absolute; inset: 0; display: flex; align-items: baseline; justify-content: center; padding-top: 58px; color: var(--primary); }
+.pr-ring-v b { font: 700 44px/48px var(--font); font-variant-numeric: tabular-nums; }
+.pr-ring-v span { font: var(--body-lg-accent); margin-left: 2px; }
+.pr-ring-v .pr-ring-ok { width: 56px !important; height: 56px !important; margin-top: -6px; }
+.pr-learn-t { text-align: center; margin: 20px 32px 0; font: var(--body-md); color: var(--label-secondary); }
+.pr-zdot.lg[data-k="nofall"] { background: none !important; box-shadow: inset 0 0 0 2px var(--orange); }
