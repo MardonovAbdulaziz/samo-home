@@ -14,9 +14,11 @@
    ========================================================================== */
 const RoomMap = (() => {
   const TAU = Math.PI * 2;
-  const C = { blue: [10, 132, 255], green: [48, 209, 88], orange: [255, 124, 10], yellow: [255, 214, 10], red: [255, 69, 58], gray: [142, 142, 147], white: [235, 235, 245] };
+  // the DS colours + 4 more ONLY for zones (user 2026-12-09: “only for zones, add 4 more”) — Apple's dark-mode system purple, pink, teal, indigo
+  const C = { blue: [10, 132, 255], green: [48, 209, 88], orange: [255, 124, 10], yellow: [255, 214, 10], red: [255, 69, 58], gray: [142, 142, 147], white: [235, 235, 245],
+    purple: [191, 90, 242], pink: [255, 55, 95], teal: [64, 203, 224], indigo: [94, 92, 230] };
   const rgba = (c, a) => `rgba(${C[c][0]},${C[c][1]},${C[c][2]},${a})`;
-  const ZONE_COLORS = ['blue', 'green', 'orange', 'yellow', 'red', 'gray'];
+  const ZONE_COLORS = ['blue', 'green', 'orange', 'yellow', 'red', 'purple', 'pink', 'teal', 'indigo', 'gray'];
   const FONT = (w, s) => `${w} ${s}px -apple-system, "SF Pro Text", Inter, system-ui, sans-serif`;
 
   /* what a zone is — the FP2's attributes in everyday words */

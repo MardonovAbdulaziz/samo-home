@@ -2337,3 +2337,7 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-radar-v span { font: var(--body-lg-accent); color: var(--label-secondary); align-self: flex-end; margin-bottom: 6px; }
 .pr-radar-v .pr-ring-ok { width: 64px !important; height: 64px !important; }
 .pr-radar-count + .pr-learn-t { margin-top: 8px; }
+/* zone colours: 10 in one row that scrolls sideways, closer together (user 2026-12-09) */
+.swatches.pr-swatches { flex-wrap: nowrap; gap: 12px; padding: 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
+.swatches.pr-swatches::-webkit-scrollbar { display: none; }
+.swatches.pr-swatches .swatch { flex: 0 0 36px; scroll-snap-align: start; }
