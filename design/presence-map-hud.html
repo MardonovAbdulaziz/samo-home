@@ -205,8 +205,9 @@
       if (p.path.length > 2) for (let j = 1; j < p.path.length; j++) { const a = p.path[j - 1], b = p.path[j], k = Math.max(0, 1 - (t - b.t) / 4) * p.a; line(c, pr(a.x, a.y, 0), pr(b.x, b.y, 0), `rgba(${HOT},${0.7 * k})`, 1.6 * k + 0.3, 6); }
       for (let j = 0; j < 2; j++) { const e = ((t * 0.5 + j / 2) % 1); ring(c, p.x, p.y, 0.16 + e * 0.6, `rgba(${HOT},${0.7 * (1 - e) * p.a})`, 1.2, pr); }
       ring(c, p.x, p.y, 0.14, `rgba(${HOT},${p.a})`, 1.6, pr, true);
-      const f = pr(p.x, p.y, 0), top = pr(p.x, p.y, 1.6), g = c.createLinearGradient(0, top.y, 0, f.y); g.addColorStop(0, `rgba(${HOT},0)`); g.addColorStop(1, `rgba(${HOT},${0.8 * p.a})`);
-      c.fillStyle = g; c.fillRect(f.x - 0.8, top.y, 1.6, f.y - top.y);
+      const f = pr(p.x, p.y, 0);
+      if (cam.flat) { const r = 26, g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, r); g.addColorStop(0, `rgba(${HOT},${0.45 * p.a})`); g.addColorStop(1, `rgba(${HOT},0)`); c.fillStyle = g; c.beginPath(); c.arc(f.x, f.y, r, 0, TAU); c.fill(); }
+      else { const top = pr(p.x, p.y, 1.6), g = c.createLinearGradient(0, top.y, 0, f.y); g.addColorStop(0, `rgba(${HOT},0)`); g.addColorStop(1, `rgba(${HOT},${0.8 * p.a})`); c.fillStyle = g; c.fillRect(f.x - 0.8, top.y, 1.6, f.y - top.y); }
       c.fillStyle = `rgba(255,225,210,${p.a})`; c.beginPath(); c.arc(f.x, f.y, 2.2, 0, TAU); c.fill();
     });
     c.restore();
@@ -214,7 +215,12 @@
     // just above the zone's far edge, so they never sit on the furniture lines
     m.zones.forEach((z) => { const b = zb(z), n = occ(z), q = pr(b.x0, b.y0, 0); c.font = MONO(8.5); c.textBaseline = 'bottom';
       c.fillStyle = n ? `rgba(${PINK},1)` : z.kind === 'door' ? 'rgba(80,230,150,.75)' : `rgba(${CY},.7)`; c.fillText(z.name.toUpperCase() + (n ? ` · ${n}` : ''), q.x + 1, q.y - 3); });
-    const sp = pr(RW / 2, 0, 0.2); c.fillStyle = '#fff'; c.fillRect(sp.x - 8, sp.y - 2.5, 16, 5);
+    const sp = pr(RW / 2, 0, 0.2); c.fillStyle = '#fff'; c.fillRect(sp.x - 8, sp.y - (cam.flat ? 0 : 2.5), 16, 5);
+  }
+  // 2D: the same drawing straight from above (user 2026-12-09: “no perspective, make it 2D”) — heights are ignored
+  function flatCam(W, H, dpr) {
+    const pad = 12, sc = Math.min((W - pad * 2) / RW, (H - pad * 2) / RD), ox = (W - RW * sc) / 2, oy = (H - RD * sc) / 2;
+    return { dpr, flat: true, pr: (x, y) => ({ x: ox + x * sc, y: oy + y * sc, s: sc * 0.08 }) };
   }
 
   /* ============ B · Navigation HUD, top-down (ref 3) ============ */
@@ -257,6 +263,7 @@
 
   /* ---------- page ---------- */
   const VARIANTS = [
+    ['D', 'Clean hologram · 2D', 'The clean hologram straight from above, no perspective: the fine dotted floor, the glowing room edge, the radar wave from the sensor, furniture as its glowing line drawing; a person is two rings with a soft glow, and their zone lights up and counts.', cleanHolo, 'flat2d'],
     ['C', 'Clean hologram', 'Your pick, the perspective, with everything extra taken away: no readouts, rulers, banners or big dots. A fine dotted floor, one quiet radar wave from the sensor, furniture as its own glowing lines; a person is two rings and a thin pillar of light, and their zone lights up and counts.', cleanHolo, 'persp'],
     ['A', 'Holographic plane', 'Refs 1 + 2: the room as a tilted holographic plane in deep blue, the floor in halftone dots, a glowing outline; furniture as its own line drawing raised to its height; each person a pulsing target with a pillar of light and a label banner; the path walked burns on the floor.', holo, 'persp'],
     ['B', 'Navigation HUD', 'Ref 3: top-down, blue blocks for furniture with their shapes in fine lines, dark thick walls like roads, zone pins, the walked route as a white line, each person a locator with a turning tick ring; a HUD frame with readouts.', nav, 'flat'],
@@ -279,10 +286,10 @@
     const t = now / 1000, dt = Math.min(0.05, last ? t - last : 0.016); last = t; world(t, dt);
     const n = alive().filter((p) => p.a > 0.5).length, inZ = m.zones.filter((z) => z.kind === 'zone' && occ(z)).map((z) => z.name);
     cvs.forEach((cv, i) => {
-      const kind = VARIANTS[i][4], W = cv.clientWidth || 343, H = kind === 'persp' ? 330 : 440, dpr = window.devicePixelRatio || 1;
+      const kind = VARIANTS[i][4], W = cv.clientWidth || 343, H = kind === 'persp' ? 330 : kind === 'flat2d' ? Math.round((W - 24) / RW * RD + 24) : 440, dpr = window.devicePixelRatio || 1;
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px'; }
       const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-      if (kind === 'persp') VARIANTS[i][3](c, W, H, t, camera(W, H, dpr, VARIANTS[i][0] === 'C')); else nav(c, W, H, t);
+      if (kind === 'flat2d') cleanHolo(c, W, H, t, flatCam(W, H, dpr)); else if (kind === 'persp') VARIANTS[i][3](c, W, H, t, camera(W, H, dpr, VARIANTS[i][0] === 'C')); else nav(c, W, H, t);
       const ro = cv.parentNode.querySelector('.ro'); ro.querySelector('.w').textContent = n > 1 ? `${n} people` : n ? 'Someone here' : 'Empty'; ro.querySelector('.s').textContent = n ? (inZ.join(' · ') || 'Walking') : 'Nobody in the room';
     });
     requestAnimationFrame(loop);
