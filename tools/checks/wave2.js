@@ -119,10 +119,12 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   ok('Zones: New zone → “A place for people” → a 2 × 2 m zone on free floor opens as a new zone page', /&new=1/.test(s.url) && s.z.cells.length === 16 && s.z.draft, JSON.stringify({ url: s.url, n: s.z.cells.length }));
   await go('places.html?id=d-fp2&from=device'); await sl(300);
   const box = await ev(() => { const r = document.getElementById('prMap').getBoundingClientRect(); return { x: r.left, y: r.top, px: r.width / Devices.presence.room(Store.device('d-fp2')).cols }; });
+  const nz = (await dev('d-fp2')).zones.length;
   await pg.mouse.move(box.x + box.px * 3.5, box.y + box.px * 10.5); await pg.mouse.down();
-  await pg.mouse.move(box.x + box.px * 5, box.y + box.px * 11, { steps: 4 }); await pg.mouse.move(box.x + box.px * 6.5, box.y + box.px * 12.5, { steps: 4 }); await pg.mouse.up(); await sl(900);
-  s = await ev(() => ({ url: location.href.split('/').pop(), name: document.getElementById('plName')?.value, add: !!document.querySelector('.footer-cta [data-action="pl-addok"]:not([disabled])'), z: Store.device('d-fp2').zones.slice(-1)[0] }));
-  ok('Zones: dragging across empty squares draws a zone and opens it (new, 4 × 3 squares, Add ready)', /&new=1/.test(s.url) && s.z.cells.length === 12 && s.add, JSON.stringify({ url: s.url, n: s.z.cells.length, add: s.add }));
+  await pg.mouse.move(box.x + box.px * 6.5, box.y + box.px * 12.5, { steps: 6 }); await pg.mouse.up(); await sl(700);
+  s = await ev(() => ({ url: location.href.split('/').pop(), n: Store.device('d-fp2').zones.length }));
+  ok('Zones: dragging on the map of the list draws nothing (zones are drawn only in New zone or a zone page)', s.n === nz && !/&z=/.test(s.url), JSON.stringify(s));
+  await click('.footer-cta [data-action="pz-new"]'); await sl(600); await click('[data-action="pz-newkind"][data-v="zone"]'); await sl(900);
   await click('[data-action="pl-name"][data-n="Desk"]'); await sl(200); await click('[data-action="pl-addok"]'); await sl(700);
   s = await dev('d-fp2');
   ok('Zones: name chip + Add keeps “Desk” and goes back to the list', s.zones.some((z) => z.name === 'Desk' && !z.draft) && /^places\.html\?id=d-fp2&from=device$/.test(await ev(() => location.href.split('/').pop())), s.zones.map((z) => z.name).join());

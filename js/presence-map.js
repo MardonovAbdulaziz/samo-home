@@ -148,11 +148,12 @@ const RoomMap = (() => {
         shadow(true); box(x, y, w, h, 4, CERAMIC.out); shadow(false); box(x + 1.5, y + 1.5, w - 3, h - 3, 3, '#e5e5ea');
         line(x + 2, y + h * 0.25, x + w - 2, y + h * 0.25, CERAMIC.line, 1); box(x + w * 0.2, y + h * 0.82, w * 0.6, 2.4, 1.2, CERAMIC.line);   // door edge, handle
         break; }
-      case 'door': {
-        c.beginPath(); c.moveTo(x, y); c.arc(x, y, w, 0, Math.PI / 2); c.closePath(); c.fillStyle = 'rgba(235,235,245,.08)'; c.fill();
-        c.setLineDash([3, 3]); c.beginPath(); c.arc(x, y, w, 0, Math.PI / 2); c.strokeStyle = 'rgba(235,235,245,.5)'; c.lineWidth = 1; c.stroke(); c.setLineDash([]);
-        box(x - 1.5, y, 3.5, h, 1.5, '#c7c7cc');                                                   // the door leaf, open
-        box(x - 3, y - 2, 6, 4, 1, '#8e8e93');                                                     // the hinge
+      case 'door': {   // the opening is the bottom edge of its box (on the wall); the leaf stands open from the left hinge
+        const hx = x, hy = y + h;
+        c.beginPath(); c.moveTo(hx, hy); c.arc(hx, hy, w, -Math.PI / 2, 0); c.closePath(); c.fillStyle = 'rgba(235,235,245,.08)'; c.fill();
+        c.setLineDash([3, 3]); c.beginPath(); c.arc(hx, hy, w, -Math.PI / 2, 0); c.strokeStyle = 'rgba(235,235,245,.55)'; c.lineWidth = 1; c.stroke(); c.setLineDash([]);
+        box(x - 3, hy - 3, 5, 6, 1, '#8e8e93'); box(x + w - 2, hy - 3, 5, 6, 1, '#8e8e93');         // the frame on both sides
+        shadow(true); box(hx - 1.5, y, 3.5, h, 1.5, '#d1d1d6'); shadow(false);                      // the door leaf, open
         break; }
       case 'curtain': {
         box(x, -2, w, 4, 1, 'rgba(100,210,255,.55)'); line(x, -2, x + w, -2, '#d1d1d6', 1); line(x, 2, x + w, 2, '#d1d1d6', 1);   // the window
@@ -284,15 +285,15 @@ const RoomMap = (() => {
   /* ---------- ready-made rooms (metres from the sensor wall, 6 × 8 m, centred on a wider grid) ---------- */
   const T = {
     living: { name: 'Living room', zones: [['Sofa', 'zone', 'blue', 1.5, 3.0, 4.0, 4.5], ['Armchair', 'zone', 'orange', 4.5, 2.5, 6.0, 4.0], ['Door', 'door', 'green', 0, 6.5, 1.5, 8.0]],
-      stickers: [['sofa', 2.75, 4.0, 0], ['tv', 2.75, 0.5, 0], ['armchair', 5.25, 3.25, 3], ['lamp', 5.6, 2.3, 0], ['plant', 0.6, 0.7, 0], ['door', 0.1, 7.1, 3]] },
-    bedroom: { name: 'Bedroom', zones: [['Bed', 'zone', 'blue', 1.8, 1.0, 4.2, 3.6], ['Desk', 'zone', 'orange', 4.6, 5.0, 6.0, 6.5], ['Curtain', 'noise', 'gray', 0, 0.5, 1.0, 3.0]],
-      stickers: [['bed', 3.0, 2.2, 0], ['desk', 5.5, 5.7, 1], ['chair', 4.9, 5.7, 1], ['curtain', 0.2, 1.7, 1], ['cabinet', 3.0, 7.6, 2], ['door', 0.1, 7.1, 3]] },
+      stickers: [['sofa', 2.75, 4.0, 0], ['tv', 2.75, 0.5, 0], ['armchair', 5.25, 3.25, 3], ['lamp', 5.6, 2.3, 0], ['plant', 0.6, 0.7, 0], ['door', 0.75, 7.55, 0]] },
+    bedroom: { name: 'Bedroom', zones: [['Bed', 'zone', 'blue', 1.8, 1.0, 4.2, 3.6], ['Desk', 'zone', 'orange', 4.6, 5.0, 6.0, 6.5], ['Curtain', 'noise', 'gray', 0, 0.5, 1.0, 3.0], ['Door', 'door', 'green', 4.5, 6.5, 6.0, 8.0]],
+      stickers: [['bed', 3.0, 2.2, 0], ['desk', 5.5, 5.7, 1], ['chair', 4.9, 5.7, 1], ['curtain', 0.2, 1.7, 1], ['cabinet', 3.0, 7.6, 2], ['door', 5.25, 7.55, 0]] },
     office: { name: 'Office', zones: [['Desk 1', 'zone', 'blue', 0.6, 1.4, 2.6, 3.0], ['Desk 2', 'zone', 'orange', 3.4, 1.4, 5.4, 3.0], ['Meeting', 'zone', 'green', 1.6, 4.4, 4.4, 7.0], ['Fan', 'noise', 'gray', 5.4, 0.5, 6.0, 1.0]],
       stickers: [['desk', 1.6, 1.9, 0], ['chair', 1.6, 2.6, 0], ['desk', 4.4, 1.9, 0], ['chair', 4.4, 2.6, 0], ['dining', 3.0, 5.7, 0], ['plant', 5.5, 7.4, 0]] },
-    kitchen: { name: 'Kitchen', zones: [['Cooking', 'zone', 'red', 0, 0, 3.0, 1.5], ['Table', 'zone', 'orange', 1.5, 3.5, 4.5, 6.0]],
-      stickers: [['stove', 1.0, 0.45, 0], ['fridge', 2.3, 0.5, 0], ['cabinet', 4.2, 0.4, 0], ['dining', 3.0, 4.75, 0], ['door', 5.9, 7.1, 2]] },
+    kitchen: { name: 'Kitchen', zones: [['Cooking', 'zone', 'red', 0, 0, 3.0, 1.5], ['Table', 'zone', 'orange', 1.5, 3.5, 4.5, 6.0], ['Door', 'door', 'green', 4.5, 6.5, 6.0, 8.0]],
+      stickers: [['stove', 1.0, 0.45, 0], ['fridge', 2.3, 0.5, 0], ['cabinet', 4.2, 0.4, 0], ['dining', 3.0, 4.75, 0], ['door', 5.25, 7.55, 0]] },
     hall: { name: 'Hall', zones: [['Entrance', 'door', 'green', 1.5, 6.0, 4.5, 8.0], ['Hall', 'zone', 'blue', 1.5, 1.0, 4.5, 6.0]],
-      stickers: [['cabinet', 0.4, 3.0, 1], ['door', 2.5, 7.9, 0], ['plant', 5.5, 0.7, 0]] },
+      stickers: [['cabinet', 0.4, 3.0, 1], ['door', 3.0, 7.55, 0], ['plant', 5.5, 0.7, 0]] },
     blank: { name: 'Empty room', zones: [], stickers: [] },
   };
   function template(id, m) {

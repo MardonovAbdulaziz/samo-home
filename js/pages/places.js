@@ -18,6 +18,7 @@
   const zn = UI.param('z') == null ? null : +UI.param('z');
   const isNew = UI.param('new') === '1';
   const guide = UI.param('guide') === '1', step = +(UI.param('step') || 1), STEPS_N = 5;
+  const learnOnly = UI.param('learn') === '1';   // Learn the empty room from Settings: its own page with the radar
   const full = has(d, 'areas');                       // FP2: doors, walls, things that move, furniture, ready-made rooms
   const MAX = full ? RM.MAX_ZONES : 10;
   const kinds = () => (full ? ['zone', 'door', 'noise', 'edge'].concat(d.settings.detectMode === 'fall' ? ['nofall'] : []) : ['zone']).map((k) => [k, RM.KINDS[k].name, RM.KINDS[k].short]);
@@ -48,7 +49,7 @@
     const s = (d.stickers || []).find((x) => x.id === sel);
     h += s ? `<div class="pad pr-tools" data-key="tools"><span class="pr-tools-name">${esc(RM.STICKERS[s.kind][0])}</span>
         <button data-action="pz-rot">Turn</button><button data-action="pz-size" data-v="-1" ${(s.s || 1) <= 0.6 ? 'disabled' : ''}>Smaller</button><button data-action="pz-size" data-v="1" ${(s.s || 1) >= 1.6 ? 'disabled' : ''}>Bigger</button><button class="danger" data-action="pz-sdel">Remove</button></div>`
-      : `<div class="list-footer" data-key="tools">Drag across empty squares to draw a zone${full ? ', drag furniture to move it' : ''}. Tap a zone to change it.</div>`;
+      : `<div class="list-footer" data-key="tools">Tap a zone to change it${full ? ', drag furniture to move it' : ''}.</div>`;
     const Z = d.zones.filter((z) => z.cells.length);
     if (Z.length) h += `<div class="list" style="margin-top:24px">${Z.map((z) => `<a class="cell has-icon" href="${listUrl}&z=${z.n}"><span class="cell-icon">${dotHTML(z)}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(z.name)}</span><span class="cell-sub" style="display:block">${esc(sizeText(z))}</span></span>${icon('chevron-right', 'chev')}</a>`).join('')}</div>
       ${Z.length >= MAX ? `<div class="list-footer">This sensor keeps up to ${MAX} zones.</div>` : ''}`;
@@ -90,33 +91,68 @@
       const R = d.settings.roomSize, row = (n, label, v, lo, hi) => `<div class="cell"><span class="cell-main cell-title">${label}</span>${Kit.stepper('pz-rs', n, `${v} m`, v <= lo, v >= hi)}</div>`;
       h += `<div class="list">${row('w', 'Width', R.w, 2, 8)}${row('d', 'Depth', R.d, 2, 10)}</div><div style="height:24px"></div>${mapHTML()}`;   // the sizes first, the map shows the result
     }
-    if (step === 5) {
-      const left = d.st.learnUntil ? Math.max(0, Math.ceil((d.st.learnUntil - Date.now()) / 1000)) : null, done = d.st.learned && !d.st.learnUntil && UI.param('learned') === '1';
-      const k = left == null ? 0 : 1 - left / 15, C = 2 * Math.PI * 54;
-      h += `<div class="pr-learn" data-key="learn"><svg viewBox="0 0 120 120" class="pr-ring" aria-hidden="true"><circle cx="60" cy="60" r="54" class="pr-ring-bg"/><circle cx="60" cy="60" r="54" class="pr-ring-fg" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C * (done ? 0 : 1 - k)).toFixed(1)}"/></svg>
-        <div class="pr-ring-v">${done ? icon('radio-on', 'icon pr-ring-ok') : `<b data-num>${left == null ? 15 : left}</b><span>s</span>`}</div></div>
-        <p class="pr-learn-t">${done ? 'Ready — the sensor knows your room' : left == null ? 'Nobody should be in the room while it learns' : 'Learning… keep the room empty'}</p>`;
-    }
+    if (step === 5) h += learnView();
     return h + '<div style="height:32px"></div>';
+  }
+  // Learn the empty room: a radar that sweeps while it learns, the seconds left in the middle, then a tick
+  const LEARN_S = 30;
+  function learnView() {
+    const left = d.st.learnUntil ? Math.max(0, Math.ceil((d.st.learnUntil - Date.now()) / 1000)) : null, done = UI.param('learned') === '1';
+    const msg = done ? (d.st.learnFound ? 'Found something moving by the window — it is ignored now' : 'Ready — nothing moves by itself here')
+      : left == null ? 'Leave the room and close the door. Nobody should be inside for half a minute.' : 'Learning… keep the room empty';
+    return `<div class="pad"><div class="pr-radar-wrap" data-key="learn"><canvas id="prRadar" data-keep></canvas>${done ? `<div class="pr-radar-v">${icon('radio-on', 'icon pr-ring-ok')}</div>` : ''}</div></div>
+      ${done ? '' : `<div class="pr-radar-count" data-key="count"><b data-num>${left == null ? LEARN_S : left}</b> s</div>`}
+      <p class="pr-learn-t">${esc(msg)}</p>`;
+  }
+  function learnPage() {
+    let h = UI.toolbar({ title: 'Learn the empty room', back, plain: true });
+    h += `<div class="pr-step"><p style="margin-top:0">The sensor learns what moves by itself — a fan, a curtain, a plant in the wind — so it never takes them for a person.</p></div>`;
+    return h + learnView() + '<div style="height:32px"></div>';
   }
 
   /* ---------- render ---------- */
   function render() {
     const z = zone();
     if (zn != null && !z) { UI.go(listUrl); return; }
-    UI.patch(UI.screen, guide ? guidePage() : z ? zonePage(z) : listPage());
+    UI.patch(UI.screen, learnOnly ? learnPage() : guide ? guidePage() : z ? zonePage(z) : listPage());
     let f = UI.phone.querySelector('.footer-cta');
     let cta = '';
-    if (guide) {
-      const learning = !!d.st.learnUntil, learned = UI.param('learned') === '1';
+    const learning = !!d.st.learnUntil, learned = UI.param('learned') === '1';
+    if (learnOnly) cta = learned ? '<button class="btn btn-primary btn-block" data-action="pz-back">Done</button>' : `<button class="btn btn-primary btn-block" data-action="pz-learn" ${learning ? 'disabled' : ''}>${learning ? 'Learning…' : 'Start learning'}</button>`;
+    else if (guide) {
       cta = step === 3 ? `<div class="pr-two"><button class="btn btn-glass btn-block" data-action="pz-dir" data-v="on">The other way</button><button class="btn btn-primary btn-block" data-action="pz-dir" data-v="off">Same way</button></div>`
         : step === 5 ? (learned ? '<button class="btn btn-primary btn-block" data-action="pz-finish">Done</button>' : `<button class="btn btn-primary btn-block" data-action="pz-learn" ${learning ? 'disabled' : ''}>${learning ? 'Learning…' : 'Start learning'}</button>`)
           : '<button class="btn btn-primary btn-block" data-action="pz-next">Next</button>';
     } else if (z && isNew) cta = `<button class="btn btn-primary btn-block" data-action="pl-addok" ${z.name.trim() && z.cells.length ? '' : 'disabled'}>Add</button>`;
     else if (!z) cta = `<div class="pr-bar">${full ? `<button data-action="pz-tpls">${icon('menu-room')}<span>Rooms</span></button><button data-action="pz-furn"><canvas data-stk="sofa" data-w="34" data-h="22"></canvas><span>Furniture</span></button>` : ''}<button data-action="pz-new" class="pr-bar-main">${icon('plus')}<span>New zone</span></button></div>`;
-    if (cta) { UI.screen.classList.add('with-footer'); if (!f) { f = document.createElement('div'); f.className = 'footer-cta'; UI.phone.appendChild(f); } f.classList.toggle('pr-barwrap', !guide && !z); UI.patch(f, cta); }
+    if (cta) { UI.screen.classList.add('with-footer'); if (!f) { f = document.createElement('div'); f.className = 'footer-cta'; UI.phone.appendChild(f); } f.classList.toggle('pr-barwrap', !guide && !z && !learnOnly); UI.patch(f, cta); }
     else if (f) { f.remove(); UI.screen.classList.remove('with-footer'); }
-    bindCanvas(); drawMinis(); draw();
+    bindCanvas(); drawMinis(); draw(); if (!rr) rr = requestAnimationFrame(radar);
+  }
+  // the radar: rings, a sweep that turns while it learns, little echoes that light up as it passes and fade
+  let rr = 0;
+  const ECHO = [[0.32, 0.6], [0.55, 1.9], [0.78, 2.6], [0.45, 3.5], [0.68, 4.4], [0.25, 5.2], [0.86, 5.8], [0.6, 0.2]];
+  function radar(nowMs) {
+    rr = 0; const cv = document.getElementById('prRadar'); if (!cv) return;
+    const W = cv.clientWidth, dpr = window.devicePixelRatio || 1; if (!W) { rr = requestAnimationFrame(radar); return; }
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(W * dpr); cv.style.height = W + 'px'; }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, W);
+    const t = nowMs / 1000, cx = W / 2, cy = W / 2, R = W / 2 - 4, run = !!d.st.learnUntil, done = UI.param('learned') === '1', reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const blue = (a) => `rgba(10,132,255,${a})`;
+    c.fillStyle = blue(0.05); c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
+    for (let i = 1; i <= 4; i++) { c.strokeStyle = `rgba(255,255,255,${i === 4 ? 0.14 : 0.07})`; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, R * i / 4, 0, Math.PI * 2); c.stroke(); }
+    c.strokeStyle = 'rgba(255,255,255,.06)'; c.beginPath(); c.moveTo(cx - R, cy); c.lineTo(cx + R, cy); c.moveTo(cx, cy - R); c.lineTo(cx, cy + R); c.stroke();
+    if (run && !reduce) {
+      const a = (t * Math.PI * 2 / 3) % (Math.PI * 2), span = 1.2;
+      for (let k = 0; k < 24; k++) { const a0 = a - span * (k + 1) / 24, a1 = a - span * k / 24; c.fillStyle = blue(0.28 * (1 - k / 24)); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a0, a1 + 0.004); c.closePath(); c.fill(); }
+      c.strokeStyle = blue(0.95); c.lineWidth = 2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke();
+      ECHO.forEach(([r, ang]) => { let da = (a - ang) % (Math.PI * 2); if (da < 0) da += Math.PI * 2; const al = Math.exp(-da / 1.2);
+        c.fillStyle = `rgba(255,255,255,${(0.85 * al).toFixed(3)})`; c.beginPath(); c.arc(cx + Math.cos(ang) * R * r, cy + Math.sin(ang) * R * r, 3, 0, Math.PI * 2); c.fill(); });
+    } else if (!done) {   // waiting: one slow ring breathes out
+      const e = reduce ? 0.5 : (t / 2.4) % 1; c.strokeStyle = blue(0.5 * (1 - e)); c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, 10 + e * R, 0, Math.PI * 2); c.stroke();
+    }
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, cy, 6, 0, Math.PI * 2); c.fill(); c.fillStyle = blue(1); c.beginPath(); c.arc(cx, cy, 2.5, 0, Math.PI * 2); c.fill();
+    rr = requestAnimationFrame(radar);
   }
 
   /* ---------- the map ---------- */
@@ -144,13 +180,13 @@
   const pt = (e, cv) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   function bindCanvas() {
     const cv = document.getElementById('prMap'); if (!cv || cv.dataset.bound) return; cv.dataset.bound = '1';
-    cv.style.touchAction = guide && step === 3 ? 'auto' : 'none';
-    if (guide && step === 3) return;
+    if (guide) { cv.style.touchAction = 'auto'; return; }   // the guide's maps only show
+    cv.style.touchAction = 'none';
     cv.addEventListener('pointerdown', (e) => {
       if (!info) return; const [x, y] = pt(e, cv), h = RM.hit(model(), info, x, y), z = zone();
       g = { x0: x, y0: y, h, moved: false }; cv.setPointerCapture(e.pointerId);
       if (z) { g.paint = z.cells.includes(RM.cellKey(...h.cell)) ? 'erase' : 'add'; g.done = new Set(); }
-      else if (!guide && h.sticker) { const s = d.stickers.find((q) => q.id === h.sticker); g.st = s; g.sx = s.x; g.sy = s.y; }
+      else if (h.sticker) { const s = d.stickers.find((q) => q.id === h.sticker); g.st = s; g.sx = s.x; g.sy = s.y; }
     });
     cv.addEventListener('pointermove', (e) => {
       if (!g || !info) return; const [x, y] = pt(e, cv);
@@ -159,7 +195,7 @@
       const h = RM.hit(model(), info, x, y), z = zone();
       if (z) paintCell(z, h.cell);
       else if (g.st) { const m = model(); g.st.x = Math.max(0, Math.min(m.cols, g.sx + (x - g.x0) / info.px)); g.st.y = Math.max(0, Math.min(m.rows, g.sy + (y - g.y0) / info.px)); sel = g.st.id; }
-      else rect = { c0: g.h.cell[0] - 1, r0: g.h.cell[1] - 1, c1: h.cell[0] - 1, r1: h.cell[1] - 1 };
+
     });
     const end = () => {
       if (!g) return; const G = g; g = null; const z = zone();
@@ -169,7 +205,7 @@
         const hz = G.h.zone != null ? d.zones[G.h.zone] : null;
         if (guide) { if (hz && hz.kind === 'edge') { d.zones.splice(d.zones.indexOf(hz), 1); save(); render(); } else UI.toast('Drag across the squares outside your room'); return; }
         if (sel) { sel = null; render(); return; }
-        if (hz) UI.go(`${listUrl}&z=${hz.n}`); else UI.toast('Drag across the squares to draw a zone');
+        if (hz) UI.go(`${listUrl}&z=${hz.n}`); else UI.toast('To add a zone, tap New zone');
         return;
       }
       const r = rect; rect = null; if (!r) return;
@@ -285,13 +321,14 @@
     },
     'pz-learn': () => {
       if (d.st.learnUntil) return;
-      d.st.learnUntil = Date.now() + 15000; save(); render();
+      d.st.learnUntil = Date.now() + LEARN_S * 1000; save(); render();
       clearInterval(learnT); learnT = setInterval(() => {
         if (Date.now() < d.st.learnUntil) { render(); return; }
-        clearInterval(learnT); d.st.learnUntil = 0; d.st.learned = Date.now(); T.learnFan(d); save();
-        history.replaceState(null, '', `${listUrl}&guide=1&step=5&learned=1`); render();
+        clearInterval(learnT); d.st.learnUntil = 0; d.st.learned = Date.now(); const before = d.zones.length; T.learnFan(d); d.st.learnFound = d.zones.length > before; save();
+        history.replaceState(null, '', `${location.search}&learned=1`); render();
       }, 1000);
     },
+    'pz-back': () => UI.go(back),
     'pz-next': () => { if (step < STEPS_N) UI.go(`${listUrl}&guide=1&step=${step + 1}`); },
     'pz-finish': () => { d.setupDone = true; save(); UI.go(listUrl); },
   });

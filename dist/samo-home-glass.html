@@ -2500,6 +2500,19 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-ring-v .pr-ring-ok { width: 56px !important; height: 56px !important; margin-top: -6px; }
 .pr-learn-t { text-align: center; margin: 20px 32px 0; font: var(--body-md); color: var(--label-secondary); }
 .pr-zdot.lg[data-k="nofall"] { background: none !important; box-shadow: inset 0 0 0 2px var(--orange); }
+/* the height of the sensor: one row with − value + (user 2026-12-09: heights differ in every home) */
+.pr-height { margin-top: 24px; }
+.sheet .pr-height { margin-left: 0; margin-right: 0; }
+/* Learn the empty room: the radar with the seconds in the middle */
+.pr-radar-wrap { position: relative; width: 100%; max-width: 300px; margin: 8px auto 0; }
+.pr-radar-wrap canvas { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; }
+.pr-radar-v { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.pr-radar-count { margin-top: 16px; text-align: center; font: var(--body-lg-accent); color: var(--label-secondary); }
+.pr-radar-count b { font: 700 34px/40px var(--font); color: var(--label-primary); font-variant-numeric: tabular-nums; }
+.pr-radar-v b { font: 700 40px/44px var(--font); font-variant-numeric: tabular-nums; }
+.pr-radar-v span { font: var(--body-lg-accent); color: var(--label-secondary); align-self: flex-end; margin-bottom: 6px; }
+.pr-radar-v .pr-ring-ok { width: 64px !important; height: 64px !important; }
+.pr-radar-count + .pr-learn-t { margin-top: 8px; }
 
 /* ==========================================================================
    VARIANT "glass" — only in dist/samo-home-glass.html (tools/bundle.py --variant glass); the main build does not load it.
@@ -9930,11 +9943,12 @@ const RoomMap = (() => {
         shadow(true); box(x, y, w, h, 4, CERAMIC.out); shadow(false); box(x + 1.5, y + 1.5, w - 3, h - 3, 3, '#e5e5ea');
         line(x + 2, y + h * 0.25, x + w - 2, y + h * 0.25, CERAMIC.line, 1); box(x + w * 0.2, y + h * 0.82, w * 0.6, 2.4, 1.2, CERAMIC.line);   // door edge, handle
         break; }
-      case 'door': {
-        c.beginPath(); c.moveTo(x, y); c.arc(x, y, w, 0, Math.PI / 2); c.closePath(); c.fillStyle = 'rgba(235,235,245,.08)'; c.fill();
-        c.setLineDash([3, 3]); c.beginPath(); c.arc(x, y, w, 0, Math.PI / 2); c.strokeStyle = 'rgba(235,235,245,.5)'; c.lineWidth = 1; c.stroke(); c.setLineDash([]);
-        box(x - 1.5, y, 3.5, h, 1.5, '#c7c7cc');                                                   // the door leaf, open
-        box(x - 3, y - 2, 6, 4, 1, '#8e8e93');                                                     // the hinge
+      case 'door': {   // the opening is the bottom edge of its box (on the wall); the leaf stands open from the left hinge
+        const hx = x, hy = y + h;
+        c.beginPath(); c.moveTo(hx, hy); c.arc(hx, hy, w, -Math.PI / 2, 0); c.closePath(); c.fillStyle = 'rgba(235,235,245,.08)'; c.fill();
+        c.setLineDash([3, 3]); c.beginPath(); c.arc(hx, hy, w, -Math.PI / 2, 0); c.strokeStyle = 'rgba(235,235,245,.55)'; c.lineWidth = 1; c.stroke(); c.setLineDash([]);
+        box(x - 3, hy - 3, 5, 6, 1, '#8e8e93'); box(x + w - 2, hy - 3, 5, 6, 1, '#8e8e93');         // the frame on both sides
+        shadow(true); box(hx - 1.5, y, 3.5, h, 1.5, '#d1d1d6'); shadow(false);                      // the door leaf, open
         break; }
       case 'curtain': {
         box(x, -2, w, 4, 1, 'rgba(100,210,255,.55)'); line(x, -2, x + w, -2, '#d1d1d6', 1); line(x, 2, x + w, 2, '#d1d1d6', 1);   // the window
@@ -10066,15 +10080,15 @@ const RoomMap = (() => {
   /* ---------- ready-made rooms (metres from the sensor wall, 6 × 8 m, centred on a wider grid) ---------- */
   const T = {
     living: { name: 'Living room', zones: [['Sofa', 'zone', 'blue', 1.5, 3.0, 4.0, 4.5], ['Armchair', 'zone', 'orange', 4.5, 2.5, 6.0, 4.0], ['Door', 'door', 'green', 0, 6.5, 1.5, 8.0]],
-      stickers: [['sofa', 2.75, 4.0, 0], ['tv', 2.75, 0.5, 0], ['armchair', 5.25, 3.25, 3], ['lamp', 5.6, 2.3, 0], ['plant', 0.6, 0.7, 0], ['door', 0.1, 7.1, 3]] },
-    bedroom: { name: 'Bedroom', zones: [['Bed', 'zone', 'blue', 1.8, 1.0, 4.2, 3.6], ['Desk', 'zone', 'orange', 4.6, 5.0, 6.0, 6.5], ['Curtain', 'noise', 'gray', 0, 0.5, 1.0, 3.0]],
-      stickers: [['bed', 3.0, 2.2, 0], ['desk', 5.5, 5.7, 1], ['chair', 4.9, 5.7, 1], ['curtain', 0.2, 1.7, 1], ['cabinet', 3.0, 7.6, 2], ['door', 0.1, 7.1, 3]] },
+      stickers: [['sofa', 2.75, 4.0, 0], ['tv', 2.75, 0.5, 0], ['armchair', 5.25, 3.25, 3], ['lamp', 5.6, 2.3, 0], ['plant', 0.6, 0.7, 0], ['door', 0.75, 7.55, 0]] },
+    bedroom: { name: 'Bedroom', zones: [['Bed', 'zone', 'blue', 1.8, 1.0, 4.2, 3.6], ['Desk', 'zone', 'orange', 4.6, 5.0, 6.0, 6.5], ['Curtain', 'noise', 'gray', 0, 0.5, 1.0, 3.0], ['Door', 'door', 'green', 4.5, 6.5, 6.0, 8.0]],
+      stickers: [['bed', 3.0, 2.2, 0], ['desk', 5.5, 5.7, 1], ['chair', 4.9, 5.7, 1], ['curtain', 0.2, 1.7, 1], ['cabinet', 3.0, 7.6, 2], ['door', 5.25, 7.55, 0]] },
     office: { name: 'Office', zones: [['Desk 1', 'zone', 'blue', 0.6, 1.4, 2.6, 3.0], ['Desk 2', 'zone', 'orange', 3.4, 1.4, 5.4, 3.0], ['Meeting', 'zone', 'green', 1.6, 4.4, 4.4, 7.0], ['Fan', 'noise', 'gray', 5.4, 0.5, 6.0, 1.0]],
       stickers: [['desk', 1.6, 1.9, 0], ['chair', 1.6, 2.6, 0], ['desk', 4.4, 1.9, 0], ['chair', 4.4, 2.6, 0], ['dining', 3.0, 5.7, 0], ['plant', 5.5, 7.4, 0]] },
-    kitchen: { name: 'Kitchen', zones: [['Cooking', 'zone', 'red', 0, 0, 3.0, 1.5], ['Table', 'zone', 'orange', 1.5, 3.5, 4.5, 6.0]],
-      stickers: [['stove', 1.0, 0.45, 0], ['fridge', 2.3, 0.5, 0], ['cabinet', 4.2, 0.4, 0], ['dining', 3.0, 4.75, 0], ['door', 5.9, 7.1, 2]] },
+    kitchen: { name: 'Kitchen', zones: [['Cooking', 'zone', 'red', 0, 0, 3.0, 1.5], ['Table', 'zone', 'orange', 1.5, 3.5, 4.5, 6.0], ['Door', 'door', 'green', 4.5, 6.5, 6.0, 8.0]],
+      stickers: [['stove', 1.0, 0.45, 0], ['fridge', 2.3, 0.5, 0], ['cabinet', 4.2, 0.4, 0], ['dining', 3.0, 4.75, 0], ['door', 5.25, 7.55, 0]] },
     hall: { name: 'Hall', zones: [['Entrance', 'door', 'green', 1.5, 6.0, 4.5, 8.0], ['Hall', 'zone', 'blue', 1.5, 1.0, 4.5, 6.0]],
-      stickers: [['cabinet', 0.4, 3.0, 1], ['door', 2.5, 7.9, 0], ['plant', 5.5, 0.7, 0]] },
+      stickers: [['cabinet', 0.4, 3.0, 1], ['door', 3.0, 7.55, 0], ['plant', 5.5, 0.7, 0]] },
     blank: { name: 'Empty room', zones: [], stickers: [] },
   };
   function template(id, m) {
@@ -10120,16 +10134,16 @@ Devices.presence = (() => {
     roomSize: { name: 'Room size', grp: 'Zones & areas', type: 'fields', def: { w: 6, d: 8 }, short: 'The map is your room — the sensor ignores what is outside it',
       summary: (d, v) => `${v.w} × ${v.d} m`,
       fields: [{ id: 'w', label: 'Width', unit: 'm', min: 2, max: 8, step: 0.5, hint: 'Along the wall with the sensor' }, { id: 'd', label: 'Depth', unit: 'm', min: 2, max: 10, step: 0.5, hint: 'From the sensor to the opposite wall' }] },
-    homeView: { name: 'Map on the device page', grp: 'Zones & areas', type: 'choice', def: 'fit', opts: [['fit', 'Fit to the room', 'Only the part with your zones, furniture and people'], ['full', 'Everything it can see', 'Up to 8 × 10 m']], short: 'How much of the map to show' },
     relay: { name: 'Built-in relay', grp: 'Device page', short: 'Switches the light itself: someone here + dark → on' },
     light: { name: 'Light level', grp: 'Device page', short: 'So “someone here + dark → light on” needs one device' },
     climate: { name: 'Temperature & humidity', grp: 'Device page', short: 'Some also measure these' },
     battery: { name: 'Battery', grp: 'Device page', short: 'Battery ones (PIR + radar) report charge' },
     mount: { name: 'How it is mounted', grp: 'Detection', def: { at: 'wall', h: 1.8 }, short: 'On a wall, in a corner or on the ceiling — the map turns to match',
-      summary: (d, v) => MOUNTS.find((m) => m[0] === v.at)[1], sheet: (d, v) => mountHTML(v) + (has(d, 'areas') ? `<div class="list" style="margin-top:24px"><button class="cell" data-action="pr-guide"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room again</span><span class="cell-sub" style="display:block">5 short steps after you move the sensor</span></span>${icon('chevron-right', 'chev')}</button></div>` : ''),
+      summary: (d, v) => MOUNTS.find((m) => m[0] === v.at)[1], sheet: (d, v) => mountHTML(v, mountsFor(d)) + (has(d, 'areas') ? `<div class="list" style="margin-top:24px"><button class="cell" data-action="pr-guide"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room again</span><span class="cell-sub" style="display:block">5 short steps after you move the sensor</span></span>${icon('chevron-right', 'chev')}</button></div>` : ''),
       bindSheet: (d, commit) => bindMount(d, commit) },
     detectMode: { name: 'What to watch for', grp: 'Detection', type: 'choice', def: 'zones', short: 'Where people are, falls or sleep',
-      opts: [['zones', 'Where people are', 'Who is in which zone'], ['fall', 'Falls', 'Tells you at once when someone falls · ceiling only'], ['sleep', 'Sleep', 'Knows when the person in bed falls asleep']] },
+      opts: [['zones', 'Where people are', 'Who is in which zone'], ['fall', 'Falls', 'Tells you at once when someone falls · ceiling only'], ['sleep', 'Sleep', 'Knows when the person in bed falls asleep']],
+      sheet: (d, v) => modeHTML(v), bindSheet: (d) => UI.on({ 'pr-mode': ({ v }) => switchMode(d, v) }) },
     presSens: { name: 'Sensitivity', grp: 'Detection', type: 'choice', def: 'medium', short: 'High notices the smallest breath; low ignores more',
       opts: [['high', 'High', 'For bedrooms and desks — people sit still there'], ['medium', 'Medium'], ['low', 'Low', 'For halls — fewer false alarms']] },
     approach: { name: '“Comes close” means', grp: 'Detection', type: 'choice', def: 2, short: 'For scenarios like “someone comes close to the TV”',
@@ -10224,7 +10238,7 @@ Devices.presence = (() => {
   function create(presetId, opts = {}) {
     const p = PRESETS.find((x) => x.id === presetId) || PRESETS[0], now = Date.now();
     const d = Kit.base('presence', p, Object.assign({ name: 'Presence sensor' }, opts), {
-      battery: 78, zones: [], stickers: [], zn: 0, mapV: 3,
+      battery: 78, zones: [], stickers: [], zn: 0, mapV: 4,
       st: { occ: false, targets: [], zs: {}, since: now, lastSeen: now - 20000, emptyAt: 0, lux: 42, t: 22.8, h: 44, relay: false, learnUntil: 0, learned: 0, fall: null,
         today: [[now - 9 * 3600000, now - 8.2 * 3600000], [now - 5 * 3600000, now - 3.9 * 3600000], [now - 47 * 60000, 0]] },
       phys: { people: [], fan: false },
@@ -10266,6 +10280,13 @@ Devices.presence = (() => {
         d.st.targets = []; d.st.tkey = '';
       }
       d.mapV = 3;
+    }
+    // 2026-12-09: the door sticker sits inside its door zone, on the wall (it was half outside)
+    if (d.mapV === 3) {
+      const dz = (d.zones || []).find((z) => z.kind === 'door');
+      (d.stickers || []).filter((st) => st.kind === 'door').forEach((st) => { if (!dz) return; const pts = dz.cells.map((k) => k.split(',').map(Number)), a0 = Math.min(...pts.map((p) => p[0])), a1 = Math.max(...pts.map((p) => p[0])), b1 = Math.max(...pts.map((p) => p[1]));
+        st.x = (a0 - 1 + a1) / 2; st.y = b1 - 0.9; st.rot = 0; st.s = 1; });
+      d.mapV = 4;
     }
   }
 
@@ -10510,12 +10531,18 @@ Devices.presence = (() => {
     const view = at === 'ceiling' ? `<circle cx="${cx}" cy="${cy}" r="${R}" class="pr-mp-view"/>` : `<path d="M${cx} ${cy} L${P(a0)} A${R} ${R} 0 0 1 ${P(a1)} Z" class="pr-mp-view"/>`;
     return `<svg viewBox="0 0 ${W} ${H}" class="pr-mp" aria-hidden="true"><rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="10" class="pr-mp-room"/>${view}<rect x="${cx - 6}" y="${cy - 3}" width="12" height="6" rx="3" class="pr-mp-dev"/></svg>`;
   }
+  // falls are seen only from the ceiling; the other modes from a wall or a corner — the sheet offers only what fits
+  const mountsFor = (d) => (has(d, 'detectMode') && S(d, 'detectMode') === 'fall' ? ['ceiling'] : has(d, 'detectMode') ? ['wall', 'left', 'right'] : null);
+  // the height is the user's own (user 2026-12-09: “every home is different”) — − 1.8 m +, 10 cm steps, with the best range under the name
+  const HEIGHT = { wall: [1, 2.5, '1.5–2 m'], ceiling: [2.2, 4, '2.5–2.8 m'] };
+  const heightOf = (at) => HEIGHT[at === 'ceiling' ? 'ceiling' : 'wall'];
   function mountHTML(v, only) {
-    const hs = v.at === 'ceiling' ? [[2.6, '2.6 m'], [2.8, '2.8 m'], [3, '3 m']] : [[1.5, '1.5 m'], [1.8, '1.8 m'], [2, '2 m']];
+    const [lo, hi, best] = heightOf(v.at);
     return `<div class="pr-mounts">${MOUNTS.filter(([k]) => !only || only.includes(k)).map(([k, l, s]) => `<button class="pr-mount" data-action="pr-mount" data-v="${k}" aria-pressed="${v.at === k}">${mountPic(k)}<span class="pr-mount-t">${esc(l)}</span><span class="pr-mount-s">${esc(s)}</span></button>`).join('')}</div>
-      <div class="list-header" style="margin-top:24px">${v.at === 'ceiling' ? 'Ceiling height' : 'Height from the floor'}</div>
-      <div class="segmented" role="tablist">${hs.map(([x, l]) => `<button class="${v.h === x ? 'on' : ''}" aria-selected="${v.h === x}" data-action="pr-mh" data-v="${x}">${l}</button>`).join('')}</div>`;
+      <div class="list pr-height"><div class="cell"><span class="cell-main"><span class="cell-title" style="display:block">${v.at === 'ceiling' ? 'Ceiling height' : 'Height from the floor'}</span><span class="cell-sub" style="display:block">Works best at ${best}</span></span>${Kit.stepper('pr-mh', 'h', `${(+v.h).toFixed(1)} m`, v.h <= lo, v.h >= hi)}</div></div>`;
   }
+  const stepHeight = (m, dir) => { const [lo, hi] = heightOf(m.at); m.h = Math.round(Math.max(lo, Math.min(hi, m.h + 0.1 * dir)) * 10) / 10; };
+  const pickMount = (m, v) => { m.at = v; const [lo, hi] = heightOf(v); if (m.h < lo || m.h > hi) m.h = v === 'ceiling' ? 2.8 : 1.8; };
   // What to watch for (the FP2's detection modes): a picture each — the sensor, what it sees, the person
   const MODES = [['zones', 'Where people are', 'Who is in which zone · up to 5 people', 'On a wall'], ['fall', 'Falls', 'Tells you at once when someone falls · one person', 'On the ceiling'], ['sleep', 'Sleep', 'Knows when the person in bed falls asleep', 'By the bed']];
   function modePic(k) {
@@ -10525,10 +10552,19 @@ Devices.presence = (() => {
     return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}<path d="M8 42 L70 8 A70 70 0 0 1 70 76 Z" class="pr-mp-view"/><rect x="58" y="20" width="48" height="44" rx="5" class="pr-mp-bed"/><rect x="94" y="25" width="8" height="34" rx="3" class="pr-mp-pil"/><circle cx="90" cy="42" r="5" class="pr-mp-p"/><rect x="5" y="36" width="6" height="12" rx="3" class="pr-mp-dev"/></svg>`;
   }
   const modeHTML = (cur) => `<div class="pr-mounts pr-modes">${MODES.map(([k, l, s, where]) => `<button class="pr-mount" data-action="pr-mode" data-v="${k}" aria-pressed="${cur === k}">${modePic(k)}<span class="pr-mount-t">${esc(l)}</span><span class="pr-mount-s">${esc(s)}</span><span class="pr-mount-tag">${esc(where)}</span></button>`).join('')}</div>`;
+  // another mode needs the sensor somewhere else (falls: ceiling) — like the FP2, switching starts the room set-up again
+  function switchMode(d, v) {
+    if (v === S(d, 'detectMode')) { UI.closeSheet(); return; }
+    const name = MODES.find((x) => x[0] === v)[1], m = S(d, 'mount'), moves = (v === 'fall') !== (m.at === 'ceiling');
+    UI.confirm({ title: `Switch to ${name}?`, ok: 'Switch', danger: false,
+      text: v === 'fall' ? 'Falls are seen from the ceiling. Move the sensor there — then set up the room again in a few steps.' : moves ? 'This mode needs the sensor on a wall or in a corner. Move it — then set up the room again in a few steps.' : 'Set up the room again in a few steps so the sensor knows what to look for.',
+      onOk: () => { d.settings.detectMode = v; if (v === 'fall') pickMount(m, 'ceiling'); else if (m.at === 'ceiling') pickMount(m, 'wall'); d.setupDone = false; Store.save(); UI.closeSheet();
+        UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=settings&guide=1&step=2`); } });
+  }
   function bindMount(d, commit) {
     UI.on({
-      'pr-mount': ({ v }) => { const m = S(d, 'mount'); m.at = v; m.h = v === 'ceiling' ? 2.8 : 1.8; if (v === 'ceiling' && has(d, 'detectMode') && S(d, 'detectMode') === 'zones') d.settings.detectMode = 'fall'; commit(); },
-      'pr-mh': ({ v }) => { S(d, 'mount').h = +v; commit(); },
+      'pr-mount': ({ v }) => { pickMount(S(d, 'mount'), v); commit(); },
+      'pr-mh': ({ d: dir }) => { stepHeight(S(d, 'mount'), +dir); commit(); },
       'pr-guide': () => { UI.closeSheet(); UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=device&guide=1`); },
     });
   }
@@ -10544,7 +10580,7 @@ Devices.presence = (() => {
   const EV = { in: (e) => `Someone came in${e.z ? ' · ' + e.z : ''}`, out: 'Room empty', zin: (e) => `Someone at the ${e.z.toLowerCase()}`, zout: (e) => `${e.z} empty`, fall: (e) => `Someone fell${e.z ? ' at the ' + e.z.toLowerCase() : ''}`, fallok: 'Marked as OK', relay: (e) => `Light ${e.on ? 'on' : 'off'}`, learned: 'Learned the empty room', offline: 'Stopped answering', cleared: 'Map cleared' };
   function bindSettings(d, ctx) {
     Kit.bindSettings(F, d, ctx, {
-      learn: () => { d.st.learnUntil = Date.now() + 8000; Store.save(); ctx.render(); UI.toast('Leave the room — learning for a moment'); },
+      learn: () => UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=settings&learn=1`),   // its own page with the radar (user 2026-12-09)
       clearAll: () => { Object.assign(d.st, { targets: [], tkey: '', emptyAt: Date.now() - 1 }); d.phys.people = []; Kit.logEv(d, 'cleared'); tick(d); Store.save(); ctx.render(); UI.toast('The map is clear'); },
     });
     UI.on({ 'pr-zones': () => openPlaces(d, 'settings'), 'pr-ignore': () => openIgnore(d, ctx), 'rs-history': () => Kit.historySheet(d, EV, 'When the room was occupied') });
@@ -10615,7 +10651,7 @@ Devices.presence = (() => {
     historyValue: (d) => (has(d, 'history') ? word(d) : null),
     homeTiles, scnTiles, zoneSig, page, bindPage, live, afterRender, settings, bindSettings, about, tick, busy: (d) => d.st.occ || !!d.st.learnUntil,
     protoPanel, bindProto,
-    canFall, room, zonesOf, nextN, presetOf, mountHTML, modeHTML, bindMount, learnFan, NAMES, KIND_NAME, multi,
+    canFall, room, zonesOf, nextN, presetOf, mountHTML, modeHTML, bindMount, pickMount, stepHeight, mountsFor, learnFan, NAMES, KIND_NAME, multi,
   };
 })();
 
@@ -13160,6 +13196,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
   const zn = UI.param('z') == null ? null : +UI.param('z');
   const isNew = UI.param('new') === '1';
   const guide = UI.param('guide') === '1', step = +(UI.param('step') || 1), STEPS_N = 5;
+  const learnOnly = UI.param('learn') === '1';   // Learn the empty room from Settings: its own page with the radar
   const full = has(d, 'areas');                       // FP2: doors, walls, things that move, furniture, ready-made rooms
   const MAX = full ? RM.MAX_ZONES : 10;
   const kinds = () => (full ? ['zone', 'door', 'noise', 'edge'].concat(d.settings.detectMode === 'fall' ? ['nofall'] : []) : ['zone']).map((k) => [k, RM.KINDS[k].name, RM.KINDS[k].short]);
@@ -13190,7 +13227,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
     const s = (d.stickers || []).find((x) => x.id === sel);
     h += s ? `<div class="pad pr-tools" data-key="tools"><span class="pr-tools-name">${esc(RM.STICKERS[s.kind][0])}</span>
         <button data-action="pz-rot">Turn</button><button data-action="pz-size" data-v="-1" ${(s.s || 1) <= 0.6 ? 'disabled' : ''}>Smaller</button><button data-action="pz-size" data-v="1" ${(s.s || 1) >= 1.6 ? 'disabled' : ''}>Bigger</button><button class="danger" data-action="pz-sdel">Remove</button></div>`
-      : `<div class="list-footer" data-key="tools">Drag across empty squares to draw a zone${full ? ', drag furniture to move it' : ''}. Tap a zone to change it.</div>`;
+      : `<div class="list-footer" data-key="tools">Tap a zone to change it${full ? ', drag furniture to move it' : ''}.</div>`;
     const Z = d.zones.filter((z) => z.cells.length);
     if (Z.length) h += `<div class="list" style="margin-top:24px">${Z.map((z) => `<a class="cell has-icon" href="${listUrl}&z=${z.n}"><span class="cell-icon">${dotHTML(z)}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(z.name)}</span><span class="cell-sub" style="display:block">${esc(sizeText(z))}</span></span>${icon('chevron-right', 'chev')}</a>`).join('')}</div>
       ${Z.length >= MAX ? `<div class="list-footer">This sensor keeps up to ${MAX} zones.</div>` : ''}`;
@@ -13232,33 +13269,68 @@ if (typeof Store !== 'undefined') Scenarios.start();
       const R = d.settings.roomSize, row = (n, label, v, lo, hi) => `<div class="cell"><span class="cell-main cell-title">${label}</span>${Kit.stepper('pz-rs', n, `${v} m`, v <= lo, v >= hi)}</div>`;
       h += `<div class="list">${row('w', 'Width', R.w, 2, 8)}${row('d', 'Depth', R.d, 2, 10)}</div><div style="height:24px"></div>${mapHTML()}`;   // the sizes first, the map shows the result
     }
-    if (step === 5) {
-      const left = d.st.learnUntil ? Math.max(0, Math.ceil((d.st.learnUntil - Date.now()) / 1000)) : null, done = d.st.learned && !d.st.learnUntil && UI.param('learned') === '1';
-      const k = left == null ? 0 : 1 - left / 15, C = 2 * Math.PI * 54;
-      h += `<div class="pr-learn" data-key="learn"><svg viewBox="0 0 120 120" class="pr-ring" aria-hidden="true"><circle cx="60" cy="60" r="54" class="pr-ring-bg"/><circle cx="60" cy="60" r="54" class="pr-ring-fg" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C * (done ? 0 : 1 - k)).toFixed(1)}"/></svg>
-        <div class="pr-ring-v">${done ? icon('radio-on', 'icon pr-ring-ok') : `<b data-num>${left == null ? 15 : left}</b><span>s</span>`}</div></div>
-        <p class="pr-learn-t">${done ? 'Ready — the sensor knows your room' : left == null ? 'Nobody should be in the room while it learns' : 'Learning… keep the room empty'}</p>`;
-    }
+    if (step === 5) h += learnView();
     return h + '<div style="height:32px"></div>';
+  }
+  // Learn the empty room: a radar that sweeps while it learns, the seconds left in the middle, then a tick
+  const LEARN_S = 30;
+  function learnView() {
+    const left = d.st.learnUntil ? Math.max(0, Math.ceil((d.st.learnUntil - Date.now()) / 1000)) : null, done = UI.param('learned') === '1';
+    const msg = done ? (d.st.learnFound ? 'Found something moving by the window — it is ignored now' : 'Ready — nothing moves by itself here')
+      : left == null ? 'Leave the room and close the door. Nobody should be inside for half a minute.' : 'Learning… keep the room empty';
+    return `<div class="pad"><div class="pr-radar-wrap" data-key="learn"><canvas id="prRadar" data-keep></canvas>${done ? `<div class="pr-radar-v">${icon('radio-on', 'icon pr-ring-ok')}</div>` : ''}</div></div>
+      ${done ? '' : `<div class="pr-radar-count" data-key="count"><b data-num>${left == null ? LEARN_S : left}</b> s</div>`}
+      <p class="pr-learn-t">${esc(msg)}</p>`;
+  }
+  function learnPage() {
+    let h = UI.toolbar({ title: 'Learn the empty room', back, plain: true });
+    h += `<div class="pr-step"><p style="margin-top:0">The sensor learns what moves by itself — a fan, a curtain, a plant in the wind — so it never takes them for a person.</p></div>`;
+    return h + learnView() + '<div style="height:32px"></div>';
   }
 
   /* ---------- render ---------- */
   function render() {
     const z = zone();
     if (zn != null && !z) { UI.go(listUrl); return; }
-    UI.patch(UI.screen, guide ? guidePage() : z ? zonePage(z) : listPage());
+    UI.patch(UI.screen, learnOnly ? learnPage() : guide ? guidePage() : z ? zonePage(z) : listPage());
     let f = UI.phone.querySelector('.footer-cta');
     let cta = '';
-    if (guide) {
-      const learning = !!d.st.learnUntil, learned = UI.param('learned') === '1';
+    const learning = !!d.st.learnUntil, learned = UI.param('learned') === '1';
+    if (learnOnly) cta = learned ? '<button class="btn btn-primary btn-block" data-action="pz-back">Done</button>' : `<button class="btn btn-primary btn-block" data-action="pz-learn" ${learning ? 'disabled' : ''}>${learning ? 'Learning…' : 'Start learning'}</button>`;
+    else if (guide) {
       cta = step === 3 ? `<div class="pr-two"><button class="btn btn-glass btn-block" data-action="pz-dir" data-v="on">The other way</button><button class="btn btn-primary btn-block" data-action="pz-dir" data-v="off">Same way</button></div>`
         : step === 5 ? (learned ? '<button class="btn btn-primary btn-block" data-action="pz-finish">Done</button>' : `<button class="btn btn-primary btn-block" data-action="pz-learn" ${learning ? 'disabled' : ''}>${learning ? 'Learning…' : 'Start learning'}</button>`)
           : '<button class="btn btn-primary btn-block" data-action="pz-next">Next</button>';
     } else if (z && isNew) cta = `<button class="btn btn-primary btn-block" data-action="pl-addok" ${z.name.trim() && z.cells.length ? '' : 'disabled'}>Add</button>`;
     else if (!z) cta = `<div class="pr-bar">${full ? `<button data-action="pz-tpls">${icon('menu-room')}<span>Rooms</span></button><button data-action="pz-furn"><canvas data-stk="sofa" data-w="34" data-h="22"></canvas><span>Furniture</span></button>` : ''}<button data-action="pz-new" class="pr-bar-main">${icon('plus')}<span>New zone</span></button></div>`;
-    if (cta) { UI.screen.classList.add('with-footer'); if (!f) { f = document.createElement('div'); f.className = 'footer-cta'; UI.phone.appendChild(f); } f.classList.toggle('pr-barwrap', !guide && !z); UI.patch(f, cta); }
+    if (cta) { UI.screen.classList.add('with-footer'); if (!f) { f = document.createElement('div'); f.className = 'footer-cta'; UI.phone.appendChild(f); } f.classList.toggle('pr-barwrap', !guide && !z && !learnOnly); UI.patch(f, cta); }
     else if (f) { f.remove(); UI.screen.classList.remove('with-footer'); }
-    bindCanvas(); drawMinis(); draw();
+    bindCanvas(); drawMinis(); draw(); if (!rr) rr = requestAnimationFrame(radar);
+  }
+  // the radar: rings, a sweep that turns while it learns, little echoes that light up as it passes and fade
+  let rr = 0;
+  const ECHO = [[0.32, 0.6], [0.55, 1.9], [0.78, 2.6], [0.45, 3.5], [0.68, 4.4], [0.25, 5.2], [0.86, 5.8], [0.6, 0.2]];
+  function radar(nowMs) {
+    rr = 0; const cv = document.getElementById('prRadar'); if (!cv) return;
+    const W = cv.clientWidth, dpr = window.devicePixelRatio || 1; if (!W) { rr = requestAnimationFrame(radar); return; }
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(W * dpr); cv.style.height = W + 'px'; }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, W);
+    const t = nowMs / 1000, cx = W / 2, cy = W / 2, R = W / 2 - 4, run = !!d.st.learnUntil, done = UI.param('learned') === '1', reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const blue = (a) => `rgba(10,132,255,${a})`;
+    c.fillStyle = blue(0.05); c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
+    for (let i = 1; i <= 4; i++) { c.strokeStyle = `rgba(255,255,255,${i === 4 ? 0.14 : 0.07})`; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, R * i / 4, 0, Math.PI * 2); c.stroke(); }
+    c.strokeStyle = 'rgba(255,255,255,.06)'; c.beginPath(); c.moveTo(cx - R, cy); c.lineTo(cx + R, cy); c.moveTo(cx, cy - R); c.lineTo(cx, cy + R); c.stroke();
+    if (run && !reduce) {
+      const a = (t * Math.PI * 2 / 3) % (Math.PI * 2), span = 1.2;
+      for (let k = 0; k < 24; k++) { const a0 = a - span * (k + 1) / 24, a1 = a - span * k / 24; c.fillStyle = blue(0.28 * (1 - k / 24)); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a0, a1 + 0.004); c.closePath(); c.fill(); }
+      c.strokeStyle = blue(0.95); c.lineWidth = 2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke();
+      ECHO.forEach(([r, ang]) => { let da = (a - ang) % (Math.PI * 2); if (da < 0) da += Math.PI * 2; const al = Math.exp(-da / 1.2);
+        c.fillStyle = `rgba(255,255,255,${(0.85 * al).toFixed(3)})`; c.beginPath(); c.arc(cx + Math.cos(ang) * R * r, cy + Math.sin(ang) * R * r, 3, 0, Math.PI * 2); c.fill(); });
+    } else if (!done) {   // waiting: one slow ring breathes out
+      const e = reduce ? 0.5 : (t / 2.4) % 1; c.strokeStyle = blue(0.5 * (1 - e)); c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, 10 + e * R, 0, Math.PI * 2); c.stroke();
+    }
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, cy, 6, 0, Math.PI * 2); c.fill(); c.fillStyle = blue(1); c.beginPath(); c.arc(cx, cy, 2.5, 0, Math.PI * 2); c.fill();
+    rr = requestAnimationFrame(radar);
   }
 
   /* ---------- the map ---------- */
@@ -13286,13 +13358,13 @@ if (typeof Store !== 'undefined') Scenarios.start();
   const pt = (e, cv) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   function bindCanvas() {
     const cv = document.getElementById('prMap'); if (!cv || cv.dataset.bound) return; cv.dataset.bound = '1';
-    cv.style.touchAction = guide && step === 3 ? 'auto' : 'none';
-    if (guide && step === 3) return;
+    if (guide) { cv.style.touchAction = 'auto'; return; }   // the guide's maps only show
+    cv.style.touchAction = 'none';
     cv.addEventListener('pointerdown', (e) => {
       if (!info) return; const [x, y] = pt(e, cv), h = RM.hit(model(), info, x, y), z = zone();
       g = { x0: x, y0: y, h, moved: false }; cv.setPointerCapture(e.pointerId);
       if (z) { g.paint = z.cells.includes(RM.cellKey(...h.cell)) ? 'erase' : 'add'; g.done = new Set(); }
-      else if (!guide && h.sticker) { const s = d.stickers.find((q) => q.id === h.sticker); g.st = s; g.sx = s.x; g.sy = s.y; }
+      else if (h.sticker) { const s = d.stickers.find((q) => q.id === h.sticker); g.st = s; g.sx = s.x; g.sy = s.y; }
     });
     cv.addEventListener('pointermove', (e) => {
       if (!g || !info) return; const [x, y] = pt(e, cv);
@@ -13301,7 +13373,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
       const h = RM.hit(model(), info, x, y), z = zone();
       if (z) paintCell(z, h.cell);
       else if (g.st) { const m = model(); g.st.x = Math.max(0, Math.min(m.cols, g.sx + (x - g.x0) / info.px)); g.st.y = Math.max(0, Math.min(m.rows, g.sy + (y - g.y0) / info.px)); sel = g.st.id; }
-      else rect = { c0: g.h.cell[0] - 1, r0: g.h.cell[1] - 1, c1: h.cell[0] - 1, r1: h.cell[1] - 1 };
+
     });
     const end = () => {
       if (!g) return; const G = g; g = null; const z = zone();
@@ -13311,7 +13383,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
         const hz = G.h.zone != null ? d.zones[G.h.zone] : null;
         if (guide) { if (hz && hz.kind === 'edge') { d.zones.splice(d.zones.indexOf(hz), 1); save(); render(); } else UI.toast('Drag across the squares outside your room'); return; }
         if (sel) { sel = null; render(); return; }
-        if (hz) UI.go(`${listUrl}&z=${hz.n}`); else UI.toast('Drag across the squares to draw a zone');
+        if (hz) UI.go(`${listUrl}&z=${hz.n}`); else UI.toast('To add a zone, tap New zone');
         return;
       }
       const r = rect; rect = null; if (!r) return;
@@ -13427,13 +13499,14 @@ if (typeof Store !== 'undefined') Scenarios.start();
     },
     'pz-learn': () => {
       if (d.st.learnUntil) return;
-      d.st.learnUntil = Date.now() + 15000; save(); render();
+      d.st.learnUntil = Date.now() + LEARN_S * 1000; save(); render();
       clearInterval(learnT); learnT = setInterval(() => {
         if (Date.now() < d.st.learnUntil) { render(); return; }
-        clearInterval(learnT); d.st.learnUntil = 0; d.st.learned = Date.now(); T.learnFan(d); save();
-        history.replaceState(null, '', `${listUrl}&guide=1&step=5&learned=1`); render();
+        clearInterval(learnT); d.st.learnUntil = 0; d.st.learned = Date.now(); const before = d.zones.length; T.learnFan(d); d.st.learnFound = d.zones.length > before; save();
+        history.replaceState(null, '', `${location.search}&learned=1`); render();
       }, 1000);
     },
+    'pz-back': () => UI.go(back),
     'pz-next': () => { if (step < STEPS_N) UI.go(`${listUrl}&guide=1&step=${step + 1}`); },
     'pz-finish': () => { d.setupDone = true; save(); UI.go(listUrl); },
   });

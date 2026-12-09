@@ -27,16 +27,16 @@ Devices.presence = (() => {
     roomSize: { name: 'Room size', grp: 'Zones & areas', type: 'fields', def: { w: 6, d: 8 }, short: 'The map is your room — the sensor ignores what is outside it',
       summary: (d, v) => `${v.w} × ${v.d} m`,
       fields: [{ id: 'w', label: 'Width', unit: 'm', min: 2, max: 8, step: 0.5, hint: 'Along the wall with the sensor' }, { id: 'd', label: 'Depth', unit: 'm', min: 2, max: 10, step: 0.5, hint: 'From the sensor to the opposite wall' }] },
-    homeView: { name: 'Map on the device page', grp: 'Zones & areas', type: 'choice', def: 'fit', opts: [['fit', 'Fit to the room', 'Only the part with your zones, furniture and people'], ['full', 'Everything it can see', 'Up to 8 × 10 m']], short: 'How much of the map to show' },
     relay: { name: 'Built-in relay', grp: 'Device page', short: 'Switches the light itself: someone here + dark → on' },
     light: { name: 'Light level', grp: 'Device page', short: 'So “someone here + dark → light on” needs one device' },
     climate: { name: 'Temperature & humidity', grp: 'Device page', short: 'Some also measure these' },
     battery: { name: 'Battery', grp: 'Device page', short: 'Battery ones (PIR + radar) report charge' },
     mount: { name: 'How it is mounted', grp: 'Detection', def: { at: 'wall', h: 1.8 }, short: 'On a wall, in a corner or on the ceiling — the map turns to match',
-      summary: (d, v) => MOUNTS.find((m) => m[0] === v.at)[1], sheet: (d, v) => mountHTML(v) + (has(d, 'areas') ? `<div class="list" style="margin-top:24px"><button class="cell" data-action="pr-guide"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room again</span><span class="cell-sub" style="display:block">5 short steps after you move the sensor</span></span>${icon('chevron-right', 'chev')}</button></div>` : ''),
+      summary: (d, v) => MOUNTS.find((m) => m[0] === v.at)[1], sheet: (d, v) => mountHTML(v, mountsFor(d)) + (has(d, 'areas') ? `<div class="list" style="margin-top:24px"><button class="cell" data-action="pr-guide"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room again</span><span class="cell-sub" style="display:block">5 short steps after you move the sensor</span></span>${icon('chevron-right', 'chev')}</button></div>` : ''),
       bindSheet: (d, commit) => bindMount(d, commit) },
     detectMode: { name: 'What to watch for', grp: 'Detection', type: 'choice', def: 'zones', short: 'Where people are, falls or sleep',
-      opts: [['zones', 'Where people are', 'Who is in which zone'], ['fall', 'Falls', 'Tells you at once when someone falls · ceiling only'], ['sleep', 'Sleep', 'Knows when the person in bed falls asleep']] },
+      opts: [['zones', 'Where people are', 'Who is in which zone'], ['fall', 'Falls', 'Tells you at once when someone falls · ceiling only'], ['sleep', 'Sleep', 'Knows when the person in bed falls asleep']],
+      sheet: (d, v) => modeHTML(v), bindSheet: (d) => UI.on({ 'pr-mode': ({ v }) => switchMode(d, v) }) },
     presSens: { name: 'Sensitivity', grp: 'Detection', type: 'choice', def: 'medium', short: 'High notices the smallest breath; low ignores more',
       opts: [['high', 'High', 'For bedrooms and desks — people sit still there'], ['medium', 'Medium'], ['low', 'Low', 'For halls — fewer false alarms']] },
     approach: { name: '“Comes close” means', grp: 'Detection', type: 'choice', def: 2, short: 'For scenarios like “someone comes close to the TV”',
@@ -131,7 +131,7 @@ Devices.presence = (() => {
   function create(presetId, opts = {}) {
     const p = PRESETS.find((x) => x.id === presetId) || PRESETS[0], now = Date.now();
     const d = Kit.base('presence', p, Object.assign({ name: 'Presence sensor' }, opts), {
-      battery: 78, zones: [], stickers: [], zn: 0, mapV: 3,
+      battery: 78, zones: [], stickers: [], zn: 0, mapV: 4,
       st: { occ: false, targets: [], zs: {}, since: now, lastSeen: now - 20000, emptyAt: 0, lux: 42, t: 22.8, h: 44, relay: false, learnUntil: 0, learned: 0, fall: null,
         today: [[now - 9 * 3600000, now - 8.2 * 3600000], [now - 5 * 3600000, now - 3.9 * 3600000], [now - 47 * 60000, 0]] },
       phys: { people: [], fan: false },
@@ -173,6 +173,13 @@ Devices.presence = (() => {
         d.st.targets = []; d.st.tkey = '';
       }
       d.mapV = 3;
+    }
+    // 2026-12-09: the door sticker sits inside its door zone, on the wall (it was half outside)
+    if (d.mapV === 3) {
+      const dz = (d.zones || []).find((z) => z.kind === 'door');
+      (d.stickers || []).filter((st) => st.kind === 'door').forEach((st) => { if (!dz) return; const pts = dz.cells.map((k) => k.split(',').map(Number)), a0 = Math.min(...pts.map((p) => p[0])), a1 = Math.max(...pts.map((p) => p[0])), b1 = Math.max(...pts.map((p) => p[1]));
+        st.x = (a0 - 1 + a1) / 2; st.y = b1 - 0.9; st.rot = 0; st.s = 1; });
+      d.mapV = 4;
     }
   }
 
@@ -417,12 +424,18 @@ Devices.presence = (() => {
     const view = at === 'ceiling' ? `<circle cx="${cx}" cy="${cy}" r="${R}" class="pr-mp-view"/>` : `<path d="M${cx} ${cy} L${P(a0)} A${R} ${R} 0 0 1 ${P(a1)} Z" class="pr-mp-view"/>`;
     return `<svg viewBox="0 0 ${W} ${H}" class="pr-mp" aria-hidden="true"><rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="10" class="pr-mp-room"/>${view}<rect x="${cx - 6}" y="${cy - 3}" width="12" height="6" rx="3" class="pr-mp-dev"/></svg>`;
   }
+  // falls are seen only from the ceiling; the other modes from a wall or a corner — the sheet offers only what fits
+  const mountsFor = (d) => (has(d, 'detectMode') && S(d, 'detectMode') === 'fall' ? ['ceiling'] : has(d, 'detectMode') ? ['wall', 'left', 'right'] : null);
+  // the height is the user's own (user 2026-12-09: “every home is different”) — − 1.8 m +, 10 cm steps, with the best range under the name
+  const HEIGHT = { wall: [1, 2.5, '1.5–2 m'], ceiling: [2.2, 4, '2.5–2.8 m'] };
+  const heightOf = (at) => HEIGHT[at === 'ceiling' ? 'ceiling' : 'wall'];
   function mountHTML(v, only) {
-    const hs = v.at === 'ceiling' ? [[2.6, '2.6 m'], [2.8, '2.8 m'], [3, '3 m']] : [[1.5, '1.5 m'], [1.8, '1.8 m'], [2, '2 m']];
+    const [lo, hi, best] = heightOf(v.at);
     return `<div class="pr-mounts">${MOUNTS.filter(([k]) => !only || only.includes(k)).map(([k, l, s]) => `<button class="pr-mount" data-action="pr-mount" data-v="${k}" aria-pressed="${v.at === k}">${mountPic(k)}<span class="pr-mount-t">${esc(l)}</span><span class="pr-mount-s">${esc(s)}</span></button>`).join('')}</div>
-      <div class="list-header" style="margin-top:24px">${v.at === 'ceiling' ? 'Ceiling height' : 'Height from the floor'}</div>
-      <div class="segmented" role="tablist">${hs.map(([x, l]) => `<button class="${v.h === x ? 'on' : ''}" aria-selected="${v.h === x}" data-action="pr-mh" data-v="${x}">${l}</button>`).join('')}</div>`;
+      <div class="list pr-height"><div class="cell"><span class="cell-main"><span class="cell-title" style="display:block">${v.at === 'ceiling' ? 'Ceiling height' : 'Height from the floor'}</span><span class="cell-sub" style="display:block">Works best at ${best}</span></span>${Kit.stepper('pr-mh', 'h', `${(+v.h).toFixed(1)} m`, v.h <= lo, v.h >= hi)}</div></div>`;
   }
+  const stepHeight = (m, dir) => { const [lo, hi] = heightOf(m.at); m.h = Math.round(Math.max(lo, Math.min(hi, m.h + 0.1 * dir)) * 10) / 10; };
+  const pickMount = (m, v) => { m.at = v; const [lo, hi] = heightOf(v); if (m.h < lo || m.h > hi) m.h = v === 'ceiling' ? 2.8 : 1.8; };
   // What to watch for (the FP2's detection modes): a picture each — the sensor, what it sees, the person
   const MODES = [['zones', 'Where people are', 'Who is in which zone · up to 5 people', 'On a wall'], ['fall', 'Falls', 'Tells you at once when someone falls · one person', 'On the ceiling'], ['sleep', 'Sleep', 'Knows when the person in bed falls asleep', 'By the bed']];
   function modePic(k) {
@@ -432,10 +445,19 @@ Devices.presence = (() => {
     return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}<path d="M8 42 L70 8 A70 70 0 0 1 70 76 Z" class="pr-mp-view"/><rect x="58" y="20" width="48" height="44" rx="5" class="pr-mp-bed"/><rect x="94" y="25" width="8" height="34" rx="3" class="pr-mp-pil"/><circle cx="90" cy="42" r="5" class="pr-mp-p"/><rect x="5" y="36" width="6" height="12" rx="3" class="pr-mp-dev"/></svg>`;
   }
   const modeHTML = (cur) => `<div class="pr-mounts pr-modes">${MODES.map(([k, l, s, where]) => `<button class="pr-mount" data-action="pr-mode" data-v="${k}" aria-pressed="${cur === k}">${modePic(k)}<span class="pr-mount-t">${esc(l)}</span><span class="pr-mount-s">${esc(s)}</span><span class="pr-mount-tag">${esc(where)}</span></button>`).join('')}</div>`;
+  // another mode needs the sensor somewhere else (falls: ceiling) — like the FP2, switching starts the room set-up again
+  function switchMode(d, v) {
+    if (v === S(d, 'detectMode')) { UI.closeSheet(); return; }
+    const name = MODES.find((x) => x[0] === v)[1], m = S(d, 'mount'), moves = (v === 'fall') !== (m.at === 'ceiling');
+    UI.confirm({ title: `Switch to ${name}?`, ok: 'Switch', danger: false,
+      text: v === 'fall' ? 'Falls are seen from the ceiling. Move the sensor there — then set up the room again in a few steps.' : moves ? 'This mode needs the sensor on a wall or in a corner. Move it — then set up the room again in a few steps.' : 'Set up the room again in a few steps so the sensor knows what to look for.',
+      onOk: () => { d.settings.detectMode = v; if (v === 'fall') pickMount(m, 'ceiling'); else if (m.at === 'ceiling') pickMount(m, 'wall'); d.setupDone = false; Store.save(); UI.closeSheet();
+        UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=settings&guide=1&step=2`); } });
+  }
   function bindMount(d, commit) {
     UI.on({
-      'pr-mount': ({ v }) => { const m = S(d, 'mount'); m.at = v; m.h = v === 'ceiling' ? 2.8 : 1.8; if (v === 'ceiling' && has(d, 'detectMode') && S(d, 'detectMode') === 'zones') d.settings.detectMode = 'fall'; commit(); },
-      'pr-mh': ({ v }) => { S(d, 'mount').h = +v; commit(); },
+      'pr-mount': ({ v }) => { pickMount(S(d, 'mount'), v); commit(); },
+      'pr-mh': ({ d: dir }) => { stepHeight(S(d, 'mount'), +dir); commit(); },
       'pr-guide': () => { UI.closeSheet(); UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=device&guide=1`); },
     });
   }
@@ -451,7 +473,7 @@ Devices.presence = (() => {
   const EV = { in: (e) => `Someone came in${e.z ? ' · ' + e.z : ''}`, out: 'Room empty', zin: (e) => `Someone at the ${e.z.toLowerCase()}`, zout: (e) => `${e.z} empty`, fall: (e) => `Someone fell${e.z ? ' at the ' + e.z.toLowerCase() : ''}`, fallok: 'Marked as OK', relay: (e) => `Light ${e.on ? 'on' : 'off'}`, learned: 'Learned the empty room', offline: 'Stopped answering', cleared: 'Map cleared' };
   function bindSettings(d, ctx) {
     Kit.bindSettings(F, d, ctx, {
-      learn: () => { d.st.learnUntil = Date.now() + 8000; Store.save(); ctx.render(); UI.toast('Leave the room — learning for a moment'); },
+      learn: () => UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=settings&learn=1`),   // its own page with the radar (user 2026-12-09)
       clearAll: () => { Object.assign(d.st, { targets: [], tkey: '', emptyAt: Date.now() - 1 }); d.phys.people = []; Kit.logEv(d, 'cleared'); tick(d); Store.save(); ctx.render(); UI.toast('The map is clear'); },
     });
     UI.on({ 'pr-zones': () => openPlaces(d, 'settings'), 'pr-ignore': () => openIgnore(d, ctx), 'rs-history': () => Kit.historySheet(d, EV, 'When the room was occupied') });
@@ -522,6 +544,6 @@ Devices.presence = (() => {
     historyValue: (d) => (has(d, 'history') ? word(d) : null),
     homeTiles, scnTiles, zoneSig, page, bindPage, live, afterRender, settings, bindSettings, about, tick, busy: (d) => d.st.occ || !!d.st.learnUntil,
     protoPanel, bindProto,
-    canFall, room, zonesOf, nextN, presetOf, mountHTML, modeHTML, bindMount, learnFan, NAMES, KIND_NAME, multi,
+    canFall, room, zonesOf, nextN, presetOf, mountHTML, modeHTML, bindMount, pickMount, stepHeight, mountsFor, learnFan, NAMES, KIND_NAME, multi,
   };
 })();

@@ -2324,3 +2324,16 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-ring-v .pr-ring-ok { width: 56px !important; height: 56px !important; margin-top: -6px; }
 .pr-learn-t { text-align: center; margin: 20px 32px 0; font: var(--body-md); color: var(--label-secondary); }
 .pr-zdot.lg[data-k="nofall"] { background: none !important; box-shadow: inset 0 0 0 2px var(--orange); }
+/* the height of the sensor: one row with − value + (user 2026-12-09: heights differ in every home) */
+.pr-height { margin-top: 24px; }
+.sheet .pr-height { margin-left: 0; margin-right: 0; }
+/* Learn the empty room: the radar with the seconds in the middle */
+.pr-radar-wrap { position: relative; width: 100%; max-width: 300px; margin: 8px auto 0; }
+.pr-radar-wrap canvas { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; }
+.pr-radar-v { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.pr-radar-count { margin-top: 16px; text-align: center; font: var(--body-lg-accent); color: var(--label-secondary); }
+.pr-radar-count b { font: 700 34px/40px var(--font); color: var(--label-primary); font-variant-numeric: tabular-nums; }
+.pr-radar-v b { font: 700 40px/44px var(--font); font-variant-numeric: tabular-nums; }
+.pr-radar-v span { font: var(--body-lg-accent); color: var(--label-secondary); align-self: flex-end; margin-bottom: 6px; }
+.pr-radar-v .pr-ring-ok { width: 64px !important; height: 64px !important; }
+.pr-radar-count + .pr-learn-t { margin-top: 8px; }
