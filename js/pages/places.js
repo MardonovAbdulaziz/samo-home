@@ -6,6 +6,8 @@
    places.html?id=…&z=4&new=1      a new zone: same page, blue Add at the bottom
    places.html?id=…&guide=1&step=1 Set up the room (FP2 installation guide): 1 what to watch for · 2 where it is mounted ·
                                    3 check the direction · 4 the walls · 5 learn the empty room
+   places.html?id=…&setup=1        Set up the room, once done: the five steps with what each is set to — tap one to change
+                                   just that step (&one=1 → Done brings you back here), or set up everything again
    Everything is saved at once (like every settings page); a ready-made room asks first, because it replaces. */
 (() => {
   UI.mount({ variant: 'elevated' });
@@ -18,7 +20,9 @@
   const zn = UI.param('z') == null ? null : +UI.param('z');
   const isNew = UI.param('new') === '1';
   const guide = UI.param('guide') === '1', step = +(UI.param('step') || 1), STEPS_N = 5;
-  const learnOnly = UI.param('learn') === '1';   // Learn the empty room from Settings: its own page with the radar
+  const learnOnly = UI.param('learn') === '1';
+  const setupList = UI.param('setup') === '1', one = UI.param('one') === '1';   // the summary, and one step changed from it
+  const setupUrl = `${listUrl}&setup=1`;   // Learn the empty room from Settings: its own page with the radar
   const full = has(d, 'areas');                       // FP2: doors, walls, things that move, furniture, ready-made rooms
   const MAX = full ? RM.MAX_ZONES : 10;
   const kinds = () => (full ? ['zone', 'door', 'noise', 'edge'].concat(d.settings.detectMode === 'fall' ? ['nofall'] : []) : ['zone']).map((k) => [k, RM.KINDS[k].name, RM.KINDS[k].short]);
@@ -85,8 +89,8 @@
     const mode = d.settings.detectMode || 'zones';
     const S0 = step === 2 && mode === 'fall' ? { title: 'Put it on the ceiling', sub: 'In the middle of the room, above where people walk — it looks straight down' }
       : step === 2 && mode === 'sleep' ? { title: 'Put it by the bed', sub: 'Beside the bed, facing it — it watches one person sleeping' } : STEP[step];
-    let h = UI.toolbar({ title: 'Set up the room', back: step > 1 ? `${listUrl}&guide=1&step=${step - 1}` : back, plain: true });
-    h += `<div class="pr-step"><span>Step ${step} of ${STEPS_N}</span><h2>${esc(S0.title)}</h2><p>${esc(S0.sub)}</p></div>`;
+    let h = UI.toolbar({ title: 'Set up the room', back: one ? setupUrl : step > 1 ? `${listUrl}&guide=1&step=${step - 1}` : back, plain: true });
+    h += `<div class="pr-step">${one ? '' : `<span>Step ${step} of ${STEPS_N}</span>`}<h2>${esc(S0.title)}</h2><p>${esc(S0.sub)}</p></div>`;
     if (step === 1) h += `<div class="pad">${T.modeHTML(mode)}</div>`;
     if (step === 2) h += `<div class="pad">${T.mountHTML(d.settings.mount, T.mountsFor(d))}</div>`;
     if (step === 3) h += mapHTML();
@@ -95,6 +99,22 @@
       h += `<div class="list">${row('w', 'Width', R.w, 2, 8)}${row('d', 'Depth', R.d, 2, 10)}</div><div style="height:24px"></div>${mapHTML()}`;   // the sizes first, the map shows the result
     }
     if (step === 5) h += learnView();
+    return h + '<div style="height:32px"></div>';
+  }
+  // Set up the room, once it is done: each step with what it is set to; tap one to change only that step
+  const FLIP = { auto: 'Automatic', off: 'As it is', on: 'Swapped' };
+  function setupPage() {
+    const mode = d.settings.detectMode || 'zones', R = d.settings.roomSize;
+    const rows = [
+      [1, 'What it watches for', T.MODES.find((m) => m[0] === mode)[1]],
+      [2, 'Where it is mounted', Kit.summary(T.F, d, 'mount')],
+      [3, 'Left and right', FLIP[d.settings.flip] || 'Automatic'],
+      [4, 'Room size', R ? `${R.w} × ${R.d} m` : ''],
+      [5, 'The empty room', d.st.learned ? 'Learnt' : 'Not yet'],
+    ];
+    let h = UI.toolbar({ title: 'Set up the room', back, plain: true });
+    h += `<div style="height:12px"></div><div class="list">${rows.map(([n, t, v]) => `<a class="cell" href="${listUrl}&guide=1&step=${n}&one=1&m0=${mode}"><span class="cell-main cell-title">${esc(t)}</span><span class="cell-value">${esc(v)}</span>${icon('chevron-right', 'chev')}</a>`).join('')}</div>
+      <div class="list-footer">Moved the sensor to another place? Set up everything again.</div>`;
     return h + '<div style="height:32px"></div>';
   }
   // Learn the empty room: a radar that sweeps while it learns, the seconds left in the middle, then a tick
@@ -117,12 +137,19 @@
   function render() {
     const z = zone();
     if (zn != null && !z) { UI.go(listUrl); return; }
-    UI.patch(UI.screen, learnOnly ? learnPage() : guide ? guidePage() : z ? zonePage(z) : listPage());
+    UI.patch(UI.screen, learnOnly ? learnPage() : setupList ? setupPage() : guide ? guidePage() : z ? zonePage(z) : listPage());
     let f = UI.phone.querySelector('.footer-cta');
     let cta = '';
     const learning = !!d.st.learnUntil, learned = UI.param('learned') === '1';
-    if (learnOnly) cta = learned ? '<button class="btn btn-primary btn-block" data-action="pz-back">Done</button>' : `<button class="btn btn-primary btn-block" data-action="pz-learn" ${learning ? 'disabled' : ''}>${learning ? 'Learning…' : 'Start learning'}</button>`;
-    else if (guide) {
+    if (setupList) cta = '<button class="btn btn-primary btn-block" data-action="pz-again">Set up everything again</button>';
+    else if (learnOnly) cta = learned ? '<button class="btn btn-primary btn-block" data-action="pz-back">Done</button>' : `<button class="btn btn-primary btn-block" data-action="pz-learn" ${learning ? 'disabled' : ''}>${learning ? 'Learning…' : 'Start learning'}</button>`;
+    else if (guide && one) {
+      // one step from the summary: Done goes back to it — but a new mode needs the sensor moved, so then the rest of the steps follow
+      const modeChanged = step === 1 && (d.settings.detectMode || 'zones') !== UI.param('m0');
+      cta = step === 3 ? `<div class="pr-two"><button class="btn btn-glass btn-block" data-action="pz-dir" data-v="on">The other way</button><button class="btn btn-primary btn-block" data-action="pz-dir" data-v="off">Same way</button></div>`
+        : step === 5 && !learned ? `<button class="btn btn-primary btn-block" data-action="pz-learn" ${learning ? 'disabled' : ''}>${learning ? 'Learning…' : 'Start learning'}</button>`
+          : modeChanged ? '<button class="btn btn-primary btn-block" data-action="pz-next">Next</button>' : '<button class="btn btn-primary btn-block" data-action="pz-done1">Done</button>';
+    } else if (guide) {
       cta = step === 3 ? `<div class="pr-two"><button class="btn btn-glass btn-block" data-action="pz-dir" data-v="on">The other way</button><button class="btn btn-primary btn-block" data-action="pz-dir" data-v="off">Same way</button></div>`
         : step === 5 ? (learned ? '<button class="btn btn-primary btn-block" data-action="pz-finish">Done</button>' : `<button class="btn btn-primary btn-block" data-action="pz-learn" ${learning ? 'disabled' : ''}>${learning ? 'Learning…' : 'Start learning'}</button>`)
           : '<button class="btn btn-primary btn-block" data-action="pz-next">Next</button>';
@@ -320,7 +347,7 @@
     'pr-mode': ({ v }) => { d.settings.detectMode = v; const m = d.settings.mount; if (v === 'fall') T.pickMount(m, 'ceiling'); else if (v === 'sleep') T.pickMount(m, 'bed'); else if (m.at === 'ceiling' || m.at === 'bed') T.pickMount(m, 'wall'); save(); render(); },
     'pr-mount': ({ v }) => { T.pickMount(d.settings.mount, v); save(); render(); },
     'pr-mh': ({ d: dir }) => { T.stepHeight(d.settings.mount, +dir); save(); render(); },
-    'pz-dir': ({ v }) => { d.settings.flip = v; save(); UI.go(`${listUrl}&guide=1&step=4`); },
+    'pz-dir': ({ v }) => { d.settings.flip = v; save(); UI.go(one ? setupUrl : `${listUrl}&guide=1&step=4`); },
     'pz-rs': ({ n, d: dir }) => { const R = d.settings.roomSize, lim = n === 'w' ? 8 : 10; R[n] = Math.max(2, Math.min(lim, R[n] + 0.5 * +dir)); fit(); save(); render(); },
     'pz-autoedge': () => {
       const m = model(), W = m.cols * m.cell, ox = Math.max(0, (W - 6) / 2), owned = new Set(d.zones.filter((z) => z.kind !== 'edge').flatMap((z) => z.cells)), cells = [];
@@ -341,6 +368,8 @@
     'pz-back': () => UI.go(back),
     'pz-next': () => { if (step < STEPS_N) UI.go(`${listUrl}&guide=1&step=${step + 1}`); },
     'pz-finish': () => { d.setupDone = true; save(); UI.go(listUrl); },
+    'pz-done1': () => UI.go(setupUrl),
+    'pz-again': () => UI.go(`${listUrl}&guide=1&step=1`),
   });
   walk = performance.now() / 1000;
   render();
