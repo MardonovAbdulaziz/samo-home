@@ -2308,8 +2308,6 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-mount-tag { justify-self: start; margin-top: 6px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--fill-tertiary); font: var(--body-xs); color: var(--label-secondary); }
 .pr-mp-p { fill: var(--primary); stroke: #fff; stroke-width: 2; }
 .pr-mp-fall { fill: var(--red); }
-.pr-mp-bed { fill: var(--label-quaternary); }
-.pr-mp-pil { fill: var(--label-tertiary); }
 /* Learn the empty room: a ring counting down */
 .pr-learn { position: relative; width: 168px; height: 168px; margin: 24px auto 0; }
 .pr-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
@@ -2357,5 +2355,5 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .sheet .pr-mounts, .sheet .pr-ceil, .sheet .pr-height { margin-left: var(--screen-pad); margin-right: var(--screen-pad); }
 .sheet .pr-height { margin-top: 20px !important; }
 .pr-cp-room { fill: var(--fill-quaternary); stroke: var(--separator); }
-.pr-cp-bed { fill: var(--label-quaternary); } .pr-cp-pil { fill: var(--label-tertiary); } .pr-cp-duvet { fill: var(--fill-tertiary); }
+
 .pr-cp-head { fill: var(--label-secondary); }
