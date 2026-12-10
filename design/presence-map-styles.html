@@ -42,6 +42,7 @@
   .card span i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .card b { font: var(--body-lg-accent); }
   text { font-family: var(--font); }
+  .wave * { transition: none !important; }
   svg * { transition: fill-opacity .45s cubic-bezier(.32,.72,0,1), stroke-opacity .45s cubic-bezier(.32,.72,0,1), fill .45s cubic-bezier(.32,.72,0,1), stroke .45s cubic-bezier(.32,.72,0,1), opacity .45s cubic-bezier(.32,.72,0,1); }
   .ppl * { transition: none; }
 </style>
@@ -101,7 +102,17 @@ const furn = (attrs) => FURN.map(([k, cx, cy, w, d]) => k === 'plant'
   : `<rect x="${P(cx - w / 2)}" y="${P(cy - d / 2)}" width="${P(w)}" height="${P(d)}" rx="${k === 'tv' ? 3 : 8}" ${attrs}/>`).join('');
 const hatch = (id, rgb) => `<pattern id="${id}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="7" fill="rgb(${rgb})"/></pattern>`;
 const sensor = () => `<rect x="${P(3) - 12}" y="6" width="24" height="8" rx="4" fill="#fff"/>`;
-const frame = (id, inner) => `<defs><clipPath id="${id}-c"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs><g clip-path="url(#${id}-c)">${inner}</g><rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="16" fill="none" stroke="${WALL}"/>`;
+const frame = (id, inner) => `<defs><clipPath id="${id}-c"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs><g clip-path="url(#${id}-c)">${WAVE}${inner}</g><rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="16" fill="none" stroke="${WALL}"/>`;
+/* the radar wave: a soft band with a thin leading edge, growing from the sensor until it has passed the far
+   corners, fading out at the wall; one every PERIOD ms */
+const WAVE_X = P(3), WAVE_Y = 10, WAVE_R = Math.hypot(W / 2, H - WAVE_Y), WAVE_RUN = 3000, WAVE_PERIOD = 4200;
+const WAVE = `<g class="wave" pointer-events="none"><circle class="wb" cx="${WAVE_X}" cy="${WAVE_Y}" r="0" fill="none" stroke="#0A84FF" stroke-width="22" stroke-opacity="0"/><circle class="we" cx="${WAVE_X}" cy="${WAVE_Y}" r="0" fill="none" stroke="#64aaff" stroke-width="1.2" stroke-opacity="0"/></g>`;
+function waveAt(t) {
+  const k = (t % WAVE_PERIOD) / WAVE_RUN; if (k >= 1) return null;
+  const e = k * (1.35 - 0.35 * k);                              // almost even speed, slowing a little towards the wall
+  const fade = Math.min(1, k / 0.08) * Math.min(1, (1 - k) / 0.3);   // fades in at the sensor, out over the last 30 % (at the wall)
+  return { r: Math.max(0.1, e * WAVE_R), band: 0.07 * fade, edge: 0.55 * fade };
+}
 /* a person = the blue user icon: blue disc, white ring, white head and shoulders */
 const PERSON = `<circle r="12" fill="#000" fill-opacity=".22" cy="1"/><circle r="11.5" fill="#fff"/><circle r="9.8" fill="#0A84FF"/>
   <circle cy="-2.6" r="3.2" fill="#fff"/><path d="M-5.8,6.4 C-5.8,2.6 -3.2,1.2 0,1.2 C3.2,1.2 5.8,2.6 5.8,6.4 C4.2,7.9 2.2,8.6 0,8.6 C-2.2,8.6 -4.2,7.9 -5.8,6.4Z" fill="#fff"/>`;
@@ -129,39 +140,26 @@ const V = [
         <text data-z="${z.id}" x="${r.x + 15}" y="${r.y + r.h - 12}" font-size="11.5" font-weight="600" ${st({ fill: '#ffffff' }, { fill: z.col })}>${z.name}</text>`; }).join('')}
       ${sensor()}<g class="ppl"></g>`) },
 
-  { name: 'Crosshair', ref: 'ref 7', idea: 'No lines across the room: a tiny + every 0.5 m and a slightly larger + every metre, both very faint. A zone is marked only at its four corners, on the + marks, with a soft tint inside.',
+  { name: 'Crosshair', ref: 'ref 7', idea: 'No lines across the room: the same tiny + every 0.5 m, very faint. A zone is marked only at its four corners, on the + marks, with a soft tint inside.',
     svg: (id) => { const L = 7, corners = (z, r) => { const x0 = r.x, y0 = r.y, x1 = r.x + r.w, y1 = r.y + r.h;   // an L on each corner, on the grid crossing
         return `<path data-z="${z.id}" d="M${x0},${y0 + L}V${y0}H${x0 + L}M${x1 - L},${y0}H${x1}V${y0 + L}M${x1},${y1 - L}V${y1}H${x1 - L}M${x0 + L},${y1}H${x0}V${y1 - L}" fill="none" stroke="${z.col}" stroke-width="1.5" stroke-linecap="square" ${st({ 'stroke-opacity': 1 }, { 'stroke-opacity': .6 })}/>`; };
       const plus = (a, o) => (x, y) => `<path d="M${x - a},${y}H${x + a}M${x},${y - a}V${y + a}" stroke="#fff" stroke-opacity="${o}" stroke-width="1"/>`;
-      return frame(id, `${atCrossings(0.5, plus(2.5, .12))}${atCrossings(1, plus(4.5, .22))}
+      return frame(id, `${atCrossings(0.5, plus(2.5, .16))}
         ${furn('fill="#fff" fill-opacity=".05"')}
         ${ZONES.map((z) => { const r = ZR(z); return zoneRect(z, r, { 'fill-opacity': .16 }, { 'fill-opacity': .05 }, `fill="${z.col}"`) + corners(z, r) + label(z, r); }).join('')}
         ${sensor()}<g class="ppl"></g>`); } },
 
-  { name: 'Dotted lattice', ref: 'ref 8, cleaned', idea: 'Faint dotted lines every 0.5 m and a small square where the metre lines meet. Nothing else. A zone is its squares in a soft tint, with no edge; the tint deepens when someone is there.',
+  { name: 'Dotted lattice', ref: 'ref 8, cleaned', idea: 'Faint dotted lines every 0.5 m, every dot the same size. Nothing else. A zone is its squares in a soft tint, with no edge; the tint deepens when someone is there.',
     svg: (id) => frame(id, `${lines(0.5, 'rgba(255,255,255,.14)', '0.01 3.4')}
-      ${atCrossings(1, (x, y) => `<rect x="${x - 1.5}" y="${y - 1.5}" width="3" height="3" fill="#fff" fill-opacity=".28"/>`)}
       ${furn('fill="#fff" fill-opacity=".05"')}
       ${ZONES.map((z) => { const r = ZR(z); return zoneRect(z, r, { 'fill-opacity': .18 }, { 'fill-opacity': .08 }, `fill="${z.col}"`) + label(z, r); }).join('')}
       ${sensor()}<g class="ppl"></g>`) },
 
-  { name: 'Dot field', ref: 'ref 10', idea: 'A soft field of dots, one every 0.5 m. A zone has no edge: the dots inside it take its colour, soft when empty and full when someone is there.',
-    svg: (id) => {
-      // every field dot inside a zone (its edge included) takes the zone colour; the rest stay white
-      const zoneOf = (mx, my) => ZONES.find((z) => mx >= z.x0 - 1e-6 && mx <= z.x1 + 1e-6 && my >= z.y0 - 1e-6 && my <= z.y1 + 1e-6);
-      const free = [], inZ = Object.fromEntries(ZONES.map((z) => [z.id, []]));
-      for (let mx = 0.5; mx < RW - 1e-6; mx += 0.5) for (let my = 0.5; my < RD - 1e-6; my += 0.5) { const z = zoneOf(mx, my), c = `<circle cx="${EX(mx)}" cy="${EY(my)}" r="${z ? 1.5 : 1.1}"/>`; (z ? inZ[z.id] : free).push(c); }
-      return frame(id, `<g fill="#fff" fill-opacity=".16">${free.join('')}</g>
-        ${ZONES.map((z) => { const r = ZR(z); return zoneRect(z, r, { 'fill-opacity': .08 }, { 'fill-opacity': 0 }, `fill="${z.col}"`)
-          + `<g data-z="${z.id}" fill="${z.col}" ${st({ 'fill-opacity': 1 }, { 'fill-opacity': .55 })}>${inZ[z.id].join('')}</g>` + label(z, r); }).join('')}
-        ${sensor()}<g class="ppl"></g>`); } },
-
-  { name: 'Glass tiles', ref: 'ref 9', idea: 'Metre squares, barely visible. A zone is exactly its squares, as a glass tile: see-through when empty, and white when someone is there, like a device tile that is on at Home. No furniture.',
+  { name: 'Glass tiles', ref: 'ref 9', idea: 'Metre squares, barely visible. A zone is exactly its squares, as a glass tile: barely there when empty, a brighter glass when someone is there. No furniture.',
     svg: (id) => frame(id, `${lines(0.5, 'rgba(255,255,255,.03)')}${lines(1, 'rgba(255,255,255,.06)')}
-      ${ZONES.map((z) => { const r = ZR(z); return zoneRect(z, r, { fill: '#ffffff', 'fill-opacity': 1 }, { fill: '#ffffff', 'fill-opacity': .08 })
-        + `<circle cx="${r.x + 13}" cy="${r.y + 14}" r="3.5" fill="${z.col}"/>
-        <text data-z="${z.id}" x="${r.x + 21}" y="${r.y + 18}" font-size="12" font-weight="600" ${st({ fill: '#333333' }, { fill: '#ffffff' })}>${z.name}</text>
-        <text data-z="${z.id}" class="bts" x="${r.x + 8}" y="${r.y + r.h - 10}" font-size="11" ${st({ fill: 'rgba(51,62,77,.64)' }, { fill: 'rgba(255,255,255,.64)' })}>Nobody</text>`; }).join('')}
+      ${ZONES.map((z) => { const r = ZR(z); return zoneRect(z, r, { 'fill-opacity': .22 }, { 'fill-opacity': .07 }, 'fill="#fff"')
+        + `<text data-z="${z.id}" x="${r.x + 8}" y="${r.y + 18}" font-size="12" font-weight="600" fill="#fff" ${st({ 'fill-opacity': 1 }, { 'fill-opacity': .72 })}>${z.name}</text>
+        <text data-z="${z.id}" class="bts" x="${r.x + 8}" y="${r.y + r.h - 10}" font-size="11" fill="#fff" ${st({ 'fill-opacity': .8 }, { 'fill-opacity': .5 })}>Nobody</text>`; }).join('')}
       ${sensor()}<g class="ppl"></g>`) },
 ];
 
@@ -182,7 +180,11 @@ let lastKey = '';
 function tick(now) {
   const ppl = people(now - T0);
   const occ = Object.fromEntries(ZONES.map((z) => [z.id, ppl.filter((p) => inZone(z, p)).length]));
+  const w = waveAt(now - T0);
   V.forEach((v) => {
+    const wb = v.el.querySelector('.wb'), we = v.el.querySelector('.we');
+    if (w) { wb.setAttribute('r', (w.r - 11).toFixed(1) > 0 ? (w.r - 11).toFixed(1) : 0.1); wb.setAttribute('stroke-opacity', w.band.toFixed(3)); we.setAttribute('r', w.r.toFixed(1)); we.setAttribute('stroke-opacity', w.edge.toFixed(3)); }
+    else { wb.setAttribute('stroke-opacity', 0); we.setAttribute('stroke-opacity', 0); }
     const g = v.el.querySelector('.ppl');
     if (g.childElementCount !== ppl.length) g.innerHTML = ppl.map(() => `<g>${PERSON}</g>`).join('');
     [...g.children].forEach((c, i) => c.setAttribute('transform', `translate(${P(ppl[i].x).toFixed(1)},${P(ppl[i].y).toFixed(1)})`));
