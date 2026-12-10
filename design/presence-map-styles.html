@@ -48,7 +48,7 @@
 </head>
 <body>
 <h1>Presence map — see-through, premium</h1>
-<p class="lead">The map now works like the cards: a see-through layer, so the app's own background shows through it. There are no solid or coloured floors. Grid lines are very faint, zones are soft tints of the DS colours, and a person is the blue user icon. Each style keeps one idea from your references.</p>
+<p class="lead">There is no floor at all: the room is a hairline wall on the app's own background, so nothing muddy sits over it. Empty zones are a thin coloured edge and fill in only when someone is there. Grid lines are very faint, zones are soft tints of the DS colours, and a person is the blue user icon. Each style keeps one idea from your references.</p>
 <div class="states">
   <button data-s="two" class="on">2 people sitting</button>
   <button data-s="walk">Someone walks in</button>
@@ -82,7 +82,7 @@ function people(t) {
 const inZone = (z, p) => p.x >= z.x0 && p.x <= z.x1 && p.y >= z.y0 && p.y <= z.y1;
 
 /* ---------- drawing helpers ---------- */
-const FLOOR = 'rgba(120,120,128,.16)';   // a lighter cousin of the cards' fills/tertiary (.24)
+const WALL = 'rgba(255,255,255,.12)';    // no floor fill (user: a grey see-through floor looks muddy) — only a hairline wall
 function lines(step, stroke, dash = '') {
   let d = '';
   for (let x = step; x < RW - 1e-6; x += step) d += `M${px(P(x))},0V${H}`;
@@ -95,7 +95,7 @@ const furn = (attrs) => FURN.map(([k, cx, cy, w, d]) => k === 'plant'
   : `<rect x="${P(cx - w / 2)}" y="${P(cy - d / 2)}" width="${P(w)}" height="${P(d)}" rx="${k === 'tv' ? 3 : 8}" ${attrs}/>`).join('');
 const hatch = (id, rgb, a) => `<pattern id="${id}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="7" fill="rgb(${rgb})" fill-opacity="${a}"/></pattern>`;
 const sensor = () => `<rect x="${P(3) - 12}" y="6" width="24" height="8" rx="4" fill="#fff"/>`;
-const frame = (id, inner, floor = FLOOR) => `<defs><clipPath id="${id}-c"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs><g clip-path="url(#${id}-c)"><rect width="${W}" height="${H}" fill="${floor}"/>${inner}</g>`;
+const frame = (id, inner) => `<defs><clipPath id="${id}-c"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs><g clip-path="url(#${id}-c)">${inner}</g><rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="16" fill="none" stroke="${WALL}"/>`;
 /* a person = the blue user icon: blue disc, white ring, white head and shoulders */
 const PERSON = `<circle r="12" fill="#000" fill-opacity=".22" cy="1"/><circle r="11.5" fill="#fff"/><circle r="9.8" fill="#0A84FF"/>
   <circle cy="-2.6" r="3.2" fill="#fff"/><path d="M-5.8,6.4 C-5.8,2.6 -3.2,1.2 0,1.2 C3.2,1.2 5.8,2.6 5.8,6.4 C4.2,7.9 2.2,8.6 0,8.6 C-2.2,8.6 -4.2,7.9 -5.8,6.4Z" fill="#fff"/>`;
@@ -104,17 +104,17 @@ const st = (on, off) => `data-on='${JSON.stringify(on)}' data-off='${JSON.string
 const label = (z, x, y, extra = '') => `<text data-z="${z.id}" x="${x}" y="${y}" font-size="12" font-weight="600" fill="#fff" ${extra} ${st({ 'fill-opacity': 1 }, { 'fill-opacity': .64 })}>${z.name}</text>`;
 
 const V = [
-  { name: 'Fine grid', ref: 'refs 2–5', idea: 'A see-through floor with a very faint grid: 0.5 m lines barely there, metre lines a little brighter. Zones are a soft tint with a thin edge, and the furniture is a faint shape.',
+  { name: 'Fine grid', ref: 'refs 2–5', idea: 'No floor, only a very faint grid: 0.5 m lines barely there, metre lines a little brighter. An empty zone is a thin coloured edge and fills in when someone is there; the furniture is a faint shape.',
     svg: (id) => frame(id, `${lines(0.5, 'rgba(255,255,255,.035)')}${lines(1, 'rgba(255,255,255,.075)')}
       ${furn('fill="#fff" fill-opacity=".06"')}
-      ${ZONES.map((z) => { const b = ZBOX(z, 1.5); return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10" fill="${z.col}" stroke="${z.col}" stroke-width="1" ${st({ 'fill-opacity': .24, 'stroke-opacity': .9 }, { 'fill-opacity': .1, 'stroke-opacity': .35 })}/>${label(z, b.x + 10, b.y + 19)}`; }).join('')}
+      ${ZONES.map((z) => { const b = ZBOX(z, 1.5); return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10" fill="${z.col}" stroke="${z.col}" stroke-width="1" ${st({ 'fill-opacity': .2, 'stroke-opacity': .95 }, { 'fill-opacity': 0, 'stroke-opacity': .55 })}/>${label(z, b.x + 10, b.y + 19)}`; }).join('')}
       ${sensor()}<g class="ppl"></g>`) },
 
   { name: 'Striped zones', ref: 'ref 1', idea: 'The game-map idea, made quiet: zones are fine stripes in their colour with a small name pill. The pill is a tint while the zone is empty and turns solid when someone is there.',
     svg: (id) => frame(id, `<defs>${ZONES.map((z) => hatch(`${id}-h-${z.id}`, z.rgb, 1)).join('')}</defs>
       ${lines(1, 'rgba(255,255,255,.05)')}
       ${furn('fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1"')}
-      ${ZONES.map((z) => { const b = ZBOX(z), tw = z.name.length * 6.6 + 18; return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${z.col}" ${st({ 'fill-opacity': .1 }, { 'fill-opacity': .04 })}/>
+      ${ZONES.map((z) => { const b = ZBOX(z), tw = z.name.length * 6.6 + 18; return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${z.col}" ${st({ 'fill-opacity': .1 }, { 'fill-opacity': 0 })}/>
         <rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="url(#${id}-h-${z.id})" ${st({ opacity: .45 }, { opacity: .2 })}/>
         <rect data-z="${z.id}" x="${b.x + 6}" y="${b.y + b.h - 26}" width="${tw}" height="20" rx="10" ${st({ fill: z.col, 'fill-opacity': 1 }, { fill: z.col, 'fill-opacity': .22 })}/>
         <text data-z="${z.id}" x="${b.x + 15}" y="${b.y + b.h - 12}" font-size="11.5" font-weight="600" ${st({ fill: '#ffffff' }, { fill: z.col })}>${z.name}</text>`; }).join('')}
@@ -124,14 +124,14 @@ const V = [
     svg: (id) => { const plus = (a, o, w) => (x, y) => `<path d="M${x - a},${y}H${x + a}M${x},${y - a}V${y + a}" stroke="#fff" stroke-opacity="${o}" stroke-width="${w}"/>`;
       return frame(id, `${atCrossings(0.5, plus(2.2, .12, .8))}${atCrossings(1, plus(4.5, .22, 1))}
         ${furn('fill="#fff" fill-opacity=".05"')}
-        ${ZONES.map((z) => { const b = ZBOX(z, 1.5); return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10" fill="${z.col}" ${st({ 'fill-opacity': .22 }, { 'fill-opacity': .09 })}/>${label(z, b.x + 10, b.y + 19)}`; }).join('')}
+        ${ZONES.map((z) => { const b = ZBOX(z, 1.5); return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10" fill="${z.col}" stroke="${z.col}" stroke-width="1" ${st({ 'fill-opacity': .2, 'stroke-opacity': .95 }, { 'fill-opacity': 0, 'stroke-opacity': .5 })}/>${label(z, b.x + 10, b.y + 19)}`; }).join('')}
         ${sensor()}<g class="ppl"></g>`); } },
 
   { name: 'Dotted lattice', ref: 'ref 8, cleaned', idea: 'Faint dotted lines every 0.5 m and a small square where the metre lines meet. Nothing else. When someone is in a zone, its edge appears.',
     svg: (id) => frame(id, `${lines(0.5, 'rgba(255,255,255,.14)', '0.01 3.4')}
       ${atCrossings(1, (x, y) => `<rect x="${x - 1.75}" y="${y - 1.75}" width="3.5" height="3.5" fill="#fff" fill-opacity=".28"/>`)}
       ${furn('fill="#fff" fill-opacity=".05"')}
-      ${ZONES.map((z) => { const b = ZBOX(z, 1.5); return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8" fill="${z.col}" stroke="${z.col}" stroke-width="1.2" ${st({ 'fill-opacity': .22, 'stroke-opacity': .9 }, { 'fill-opacity': .1, 'stroke-opacity': 0 })}/>${label(z, b.x + 10, b.y + 19)}`; }).join('')}
+      ${ZONES.map((z) => { const b = ZBOX(z, 1.5); return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8" fill="${z.col}" stroke="${z.col}" stroke-width="1.2" ${st({ 'fill-opacity': .2, 'stroke-opacity': .95 }, { 'fill-opacity': 0, 'stroke-opacity': .5 })}/>${label(z, b.x + 10, b.y + 19)}`; }).join('')}
       ${sensor()}<g class="ppl"></g>`) },
 
   { name: 'Dot field', ref: 'ref 10', idea: 'A soft field of dots, one every 0.5 m. Zones are rounded frames drawn with dots: white and quiet when empty, in their colour with a light tint when someone is there.',
@@ -142,11 +142,11 @@ const V = [
 
   { name: 'Glass tiles', ref: 'ref 9', idea: 'Metre squares, barely visible. Each zone is a glass tile like the cards: see-through when empty, and white when someone is there, like a device tile that is on at Home. No furniture.',
     svg: (id) => frame(id, `${lines(1, 'rgba(255,255,255,.06)')}
-      ${ZONES.map((z) => { const b = ZBOX(z, 3); return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="14" ${st({ fill: '#ffffff', 'fill-opacity': 1 }, { fill: '#787880', 'fill-opacity': .3 })}/>
+      ${ZONES.map((z) => { const b = ZBOX(z, 3); return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="14" ${st({ fill: '#ffffff', 'fill-opacity': 1 }, { fill: '#ffffff', 'fill-opacity': .08 })}/>
         <circle cx="${b.x + 15}" cy="${b.y + 17}" r="3.5" fill="${z.col}"/>
         <text data-z="${z.id}" x="${b.x + 23}" y="${b.y + 21}" font-size="12" font-weight="600" ${st({ fill: '#333333' }, { fill: '#ffffff' })}>${z.name}</text>
         <text data-z="${z.id}" class="bts" x="${b.x + 11}" y="${b.y + b.h - 13}" font-size="11" ${st({ fill: 'rgba(51,62,77,.64)' }, { fill: 'rgba(255,255,255,.64)' })}>Nobody</text>`; }).join('')}
-      ${sensor()}<g class="ppl"></g>`, 'rgba(120,120,128,.12)') },
+      ${sensor()}<g class="ppl"></g>`) },
 ];
 
 /* ---------- page ---------- */
