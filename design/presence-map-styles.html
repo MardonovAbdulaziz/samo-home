@@ -56,8 +56,8 @@
   <button data-s="empty">Nobody here</button>
 </div>
 <div class="grid" id="grid"></div>
-<h1 style="margin-top:72px">Furniture — three looks</h1>
-<p class="lead">The same room on the Crosshair map, with the furniture drawn so you can tell what each piece is. Whichever look you pick works on every map style.</p>
+<h1 style="margin-top:72px">Furniture — five looks, fill only</h1>
+<p class="lead">The same room on the Crosshair map. No lines at all: every piece is a soft see-through fill, and what makes it recognisable comes from gaps between its parts or from two tones. Whichever look you pick works on every map style.</p>
 <div class="grid" id="grid2"></div>
 
 <script>
@@ -103,36 +103,64 @@ function atCrossings(step, fn) { let s = ''; for (let x = step; x < RW - 1e-6; x
 const furn = (attrs) => FURN.map(([k, cx, cy, w, d]) => k === 'plant'
   ? `<circle cx="${P(cx)}" cy="${P(cy)}" r="${P(w / 2)}" ${attrs}/>`
   : `<rect x="${P(cx - w / 2)}" y="${P(cy - d / 2)}" width="${P(w)}" height="${P(d)}" rx="${k === 'tv' ? 3 : 8}" ${attrs}/>`).join('');
-/* ---------- furniture: top-down pieces you recognise, in three quiet looks ----------
+/* ---------- furniture: top-down pieces you recognise — FILL ONLY, no strokes (user 2026-12-10) ----------
    Each piece is drawn in its own box (back / wall side at the top) and turned into place.
-   'outer' = the piece's outline, 'part' = what makes it recognisable (sofa back, arms, cushions; TV stand; leaves). */
+   Every look is only white at a low fill-opacity on the app background; the details come from
+   gaps between the parts (cut-outs) or from two tones — never from a line. */
 const ROOM = [   // kind, centre x, y (m), width, depth (m), quarter turns
   ['tv', 2.75, 0.5, 1.6, 0.3, 0], ['table', 2.75, 2.45, 1.0, 0.55, 0], ['sofa', 2.75, 4.15, 2.1, 0.9, 2],
   ['arm', 5.3, 3.0, 0.85, 0.85, 1], ['lamp', 5.55, 1.35, 0.4, 0.4, 0], ['plant', 0.55, 0.55, 0.6, 0.6, 0],
 ];
-const LOOKS = {
-  line:     { outer: 'fill="none" stroke="#fff" stroke-opacity=".26" stroke-width="1"', part: 'fill="none" stroke="#fff" stroke-opacity=".15" stroke-width="1"' },
-  solid:    { outer: 'fill="#fff" fill-opacity=".07"', part: 'fill="#fff" fill-opacity=".06"' },
-  linefill: { outer: 'fill="#fff" fill-opacity=".035" stroke="#fff" stroke-opacity=".2" stroke-width="1"', part: 'fill="none" stroke="#fff" stroke-opacity=".11" stroke-width="1"' },
-};
-function piece(kind, w, d, L) {
-  const rr = (x, y, ww, hh, r, a) => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(0, ww).toFixed(1)}" height="${Math.max(0, hh).toFixed(1)}" rx="${r}" ${a}/>`;
-  const x0 = -w / 2, y0 = -d / 2, g = 2;
+const f = (o) => `fill="#fff" fill-opacity="${o}"`;
+const rr = (x, y, w, h, r, a) => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(0, w).toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="${Math.min(r, w / 2, h / 2).toFixed(1)}" ${a}/>`;
+/* the sofa's back + arms as ONE shape (a ⊔), round on the outside, square inside */
+function uShape(w, d, aw, bh, r, a) {
+  const x0 = -w / 2, y0 = -d / 2, x1 = w / 2, y1 = d / 2, n = (v) => v.toFixed(1);
+  return `<path d="M${n(x0 + r)},${n(y0)}H${n(x1 - r)}Q${n(x1)},${n(y0)} ${n(x1)},${n(y0 + r)}V${n(y1 - r)}Q${n(x1)},${n(y1)} ${n(x1 - r)},${n(y1)}H${n(x1 - aw)}V${n(y0 + bh)}H${n(x0 + aw)}V${n(y1)}H${n(x0 + r)}Q${n(x0)},${n(y1)} ${n(x0)},${n(y1 - r)}V${n(y0 + r)}Q${n(x0)},${n(y0)} ${n(x0 + r)},${n(y0)}Z" ${a}/>`;
+}
+/* one piece in parts, with a gap g between them; t = the fill of each part, R = how round */
+function parts(kind, w, d, t, g, R = 1) {
+  const x0 = -w / 2, y0 = -d / 2;
   if (kind === 'sofa' || kind === 'arm') {
-    const n = kind === 'sofa' ? 3 : 1, aw = w * (kind === 'sofa' ? 0.09 : 0.18), bh = d * 0.28, r = Math.min(8, d * 0.2);
-    let out = rr(x0, y0, w, d, r, L.outer) + rr(x0, y0, w, bh, r, L.part) + rr(x0, y0, aw, d, r, L.part) + rr(-x0 - aw, y0, aw, d, r, L.part);
-    const cx0 = x0 + aw + g, cw = (w - 2 * aw - 2 * g - (n - 1) * g) / n;
-    for (let i = 0; i < n; i++) out += rr(cx0 + i * (cw + g), y0 + bh + g, cw, d - bh - 2 * g, 4, L.part);
+    const n = kind === 'sofa' ? 3 : 1, aw = w * (kind === 'sofa' ? 0.1 : 0.19), bh = d * 0.3, r = Math.min(8, d * 0.2) * R;
+    let out = t.frame === 'u' ? uShape(w, d, aw, bh, r, t.back)
+      : rr(x0, y0, w, bh, r, t.back) + rr(x0, y0 + bh + g, aw, d - bh - g, r, t.back) + rr(-x0 - aw, y0 + bh + g, aw, d - bh - g, r, t.back);
+    if (t.seat) { const cx0 = x0 + aw + g, cw = (w - 2 * aw - 2 * g - (n - 1) * g) / n;
+      for (let i = 0; i < n; i++) out += rr(cx0 + i * (cw + g), y0 + bh + g, cw, d - bh - g - (t.frame === 'u' ? g : 0), 4 * R, t.seat); }
     return out;
   }
-  if (kind === 'table') return rr(x0, y0, w, d, 5, L.outer) + rr(x0 + 4, y0 + 4, w - 8, d - 8, 3, L.part);
-  if (kind === 'tv') return rr(x0, y0, w, d * 0.42, 2, L.outer) + rr(-w * 0.16, y0 + d * 0.42, w * 0.32, d * 0.4, 2, L.part);
-  if (kind === 'lamp') return `<circle r="${w / 2}" ${L.outer}/><circle r="${w / 5}" ${L.part}/>`;
-  if (kind === 'plant') { let out = ''; for (let i = 0; i < 7; i++) out += `<ellipse cy="${(-w * 0.3).toFixed(1)}" rx="${(w * 0.11).toFixed(1)}" ry="${(w * 0.2).toFixed(1)}" transform="rotate(${i * 360 / 7 + 10})" ${L.part}/>`;
-    return out + `<circle r="${(w * 0.2).toFixed(1)}" ${L.outer}/>`; }
+  if (kind === 'table') return R > 1.5 ? `<ellipse rx="${(w / 2).toFixed(1)}" ry="${(d / 2).toFixed(1)}" ${t.top}/>` : rr(x0, y0, w, d, 5 * R, t.top);
+  if (kind === 'tv') return rr(x0, y0, w, d * 0.42, 2.5 * R, t.back) + (t.seat ? rr(-w * 0.16, y0 + d * 0.42 + g, w * 0.32, d * 0.36, 2 * R, t.seat) : '');
+  if (kind === 'lamp') return `<circle r="${(w / 2).toFixed(1)}" ${t.shade}/>` + (t.bulb ? `<circle r="${(w / 5).toFixed(1)}" ${t.bulb}/>` : '');
+  if (kind === 'plant') {
+    if (!t.leaf) return `<circle r="${(w / 2).toFixed(1)}" ${t.pot}/>`;
+    const k = R > 1.5 ? 5 : 7; let out = '';
+    for (let i = 0; i < k; i++) out += R > 1.5
+      ? `<circle cy="${(-w * 0.3).toFixed(1)}" r="${(w * 0.15).toFixed(1)}" transform="rotate(${i * 360 / k + 10})" ${t.leaf}/>`
+      : `<ellipse cy="${(-w * 0.31).toFixed(1)}" rx="${(w * 0.1).toFixed(1)}" ry="${(w * 0.18).toFixed(1)}" transform="rotate(${i * 360 / k + 10})" ${t.leaf}/>`;
+    return out + `<circle r="${(w * 0.11).toFixed(1)}" ${t.pot}/>`;
+  }
   return '';
 }
-const furniture = (look) => ROOM.map(([k, cx, cy, w, d, rot]) => `<g transform="translate(${P(cx)},${P(cy)}) rotate(${rot * 90})">${piece(k, P(w), P(d), LOOKS[look])}</g>`).join('');
+/* the looks: which fill each part gets, the gap between parts, how round */
+const LOOKS = {
+  // A — one flat shape per piece, nothing inside it; the sofa is only its ⊔ (back + arms)
+  flat:   () => ({ g: 0, R: 1, t: { frame: 'u', back: f(.09), top: f(.07), shade: f(.07), pot: f(.07) } }),
+  // B — one tone, the details are the gaps: back, arms, each cushion, the TV stand, the leaves
+  cut:    () => ({ g: 2, R: 1, t: { back: f(.085), seat: f(.085), top: f(.07), shade: f(.07), bulb: f(0), pot: f(.085), leaf: f(.085) } }),
+  // C — what is higher is lighter: back and arms bright, the seat low and dark, a lamp that glows a little
+  raised: (id) => ({ g: 1.5, R: 1, defs: `<radialGradient id="${id}-lg"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`,
+    t: { frame: 'u', back: f(.13), seat: f(.045), top: f(.08), shade: `fill="url(#${id}-lg)"`, bulb: f(.18), pot: f(.05), leaf: f(.11) } }),
+  // D — each part fades away from the wall side: bright at the back, nearly nothing at the front
+  fade:   (id) => ({ g: 2, R: 1, defs: `<linearGradient id="${id}-fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>`,
+    t: { back: `fill="url(#${id}-fg)"`, seat: `fill="url(#${id}-fg)"`, top: `fill="url(#${id}-fg)"`, shade: `fill="url(#${id}-fg)"`, pot: f(.08), leaf: f(.08) } }),
+  // E — soft and round, like stickers: pill cushions, an oval table, round leaves
+  round:  () => ({ g: 2.5, R: 3, t: { back: f(.085), seat: f(.085), top: f(.07), shade: f(.07), bulb: f(0), pot: f(.085), leaf: f(.085) } }),
+};
+function furniture(look, id) {
+  const L = LOOKS[look](id);
+  return (L.defs ? `<defs>${L.defs}</defs>` : '') + ROOM.map(([k, cx, cy, w, d, rot]) => `<g transform="translate(${P(cx)},${P(cy)}) rotate(${rot * 90})">${parts(k, P(w), P(d), L.t, L.g, L.R)}</g>`).join('');
+}
 
 const hatch = (id, rgb) => `<pattern id="${id}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="7" fill="rgb(${rgb})"/></pattern>`;
 const sensor = () => `<rect x="${P(3) - 12}" y="6" width="24" height="8" rx="4" fill="#fff"/>`;
@@ -207,12 +235,16 @@ const V = [
         + `<text data-z="${z.id}" x="${r.x + 8}" y="${r.y + 18}" font-size="12" font-weight="600" fill="#fff" ${st({ 'fill-opacity': 1 }, { 'fill-opacity': .72 })}>${z.name}</text>
         <text data-z="${z.id}" class="bts" x="${r.x + 8}" y="${r.y + r.h - 10}" font-size="11" fill="#fff" ${st({ 'fill-opacity': .8 }, { 'fill-opacity': .5 })}>Nobody</text>`; }).join('')}
       ${sensor()}<g class="ppl"></g>`) },
-  { group: 'furn', name: 'Line drawing', ref: 'furniture A', idea: 'Every piece is a thin outline with the details that make it recognisable: the sofa back, arms and cushions, the TV on its stand, the plant\'s leaves. No fill.',
-    svg: (id) => crosshair(id, furniture('line')) },
-  { group: 'furn', name: 'Soft shapes', ref: 'furniture B', idea: 'No lines: each piece is a soft see-through shape, and its parts are a step lighter, so the sofa reads as back + arms + cushions.',
-    svg: (id) => crosshair(id, furniture('solid')) },
-  { group: 'furn', name: 'Line + tint', ref: 'furniture C', idea: 'A thin outline with a barely-there fill inside, and the inner details even fainter. The most solid of the three, still quiet.',
-    svg: (id) => crosshair(id, furniture('linefill')) },
+  { group: 'furn', name: 'Flat', ref: 'furniture A', idea: 'The simplest: one flat shape per piece and nothing inside it. The sofa and the armchair are only their back and arms, so the seat stays open — you still read it as a sofa.',
+    svg: (id) => crosshair(id, furniture('flat', id)) },
+  { group: 'furn', name: 'Cut-out', ref: 'furniture B', idea: 'One soft tone for everything; the details are thin gaps between the parts — back, arms, each cushion, the TV and its stand, the plant\'s leaves. Like a clean floor-plan icon.',
+    svg: (id) => crosshair(id, furniture('cut', id)) },
+  { group: 'furn', name: 'Raised', ref: 'furniture C', idea: 'Seen from above, what is higher is lighter: the sofa\'s back and arms are bright, the seat sits low and dark. The lamp gives off a faint glow. The most depth, still quiet.',
+    svg: (id) => crosshair(id, furniture('raised', id)) },
+  { group: 'furn', name: 'Fading', ref: 'furniture D', idea: 'The Cut-out parts, each one fading away from its back: bright against the wall, almost nothing at the front. Light and airy, it melts into the background.',
+    svg: (id) => crosshair(id, furniture('fade', id)) },
+  { group: 'furn', name: 'Rounded', ref: 'furniture E', idea: 'Soft and friendly, like stickers: pill-shaped back, arms and cushions, an oval table, round leaves. The same tone and gaps as Cut-out.',
+    svg: (id) => crosshair(id, furniture('round', id)) },
 ];
 
 /* ---------- page ---------- */
@@ -220,7 +252,7 @@ const ic = (n) => (typeof icon === 'function' ? icon(n) : '');
 const grid = document.getElementById('grid');
 V.forEach((v, i) => {
   const id = 'v' + (i + 1), el = document.createElement('section'); el.className = 'var';
-  el.innerHTML = `<div class="vhead"><span class="vnum">${v.group === 'furn' ? 'ABC'[V.filter((q) => q.group === 'furn').indexOf(v)] : i + 1}</span><span class="vname">${v.name}</span><span class="vref">${v.ref}</span></div><p class="videa">${v.idea}</p>
+  el.innerHTML = `<div class="vhead"><span class="vnum">${v.group === 'furn' ? 'ABCDE'[V.filter((q) => q.group === 'furn').indexOf(v)] : i + 1}</span><span class="vname">${v.name}</span><span class="vref">${v.ref}</span></div><p class="videa">${v.idea}</p>
     <div class="mock"><div class="tb"><div class="gb">${ic('back')}</div><div class="tt"><b>Living room FP2</b><span>Living Room</span></div><div class="gb">${ic('ir-setting')}</div></div>
       <div class="map"><svg viewBox="0 0 ${W} ${H}">${v.svg(id)}</svg></div>
       <div class="word"></div><div class="sub"></div>
