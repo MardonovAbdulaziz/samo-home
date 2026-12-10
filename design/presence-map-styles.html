@@ -105,13 +105,13 @@ const sensor = () => `<rect x="${P(3) - 12}" y="6" width="24" height="8" rx="4" 
 const frame = (id, inner) => `<defs><clipPath id="${id}-c"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs><g clip-path="url(#${id}-c)">${WAVE}${inner}</g><rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="16" fill="none" stroke="${WALL}"/>`;
 /* the radar wave: a soft band with a thin leading edge, growing from the sensor until it has passed the far
    corners, fading out at the wall; one every PERIOD ms */
-const WAVE_X = P(3), WAVE_Y = 10, WAVE_R = Math.hypot(W / 2, H - WAVE_Y), WAVE_RUN = 3000, WAVE_PERIOD = 4200;
-const WAVE = `<g class="wave" pointer-events="none"><circle class="wb" cx="${WAVE_X}" cy="${WAVE_Y}" r="0" fill="none" stroke="#0A84FF" stroke-width="22" stroke-opacity="0"/><circle class="we" cx="${WAVE_X}" cy="${WAVE_Y}" r="0" fill="none" stroke="#64aaff" stroke-width="1.2" stroke-opacity="0"/></g>`;
+const WAVE_X = P(3), WAVE_Y = 10, WAVE_R = Math.hypot(W / 2, H - WAVE_Y), WAVE_RUN = 3800, WAVE_PERIOD = 6500;   // slow and rare: barely noticed (user 2026-12-10)
+const WAVE = `<g class="wave" pointer-events="none"><circle class="wb" cx="${WAVE_X}" cy="${WAVE_Y}" r="0" fill="none" stroke="#9cc4ff" stroke-width="26" stroke-opacity="0"/><circle class="we" cx="${WAVE_X}" cy="${WAVE_Y}" r="0" fill="none" stroke="#cfe3ff" stroke-width="1" stroke-opacity="0"/></g>`;
 function waveAt(t) {
   const k = (t % WAVE_PERIOD) / WAVE_RUN; if (k >= 1) return null;
   const e = k * (1.35 - 0.35 * k);                              // almost even speed, slowing a little towards the wall
   const fade = Math.min(1, k / 0.08) * Math.min(1, (1 - k) / 0.3);   // fades in at the sensor, out over the last 30 % (at the wall)
-  return { r: Math.max(0.1, e * WAVE_R), band: 0.07 * fade, edge: 0.55 * fade };
+  return { r: Math.max(0.1, e * WAVE_R), band: 0.022 * fade, edge: 0.16 * fade };
 }
 /* a person = the blue user icon: blue disc, white ring, white head and shoulders */
 const PERSON = `<circle r="12" fill="#000" fill-opacity=".22" cy="1"/><circle r="11.5" fill="#fff"/><circle r="9.8" fill="#0A84FF"/>
@@ -183,7 +183,7 @@ function tick(now) {
   const w = waveAt(now - T0);
   V.forEach((v) => {
     const wb = v.el.querySelector('.wb'), we = v.el.querySelector('.we');
-    if (w) { wb.setAttribute('r', (w.r - 11).toFixed(1) > 0 ? (w.r - 11).toFixed(1) : 0.1); wb.setAttribute('stroke-opacity', w.band.toFixed(3)); we.setAttribute('r', w.r.toFixed(1)); we.setAttribute('stroke-opacity', w.edge.toFixed(3)); }
+    if (w) { wb.setAttribute('r', (w.r - 13).toFixed(1) > 0 ? (w.r - 13).toFixed(1) : 0.1); wb.setAttribute('stroke-opacity', w.band.toFixed(3)); we.setAttribute('r', w.r.toFixed(1)); we.setAttribute('stroke-opacity', w.edge.toFixed(3)); }
     else { wb.setAttribute('stroke-opacity', 0); we.setAttribute('stroke-opacity', 0); }
     const g = v.el.querySelector('.ppl');
     if (g.childElementCount !== ppl.length) g.innerHTML = ppl.map(() => `<g>${PERSON}</g>`).join('');
