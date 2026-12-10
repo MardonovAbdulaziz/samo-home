@@ -153,7 +153,7 @@ const V = [
         return `<path data-z="${z.id}" d="M${x0},${y0 + L}V${y0}H${x0 + L}M${x1 - L},${y0}H${x1}V${y0 + L}M${x1},${y1 - L}V${y1}H${x1 - L}M${x0 + L},${y1}H${x0}V${y1 - L}" fill="none" stroke="${z.col}" stroke-width="1.5" stroke-linecap="square" ${st({ 'stroke-opacity': 1 }, { 'stroke-opacity': .6 })}/>`; };
       const plus = (a, o) => (x, y) => `<rect x="${x - a}" y="${y - 0.3}" width="${2 * a}" height=".6" fill="url(#${id}-ph)" fill-opacity="${o}"/><rect x="${x - 0.3}" y="${y - a}" width=".6" height="${2 * a}" fill="url(#${id}-pv)" fill-opacity="${o}"/>`;   // hairline arms that fade to nothing at the tips (user 2026-12-10)
       const fadeDefs = `<defs>${[['ph', 1, 0], ['pv', 0, 1]].map(([n, gx, gy]) => `<linearGradient id="${id}-${n}" x1="0" y1="0" x2="${gx}" y2="${gy}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`).join('')}</defs>`;
-      return frame(id, `${fadeDefs}${atCrossings(0.5, plus(6, .1))}
+      return frame(id, `${fadeDefs}${atCrossings(0.5, plus(9, .1))}
         ${furn('fill="#fff" fill-opacity=".05"')}
         ${ZONES.map((z) => { const r = ZR(z); return zoneRect(z, r, { 'fill-opacity': .16 }, { 'fill-opacity': .05 }, `fill="${z.col}"`) + corners(z, r) + label(z, r); }).join('')}
         ${sensor()}<g class="ppl"></g>`); } },
