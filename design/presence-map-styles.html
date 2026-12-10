@@ -114,7 +114,7 @@ function waveAt(t) {
   const k = (t % WAVE_PERIOD) / WAVE_RUN; if (k >= 1) return null;
   const e = k * (1.35 - 0.35 * k);                              // almost even speed, slowing a little towards the wall
   const fade = Math.min(1, k / 0.08) * Math.min(1, (1 - k) / 0.3);   // fades in at the sensor, out over the last 30 % (at the wall)
-  return { r: Math.max(0.1, e * WAVE_R), edge: 0.12 * fade };
+  return { r: Math.max(0.1, e * WAVE_R), edge: 0.06 * fade };
 }
 /* a person = the blue user icon: blue disc, white ring, white head and shoulders */
 const PERSON = `<circle r="12" fill="#000" fill-opacity=".22" cy="1"/><circle r="11.5" fill="#fff"/><circle r="9.8" fill="#0A84FF"/>
