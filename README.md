@@ -54,7 +54,7 @@ Open in a browser (best at phone width, or on a phone). Every viewer keeps their
 | Design lab · 10 pictures of “contact” | https://mardonovabdulaziz.github.io/samo-home/design/contact-ideas.html |
 | Design lab · “Other” simple pictures (10 everyday things) | https://mardonovabdulaziz.github.io/samo-home/design/other-simple.html |
 | Design lab · backgrounds (10 variants, live app) | https://mardonovabdulaziz.github.io/samo-home/design/backgrounds.html |
-| Design lab · presence map, 7 grid styles from the user's references | https://mardonovabdulaziz.github.io/samo-home/design/presence-map-styles.html |
+| Design lab · presence map, 6 see-through styles (person = user icon) | https://mardonovabdulaziz.github.io/samo-home/design/presence-map-styles.html |
 
 The site updates by itself 1–2 minutes after each push to `main` (GitHub Pages).
 
