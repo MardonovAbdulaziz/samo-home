@@ -108,13 +108,13 @@ const frame = (id, inner) => `<defs><clipPath id="${id}-c"><rect width="${W}" he
 const WAVE_X = P(3), WAVE_Y = 10, WAVE_R = Math.hypot(W / 2, H - WAVE_Y), WAVE_RUN = 3800, WAVE_PERIOD = 6500;   // slow and rare: barely noticed (user 2026-12-10)
 const WAVE_TAIL = 80;   // px of fade behind the front: the front is the colour, the back is 0 %
 const WAVE = (id) => `<g class="wave" pointer-events="none"><defs><radialGradient id="${id}-wg" class="wg" gradientUnits="userSpaceOnUse" cx="${WAVE_X}" cy="${WAVE_Y}" r="1">
-  <stop class="w0" offset="0" stop-color="#9cc4ff" stop-opacity="0"/><stop class="w1" offset="0" stop-color="#9cc4ff" stop-opacity="0"/><stop class="w2" offset="1" stop-color="#cfe3ff" stop-opacity="0"/></radialGradient></defs>
+  <stop class="w0" offset="0" stop-color="#0A84FF" stop-opacity="0"/><stop class="w1" offset="0" stop-color="#0A84FF" stop-opacity="0"/><stop class="w2" offset="1" stop-color="#0A84FF" stop-opacity="0"/></radialGradient></defs>
   <circle class="wc" cx="${WAVE_X}" cy="${WAVE_Y}" r="0" fill="url(#${id}-wg)"/></g>`;
 function waveAt(t) {
   const k = (t % WAVE_PERIOD) / WAVE_RUN; if (k >= 1) return null;
   const e = k * (1.35 - 0.35 * k);                              // almost even speed, slowing a little towards the wall
   const fade = Math.min(1, k / 0.08) * Math.min(1, (1 - k) / 0.3);   // fades in at the sensor, out over the last 30 % (at the wall)
-  return { r: Math.max(0.1, e * WAVE_R), edge: 0.1 * fade };
+  return { r: Math.max(0.1, e * WAVE_R), edge: 0.12 * fade };
 }
 /* a person = the blue user icon: blue disc, white ring, white head and shoulders */
 const PERSON = `<circle r="12" fill="#000" fill-opacity=".22" cy="1"/><circle r="11.5" fill="#fff"/><circle r="9.8" fill="#0A84FF"/>
