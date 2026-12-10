@@ -112,11 +112,13 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   // Zones and furniture: drag across the map → a new zone page; name chip; Add; Remove
   await go('places.html?id=d-fp2&from=device'); await sl(500);
   s = await ev(() => ({ rows: document.querySelectorAll('.screen .list a.cell').length, tpl: !!document.querySelector('[data-action="pz-tpls"]') }));
-  ok('Zones: the list has Sofa, Armchair, Door; the bar at the bottom has Rooms · Furniture · New zone', s.rows === 3 && s.tpl && await ev(() => !!document.querySelector('.footer-cta [data-action="pz-new"]') && !!document.querySelector('.footer-cta [data-action="pz-furn"]')), JSON.stringify(s));
+  ok('Zones: the list has Sofa, Armchair, Door; the bar at the bottom has Furniture · New zone (no ready-made rooms)', s.rows === 3 && !s.tpl && await ev(() => !!document.querySelector('.footer-cta [data-action="pz-new"]') && !!document.querySelector('.footer-cta [data-action="pz-furn"]')), JSON.stringify(s));
   await click('.footer-cta [data-action="pz-new"]'); await sl(600);
   await click('[data-action="pz-newkind"][data-v="zone"]'); await sl(900);
-  s = await ev(() => ({ url: location.href.split('/').pop(), z: Store.device('d-fp2').zones.slice(-1)[0] }));
-  ok('Zones: New zone → “A place for people” → a 2 × 2 m zone on free floor opens as a new zone page', /&new=1/.test(s.url) && s.z.cells.length === 16 && s.z.draft, JSON.stringify({ url: s.url, n: s.z.cells.length }));
+  s = await ev(() => ({ url: location.href.split('/').pop(), z: Store.device('d-fp2').zones.slice(-1)[0], tips: !!document.querySelector('[data-action="pz-tipok"]') }));
+  ok('Zones: New zone → “A place for people” → an empty new zone page (no name, no squares) + how-to-draw tips the first time', /&new=1/.test(s.url) && s.z.cells.length === 0 && s.z.name === '' && s.z.draft && s.tips, JSON.stringify({ url: s.url, n: s.z.cells.length, name: s.z.name, tips: s.tips }));
+  await click('[data-action="pz-tipoff"]'); await sl(150); await click('[data-action="pz-tipok"]'); await sl(400);
+  ok('Zones: “Don\'t show this again” + OK keeps the tips away', await ev(() => Store.state.zoneTipsOff === true));
   await go('places.html?id=d-fp2&from=device'); await sl(300);
   const box = await ev(() => { const r = document.getElementById('prMap').getBoundingClientRect(); return { x: r.left, y: r.top, px: r.width / Devices.presence.room(Store.device('d-fp2')).cols }; });
   const nz = (await dev('d-fp2')).zones.length;
@@ -125,6 +127,11 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   s = await ev(() => ({ url: location.href.split('/').pop(), n: Store.device('d-fp2').zones.length }));
   ok('Zones: dragging on the map of the list draws nothing (zones are drawn only in New zone or a zone page)', s.n === nz && !/&z=/.test(s.url), JSON.stringify(s));
   await click('.footer-cta [data-action="pz-new"]'); await sl(600); await click('[data-action="pz-newkind"][data-v="zone"]'); await sl(900);
+  ok('Zones: the tips do not come back', await ev(() => !document.querySelector('[data-action="pz-tipok"]')));
+  ok('Zones: Add waits for a name and squares', await ev(() => document.querySelector('[data-action="pl-addok"]').disabled));
+  const zb = await ev(() => { const c = document.getElementById('prMap'); c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(); return { x: r.left, y: r.top, px: r.width / Devices.presence.room(Store.device('d-fp2')).cols }; });
+  await pg.mouse.move(zb.x + zb.px * 7.5, zb.y + zb.px * 12.5); await pg.mouse.down();
+  await pg.mouse.move(zb.x + zb.px * 9.5, zb.y + zb.px * 13.5, { steps: 6 }); await pg.mouse.up(); await sl(400);
   await click('[data-action="pl-name"][data-n="Desk"]'); await sl(200); await click('[data-action="pl-addok"]'); await sl(700);
   s = await dev('d-fp2');
   ok('Zones: name chip + Add keeps “Desk” and goes back to the list', s.zones.some((z) => z.name === 'Desk' && !z.draft) && /^places\.html\?id=d-fp2&from=device$/.test(await ev(() => location.href.split('/').pop())), s.zones.map((z) => z.name).join());

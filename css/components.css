@@ -2306,8 +2306,18 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-modes .pr-mount { display: grid; grid-template-columns: 112px 1fr; grid-template-rows: auto auto 1fr; column-gap: 14px; align-items: start; }
 .pr-modes .pr-mp { grid-row: 1 / 4; margin: 0; }
 .pr-mount-tag { justify-self: start; margin-top: 6px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--fill-tertiary); font: var(--body-xs); color: var(--label-secondary); }
-.pr-mp-p { fill: var(--primary); stroke: #fff; stroke-width: 2; }
 .pr-mp-fall { fill: var(--red); }
+/* What to watch for — pictures anyone reads: a room from above with people on the sofa; a side view of a fall */
+.pr-mp-me circle:first-child { fill: var(--primary); stroke: #fff; stroke-width: 1.6; } .pr-mp-head { fill: #fff; }
+.pr-mp-sofa { fill: var(--label-primary); fill-opacity: .22; } .pr-mp-seat { fill: var(--label-primary); fill-opacity: .1; }
+.pr-mp-tv { fill: var(--label-primary); fill-opacity: .3; } .pr-mp-wall { fill: var(--label-primary); fill-opacity: .14; }
+.pr-mp-alert circle:first-child { fill: var(--red); }
+/* Event History: the room's day, then each zone's */
+.pr-hist-z + .pr-hist-z { margin-top: 16px; }
+.pr-hist-z > span { display: block; margin-bottom: 6px; font: var(--body-sm); color: var(--label-secondary); }
+/* How to draw a zone */
+.pr-tips + .list { margin-top: 24px; }
+.pr-tipn { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: #fff; font: var(--body-xs-accent); }
 /* Learn the empty room: a ring counting down */
 .pr-learn { position: relative; width: 168px; height: 168px; margin: 24px auto 0; }
 .pr-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
@@ -2332,7 +2342,7 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-radar-v .pr-ring-ok { width: 64px !important; height: 64px !important; }
 .pr-radar-count + .pr-learn-t { margin-top: 8px; }
 /* zone colours: 10 in one row that scrolls sideways, closer together (user 2026-12-09) */
-.swatches.pr-swatches { flex-wrap: nowrap; gap: 12px; padding: 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
+.swatches.pr-swatches { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; gap: 16px 0; padding: 16px 0; }   /* two rows of five — none cut at the edge (user 2026-12-10) */
 .swatches.pr-swatches::-webkit-scrollbar { display: none; }
 .swatches.pr-swatches .swatch { flex: 0 0 36px; scroll-snap-align: start; }
 /* the height row inside a padded block (guide, sheets) takes the full width like the cards above it (user 2026-12-09) */

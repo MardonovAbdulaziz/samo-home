@@ -2482,8 +2482,18 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-modes .pr-mount { display: grid; grid-template-columns: 112px 1fr; grid-template-rows: auto auto 1fr; column-gap: 14px; align-items: start; }
 .pr-modes .pr-mp { grid-row: 1 / 4; margin: 0; }
 .pr-mount-tag { justify-self: start; margin-top: 6px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--fill-tertiary); font: var(--body-xs); color: var(--label-secondary); }
-.pr-mp-p { fill: var(--primary); stroke: #fff; stroke-width: 2; }
 .pr-mp-fall { fill: var(--red); }
+/* What to watch for — pictures anyone reads: a room from above with people on the sofa; a side view of a fall */
+.pr-mp-me circle:first-child { fill: var(--primary); stroke: #fff; stroke-width: 1.6; } .pr-mp-head { fill: #fff; }
+.pr-mp-sofa { fill: var(--label-primary); fill-opacity: .22; } .pr-mp-seat { fill: var(--label-primary); fill-opacity: .1; }
+.pr-mp-tv { fill: var(--label-primary); fill-opacity: .3; } .pr-mp-wall { fill: var(--label-primary); fill-opacity: .14; }
+.pr-mp-alert circle:first-child { fill: var(--red); }
+/* Event History: the room's day, then each zone's */
+.pr-hist-z + .pr-hist-z { margin-top: 16px; }
+.pr-hist-z > span { display: block; margin-bottom: 6px; font: var(--body-sm); color: var(--label-secondary); }
+/* How to draw a zone */
+.pr-tips + .list { margin-top: 24px; }
+.pr-tipn { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: #fff; font: var(--body-xs-accent); }
 /* Learn the empty room: a ring counting down */
 .pr-learn { position: relative; width: 168px; height: 168px; margin: 24px auto 0; }
 .pr-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
@@ -2508,7 +2518,7 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-radar-v .pr-ring-ok { width: 64px !important; height: 64px !important; }
 .pr-radar-count + .pr-learn-t { margin-top: 8px; }
 /* zone colours: 10 in one row that scrolls sideways, closer together (user 2026-12-09) */
-.swatches.pr-swatches { flex-wrap: nowrap; gap: 12px; padding: 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
+.swatches.pr-swatches { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; gap: 16px 0; padding: 16px 0; }   /* two rows of five — none cut at the edge (user 2026-12-10) */
 .swatches.pr-swatches::-webkit-scrollbar { display: none; }
 .swatches.pr-swatches .swatch { flex: 0 0 36px; scroll-snap-align: start; }
 /* the height row inside a padded block (guide, sheets) takes the full width like the cards above it (user 2026-12-09) */
@@ -9802,15 +9812,15 @@ Devices.air = (() => {
    RoomMap — the presence sensor's room, drawn the same way on the device page and in Zones
    (Aqara FP2 study 2026-12-07; clearer map + real furniture 2026-12-09 after the user: “furniture doesn't look
    like furniture, the map and coordinates are hard to read”). One canvas, CSS px, DPR-sharp.
-   One meaning per look:
-   · the floor = one calm grey surface with a 1 m grid; a “1 m” scale bar in the corner says how big a square is
-   · what the sensor SEES = the floor with a dashed blue edge and the words “Sensor sees here”;
-     what it does NOT see = darker (outside its view, and zones marked “Beyond the wall”)
-   · zones for people = their colour (brighter + “Sofa · 2” when someone is there); door = dashed green;
-     “moves by itself” = grey dashed; “no fall alarms here” = orange dashed
-   · furniture = top-down drawings you recognise at a glance: sofa with cushions, bed with pillows and a duvet,
-     a table with its chairs, a plant with leaves… in a few solid tones, with a soft shadow so they lift off the floor
-   · people = a blue dot with a white ring (red if they fell); the sensor = a white pill on the wall, labelled
+   The look is the design lab's “Crosshair” + “Raised” furniture (design/presence-map-styles.html, the user's pick 2026-12-10):
+   · no floor: the room is a hairline wall on the page's own background
+   · the grid = the same tiny + every 0.5 m, a hairline whose arms fade out at the tips, very faint
+   · a zone = its squares in a soft tint of its colour, NO edge — only a short L on each corner of its outline
+     (on the + marks); the tint and the corners get brighter when someone is there; its name in plain text
+   · furniture = fill only, never a line: what is higher is lighter (sofa back, wardrobe) — details are gaps and holes
+   · a person = the blue user icon; the sensor = a white pill on the wall
+   · a radar wave (a gradient band, 0 % behind) runs ONCE from the sensor: when the page opens and when someone comes in
+   · editing one zone: it gets a white edge, the other zones step back
    ========================================================================== */
 const RoomMap = (() => {
   const TAU = Math.PI * 2;
@@ -9819,8 +9829,6 @@ const RoomMap = (() => {
     purple: [191, 90, 242], pink: [255, 55, 95], teal: [64, 203, 224], indigo: [94, 92, 230] };
   const rgba = (c, a) => `rgba(${C[c][0]},${C[c][1]},${C[c][2]},${a})`;
   const ZONE_COLORS = ['blue', 'green', 'orange', 'yellow', 'red', 'purple', 'pink', 'teal', 'indigo', 'gray'];
-  let floorCache = '';
-  const FLOOR = () => floorCache || (floorCache = (getComputedStyle(document.documentElement).getPropertyValue('--fill-tertiary') || '').trim() || 'rgba(118,118,128,.24)');
   const FONT = (w, s) => `${w} ${s}px -apple-system, "SF Pro Text", Inter, system-ui, sans-serif`;
 
   /* what a zone is — the FP2's attributes in everyday words */
@@ -9856,7 +9864,8 @@ const RoomMap = (() => {
   const parse = (k) => k.split(',').map(Number);
 
   /* ---------- drawing helpers ---------- */
-  function rr(c, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function rr(c, x, y, w, h, r) { c.beginPath(); rrSub(c, x, y, w, h, r); }
+  function rrSub(c, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function pill(c, x, y, text, col, on, maxX) {
     c.font = FONT(600, 10.5);
     const w = c.measureText(text).width + 12, h = 18; if (maxX && x + w > maxX) x = Math.max(2, maxX - w);
@@ -9864,111 +9873,87 @@ const RoomMap = (() => {
     c.fillStyle = on ? '#fff' : 'rgba(255,255,255,.88)'; c.textBaseline = 'middle'; c.fillText(text, x + 6, y + h / 2 + 0.5);
     return w;
   }
-  // tones of one colour for furniture: dark frame, mid, light cushion
-  const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
-  const DARK = [44, 44, 46], WHITE = [255, 255, 255];
-  const tone = (col, k) => { const c = C[col]; const t = k < 0 ? mix(c, DARK, -k) : mix(c, WHITE, k); return `rgb(${t[0]},${t[1]},${t[2]})`; };
-  const WOOD = { frame: tone('orange', -0.55), mid: tone('orange', -0.3), top: tone('orange', -0.12), line: tone('orange', -0.7) };
-  const CERAMIC = { out: '#c7c7cc', in: '#f2f2f7', line: '#8e8e93' };
-
-  /* ---------- furniture, drawn top-down in a w × h box centred on 0,0 (the back / wall side is at the top) ---------- */
-  function sticker(c, kind, w, h, sel) {
+  /* ---------- furniture, drawn top-down in a w × h box centred on 0,0 (the back / wall side is at the top) ----------
+     The Raised look (user's pick 2026-12-10): white at a low fill-opacity, fill only — never a line. Seen from above,
+     what is higher is lighter: HI tall things (sofa back and arms, wardrobe, fridge, TV screen, headboard),
+     MID tops (table, desk, duvet), LO what is low (seats, the floor a door sweeps, inside a bath), TOP small things lying
+     on top (pillows, monitor, burners). boost > 1 for the small pictures in lists, on a lighter background. */
+  function sticker(c, kind, w, h, sel, boost = 1) {
     if (!STICKERS[kind]) return;
-    const x = -w / 2, y = -h / 2, m = Math.min(w, h);
-    const box = (bx, by, bw, bh, r, f) => { rr(c, bx, by, bw, bh, r); c.fillStyle = f; c.fill(); };
+    const x0 = -w / 2, y0 = -h / 2, x1 = w / 2, y1 = h / 2, m = Math.min(w, h), g = 1.5;
+    const A = (a) => `rgba(255,255,255,${Math.min(1, a * boost).toFixed(3)})`, HI = A(0.13), MID = A(0.08), LO = A(0.045), TOP = A(0.17);
+    const box = (bx, by, bw, bh, r, f) => { if (bw <= 0 || bh <= 0) return; rr(c, bx, by, bw, bh, r); c.fillStyle = f; c.fill(); };
     const dot = (dx, dy, r, f) => { c.beginPath(); c.arc(dx, dy, r, 0, TAU); c.fillStyle = f; c.fill(); };
-    const line = (x0, y0, x1, y1, s, lw = 1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.strokeStyle = s; c.lineWidth = lw; c.stroke(); };
-    const shadow = (on) => { c.shadowColor = on ? 'rgba(0,0,0,.45)' : 'transparent'; c.shadowBlur = on ? 6 : 0; c.shadowOffsetY = on ? 1.5 : 0; };
-    // fabric = light warm greys (blue stays for people and zones, so a person on the sofa never disappears in it — user 2026-12-09)
-    const B = { frame: '#636366', mid: '#8e8e93', seat: '#aeaeb2', pillow: '#d1d1d6' };
+    const oval = (cx, cy, rx, ry) => { c.moveTo(cx + rx, cy); c.ellipse(cx, cy, rx, ry, 0, 0, TAU); };
     switch (kind) {
-      case 'sofa': case 'armchair': {
-        const n = kind === 'sofa' ? 3 : 1, arm = w * (kind === 'sofa' ? 0.09 : 0.17);
-        shadow(true); box(x, y, w, h, m * 0.18, B.frame); shadow(false);
-        box(x + 1.5, y + 1.5, w - 3, h * 0.3, m * 0.14, B.mid);                                   // back
-        box(x + 1.5, y + 1.5, arm, h - 3, m * 0.14, B.mid); box(x + w - 1.5 - arm, y + 1.5, arm, h - 3, m * 0.14, B.mid);   // arms
-        const sx = x + arm + 3, sw = (w - 2 * arm - 6 - (n - 1) * 2) / n;
-        for (let i = 0; i < n; i++) box(sx + i * (sw + 2), y + h * 0.32, sw, h * 0.66 - 3, m * 0.1, B.seat);   // seat cushions
-        if (kind === 'sofa') { box(sx + 2, y + h * 0.18, m * 0.32, m * 0.26, m * 0.08, B.pillow); box(x + w - arm - 5 - m * 0.32, y + h * 0.18, m * 0.32, m * 0.26, m * 0.08, B.pillow); }
+      case 'sofa': case 'armchair': {   // back + arms as one ⊔ (bright), the seat cushions low and dark
+        const n = kind === 'sofa' ? 3 : 1, aw = w * (kind === 'sofa' ? 0.1 : 0.19), bh = h * 0.3, r = Math.min(8, h * 0.2);
+        c.beginPath(); c.moveTo(x0 + r, y0); c.lineTo(x1 - r, y0); c.quadraticCurveTo(x1, y0, x1, y0 + r); c.lineTo(x1, y1 - r); c.quadraticCurveTo(x1, y1, x1 - r, y1);
+        c.lineTo(x1 - aw, y1); c.lineTo(x1 - aw, y0 + bh); c.lineTo(x0 + aw, y0 + bh); c.lineTo(x0 + aw, y1); c.lineTo(x0 + r, y1); c.quadraticCurveTo(x0, y1, x0, y1 - r); c.lineTo(x0, y0 + r); c.quadraticCurveTo(x0, y0, x0 + r, y0);
+        c.closePath(); c.fillStyle = HI; c.fill();
+        const cx0 = x0 + aw + g, cw = (w - 2 * aw - 2 * g - (n - 1) * g) / n;
+        for (let i = 0; i < n; i++) box(cx0 + i * (cw + g), y0 + bh + g, cw, h - bh - 2 * g, 4, LO);
         break; }
-      case 'chair': shadow(true); box(x, y, w, h, m * 0.22, B.mid); shadow(false); box(x + 2, y + h * 0.3, w - 4, h * 0.66, m * 0.18, B.seat); box(x + 1, y + 1, w - 2, h * 0.22, m * 0.12, B.frame); break;
-      case 'bed': {
-        shadow(true); box(x, y, w, h, m * 0.06, B.frame); shadow(false);
-        box(x, y, w, h * 0.07, m * 0.04, WOOD.frame);                                              // headboard
-        const pw = (w - 12) / 2; box(x + 4, y + h * 0.1, pw, h * 0.15, m * 0.06, '#e5e5ea'); box(x + 8 + pw, y + h * 0.1, pw, h * 0.15, m * 0.06, '#e5e5ea');   // pillows
-        box(x + 2, y + h * 0.3, w - 4, h * 0.68, m * 0.05, B.mid);                                 // duvet
-        box(x + 2, y + h * 0.3, w - 4, h * 0.09, m * 0.04, B.seat);                                // its folded edge
+      case 'chair': box(x0, y0, w, h * 0.24, m * 0.12, HI); box(x0 + w * 0.06, y0 + h * 0.24 + g, w * 0.88, h * 0.76 - g, m * 0.2, LO); break;
+      case 'bed': { const pw = (w - 12) / 2;
+        box(x0, y0, w, h * 0.06, 2, HI);                                                              // headboard
+        box(x0, y0 + h * 0.06 + g, w, h * 0.94 - g, m * 0.05, LO);                                    // mattress
+        box(x0 + 4, y0 + h * 0.1, pw, h * 0.14, m * 0.06, TOP); box(x0 + 8 + pw, y0 + h * 0.1, pw, h * 0.14, m * 0.06, TOP);   // pillows
+        box(x0 + 2, y0 + h * 0.3, w - 4, h * 0.7 - 2, m * 0.05, MID);                                 // duvet
+        box(x0 + 2, y0 + h * 0.3, w - 4, h * 0.08, m * 0.04, A(0.05));                               // its folded edge
         break; }
-      case 'desk': {
-        shadow(true); box(x, y, w, h, 3, WOOD.top); shadow(false);
-        box(-w * 0.2, y + h * 0.12, w * 0.4, h * 0.1, 1.5, '#1c1c1e'); box(-w * 0.04, y + h * 0.2, w * 0.08, h * 0.1, 1, '#3a3a3c');   // monitor on its stand
-        box(-w * 0.16, y + h * 0.5, w * 0.32, h * 0.16, 2, '#d1d1d6'); dot(w * 0.24, y + h * 0.58, m * 0.05, '#d1d1d6');            // keyboard, mouse
+      case 'desk': box(x0, y0, w, h, 3, MID); box(-w * 0.22, y0 + h * 0.1, w * 0.44, h * 0.09, 1.5, TOP); box(-w * 0.17, y0 + h * 0.5, w * 0.34, h * 0.15, 2, LO); dot(w * 0.26, y0 + h * 0.57, m * 0.05, LO); break;
+      case 'dining': { const cw = m * 0.26, ch = m * 0.2;
+        [0, 1, 2, 3].forEach((q) => { const a = q * Math.PI / 2; c.save(); c.translate(Math.cos(a) * m * 0.45, Math.sin(a) * m * 0.45); c.rotate(a + Math.PI / 2);
+          box(-cw / 2, -ch / 2, cw, ch * 0.3, ch * 0.15, HI); box(-cw / 2, -ch / 2 + ch * 0.3 + 1, cw, ch * 0.7 - 1, ch * 0.3, LO); c.restore(); });
+        dot(0, 0, m * 0.32, MID); break; }
+      case 'cabinet': { const dw = (w - 2 * g) / 3;
+        for (let i = 0; i < 3; i++) box(x0 + i * (dw + g), y0, dw, h, 2, HI);
+        [1, 2].forEach((i) => { const gx = x0 + i * (dw + g) - g / 2; dot(gx - 3.5, y0 + h * 0.8, 1.3, TOP); dot(gx + 3.5, y0 + h * 0.8, 1.3, TOP); });
         break; }
-      case 'dining': {
-        const R = m * 0.32, cw = m * 0.26, ch = m * 0.2;
-        [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([a, b]) => { c.save(); c.translate(a * m * 0.4, b * m * 0.4); c.rotate(Math.atan2(b, a) + Math.PI / 2);
-          shadow(true); box(-cw / 2, -ch / 2, cw, ch, ch * 0.3, WOOD.mid); shadow(false); box(-cw / 2, ch / 2 - ch * 0.3, cw, ch * 0.3, ch * 0.15, WOOD.frame); c.restore(); });
-        shadow(true); c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fillStyle = WOOD.top; c.fill(); shadow(false);
-        c.beginPath(); c.arc(0, 0, R * 0.72, 0, TAU); c.strokeStyle = WOOD.mid; c.lineWidth = 1; c.stroke();
-        break; }
-      case 'cabinet': {
-        shadow(true); box(x, y, w, h, 2, WOOD.mid); shadow(false); box(x + 1.5, y + 1.5, w - 3, h - 3, 1.5, WOOD.top);
-        for (let i = 1; i < 3; i++) line(x + w * i / 3, y + 2, x + w * i / 3, y + h - 2, WOOD.line, 1);
-        [1, 2].forEach((i) => { dot(x + w * i / 3 - 3, y + h * 0.7, 1.4, WOOD.line); dot(x + w * i / 3 + 3, y + h * 0.7, 1.4, WOOD.line); });
-        break; }
-      case 'tv': {
-        shadow(true); box(x, y + h * 0.42, w, h * 0.58, 2, WOOD.mid); shadow(false);                // the TV stand
-        const g2 = c.createLinearGradient(0, y + h * 0.4, 0, y + h * 1.4); g2.addColorStop(0, rgba('blue', 0.28)); g2.addColorStop(1, rgba('blue', 0));
-        c.fillStyle = g2; c.beginPath(); c.moveTo(x + w * 0.08, y + h * 0.4); c.lineTo(x + w * 0.92, y + h * 0.4); c.lineTo(x + w * 1.05, y + h * 1.5); c.lineTo(x - w * 0.05, y + h * 1.5); c.closePath(); c.fill();   // its light on the floor
-        shadow(true); box(x + w * 0.04, y, w * 0.92, h * 0.42, 2.5, '#1c1c1e'); shadow(false);      // the screen (thin, seen from above)
-        line(x + w * 0.08, y + h * 0.36, x + w * 0.92, y + h * 0.36, rgba('blue', 0.95), 1.5);
-        break; }
-      case 'lamp': {
-        const g = c.createRadialGradient(0, 0, 0, 0, 0, m * 1.1); g.addColorStop(0, rgba('yellow', 0.35)); g.addColorStop(1, rgba('yellow', 0));
-        c.fillStyle = g; c.beginPath(); c.arc(0, 0, m * 1.1, 0, TAU); c.fill();
-        shadow(true); dot(0, 0, m * 0.42, tone('yellow', 0.35)); shadow(false);
-        c.beginPath(); c.arc(0, 0, m * 0.42, 0, TAU); c.strokeStyle = tone('yellow', -0.3); c.lineWidth = 1.2; c.stroke(); dot(0, 0, m * 0.1, tone('yellow', -0.4));
-        break; }
+      case 'tv': box(x0 + w * 0.05, y0, w * 0.9, h * 0.24, 2, HI); box(x0, y0 + h * 0.24 + g, w, h * 0.76 - g, 3, LO); break;   // the thin screen, the low stand
+      case 'lamp': { const G = c.createRadialGradient(0, 0, 0, 0, 0, w * 0.9); G.addColorStop(0, A(0.22)); G.addColorStop(1, 'rgba(255,255,255,0)');
+        c.fillStyle = G; c.beginPath(); c.arc(0, 0, w * 0.9, 0, TAU); c.fill(); dot(0, 0, w * 0.2, TOP); break; }
       case 'plant': {
-        shadow(true); dot(0, 0, m * 0.27, WOOD.frame); shadow(false); dot(0, 0, m * 0.22, tone('orange', -0.75));   // pot with soil
-        for (let i = 0; i < 7; i++) { c.save(); c.rotate(i * TAU / 7 + 0.3); c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(m * 0.18, -m * 0.25, 0, -m * 0.5); c.quadraticCurveTo(-m * 0.18, -m * 0.25, 0, 0);
-          c.fillStyle = i % 2 ? tone('green', -0.2) : tone('green', 0.1); c.fill(); line(0, -m * 0.05, 0, -m * 0.42, tone('green', -0.55), 0.8); c.restore(); }
+        for (let i = 0; i < 7; i++) { c.save(); c.rotate((i * 360 / 7 + 10) * Math.PI / 180); c.beginPath(); c.ellipse(0, -m * 0.31, m * 0.1, m * 0.18, 0, 0, TAU); c.fillStyle = A(0.11); c.fill(); c.restore(); }
+        dot(0, 0, m * 0.11, LO); break; }
+      case 'bathtub': { const ix = x0 + w * 0.12, iy = y0 + h * 0.06, iw = w * 0.76, ih = h * 0.88;
+        c.beginPath(); rrSub(c, x0, y0, w, h, m * 0.3); rrSub(c, ix, iy, iw, ih, m * 0.26); c.fillStyle = HI; c.fill('evenodd');   // the rim
+        box(ix, iy, iw, ih, m * 0.26, LO); box(-w * 0.08, y0 + 1.5, w * 0.16, h * 0.025, 1, TOP); dot(0, y0 + h * 0.86, m * 0.045, TOP); break; }
+      case 'toilet':
+        box(x0, y0, w, h * 0.27, 3, HI);
+        c.beginPath(); oval(0, y0 + h * 0.65, w * 0.44, h * 0.33); oval(0, y0 + h * 0.67, w * 0.27, h * 0.22); c.fillStyle = MID; c.fill('evenodd');
+        c.beginPath(); oval(0, y0 + h * 0.67, w * 0.27, h * 0.22); c.fillStyle = LO; c.fill(); break;
+      case 'stove':
+        box(x0, y0, w, h, 3, MID);
+        [[-1, -1, 0.15], [1, -1, 0.12], [-1, 1, 0.12], [1, 1, 0.15]].forEach(([a, b, r]) => { const cx = a * w * 0.22, cy = b * h * 0.2 - h * 0.06;
+          c.beginPath(); oval(cx, cy, m * r, m * r); oval(cx, cy, m * r * 0.55, m * r * 0.55); c.fillStyle = TOP; c.fill('evenodd'); });
+        [-0.3, -0.1, 0.1, 0.3].forEach((k) => dot(k * w, y0 + h * 0.88, 1.4, TOP)); break;
+      case 'fridge': box(x0, y0, w, h * 0.78, 4, HI); box(x0, y0 + h * 0.78 + g, w, h * 0.22 - g, 3, MID); box(x0 + w * 0.2, y0 + h * 0.88, w * 0.6, 2.4, 1.2, TOP); break;
+      case 'door': {   // the opening is the bottom edge of its box (on the wall), hinged on the left; the floor it sweeps is a soft quarter disc
+        c.beginPath(); c.moveTo(x0, y1); c.lineTo(x0, y1 - w); c.arc(x0, y1, w, -Math.PI / 2, 0); c.closePath(); c.fillStyle = LO; c.fill();
+        box(x0 - 3, y1 - 3, 5, 6, 1, MID); box(x1 - 2, y1 - 3, 5, 6, 1, MID); box(x0 - 1.5, y1 - w, 3.5, w, 1.5, HI); break; }
+      case 'curtain': { const pw = w * 0.24, k = 4, kw = (pw - (k - 1) * 1.2) / k;   // the window, the curtains pleated at both ends
+        box(x0, -2, w, 4, 1, MID);
+        for (let i = 0; i < k; i++) { box(x0 + i * (kw + 1.2), y0, kw, h, kw / 2, HI); box(x1 - pw + i * (kw + 1.2), y0, kw, h, kw / 2, HI); }
         break; }
-      case 'bathtub': {
-        shadow(true); box(x, y, w, h, m * 0.3, CERAMIC.out); shadow(false);
-        box(x + w * 0.12, y + h * 0.07, w * 0.76, h * 0.86, m * 0.28, CERAMIC.in); box(x + w * 0.12, y + h * 0.07, w * 0.76, h * 0.86, m * 0.28, rgba('blue', 0.18));
-        dot(0, y + h * 0.82, m * 0.05, CERAMIC.line); box(-w * 0.08, y + 1, w * 0.16, h * 0.04, 1, CERAMIC.line);
-        break; }
-      case 'toilet': {
-        shadow(true); box(x, y, w, h * 0.3, 3, CERAMIC.out); c.beginPath(); c.ellipse(0, y + h * 0.63, w * 0.44, h * 0.36, 0, 0, TAU); c.fillStyle = CERAMIC.out; c.fill(); shadow(false);
-        c.beginPath(); c.ellipse(0, y + h * 0.65, w * 0.3, h * 0.26, 0, 0, TAU); c.fillStyle = CERAMIC.in; c.fill();
-        break; }
-      case 'stove': {
-        shadow(true); box(x, y, w, h, 3, '#3a3a3c'); shadow(false);
-        [[-1, -1, 0.15], [1, -1, 0.12], [-1, 1, 0.12], [1, 1, 0.15]].forEach(([a, b, r]) => { c.beginPath(); c.arc(a * w * 0.22, b * h * 0.2 - h * 0.04, m * r, 0, TAU); c.strokeStyle = rgba('red', 0.85); c.lineWidth = 1.6; c.stroke(); });
-        [-0.3, -0.1, 0.1, 0.3].forEach((k) => dot(k * w, y + h * 0.88, 1.3, '#8e8e93'));
-        break; }
-      case 'fridge': {
-        shadow(true); box(x, y, w, h, 4, CERAMIC.out); shadow(false); box(x + 1.5, y + 1.5, w - 3, h - 3, 3, '#e5e5ea');
-        line(x + 2, y + h * 0.25, x + w - 2, y + h * 0.25, CERAMIC.line, 1); box(x + w * 0.2, y + h * 0.82, w * 0.6, 2.4, 1.2, CERAMIC.line);   // door edge, handle
-        break; }
-      case 'door': {   // the opening is the bottom edge of its box (on the wall); the leaf stands open from the left hinge
-        const hx = x, hy = y + h;
-        c.beginPath(); c.moveTo(hx, hy); c.arc(hx, hy, w, -Math.PI / 2, 0); c.closePath(); c.fillStyle = 'rgba(235,235,245,.08)'; c.fill();
-        c.setLineDash([3, 3]); c.beginPath(); c.arc(hx, hy, w, -Math.PI / 2, 0); c.strokeStyle = 'rgba(235,235,245,.55)'; c.lineWidth = 1; c.stroke(); c.setLineDash([]);
-        box(x - 3, hy - 3, 5, 6, 1, '#8e8e93'); box(x + w - 2, hy - 3, 5, 6, 1, '#8e8e93');         // the frame on both sides
-        shadow(true); box(hx - 1.5, y, 3.5, h, 1.5, '#d1d1d6'); shadow(false);                      // the door leaf, open
-        break; }
-      case 'curtain': {
-        box(x, -2, w, 4, 1, 'rgba(100,210,255,.55)'); line(x, -2, x + w, -2, '#d1d1d6', 1); line(x, 2, x + w, 2, '#d1d1d6', 1);   // the window
-        [[x, 1], [x + w, -1]].forEach(([sx, dir]) => { c.beginPath(); c.moveTo(sx, -h / 2);
-          for (let i = 0; i <= 8; i++) c.lineTo(sx + dir * (w * 0.24 * i / 8), -h / 2 + (i % 2 ? h : h * 0.6));
-          c.lineTo(sx, h / 2); c.closePath(); c.fillStyle = '#8e8e93'; c.fill(); });
-        break; }
-      default: box(x, y, w, h, 4, '#8e8e93');
+      default: box(x0, y0, w, h, 4, MID);
     }
-    shadow(false);
-    if (sel) { c.setLineDash([4, 3]); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 1.5; rr(c, x - 4, y - 4, w + 8, h + 8, 6); c.stroke(); c.setLineDash([]); }
+    if (sel) { c.setLineDash([4, 3]); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 1.5; rr(c, x0 - 4, y0 - 4, w + 8, h + 8, 6); c.stroke(); c.setLineDash([]); }
+  }
+  // the grid: the same tiny + every 0.5 m — a hairline whose arms fade to nothing at the tips. Drawn once into a
+  // canvas of its own and reused every frame.
+  let gridCache = null;
+  function crossGrid(W, H, dpr, xs, ys) {
+    const key = [W, H, dpr, xs.join(','), ys.join(',')].join('|');
+    if (gridCache && gridCache.key === key) return gridCache.cv;
+    const cv = document.createElement('canvas'); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const c = cv.getContext('2d'), a = 9, t = 0.6, ink = 'rgba(255,255,255,.07)', none = 'rgba(255,255,255,0)';
+    const gh = c.createLinearGradient(-a, 0, a, 0), gv = c.createLinearGradient(0, -a, 0, a);
+    [gh, gv].forEach((G) => { G.addColorStop(0, none); G.addColorStop(0.5, ink); G.addColorStop(1, none); });
+    xs.forEach((x) => ys.forEach((y) => { c.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr); c.fillStyle = gh; c.fillRect(-a, -t / 2, 2 * a, t); c.fillStyle = gv; c.fillRect(-t / 2, -a, t, 2 * a); }));
+    gridCache = { key, cv };
+    return cv;
   }
   // a sticker's box in px for a model (rot = quarter turns, s = size factor)
   function stickerBox(m, s, px) {
@@ -9978,7 +9963,7 @@ const RoomMap = (() => {
   }
 
   /* ---------- the whole room ---------- */
-  // o: { t, r0, r1 (rows shown), sel: { zone, sticker }, draft, people, occ: { zoneIndex: count }, distance, glow, off, noNames, edit, noScale }
+  // o: { t, r0, r1 (rows shown), sel: { zone, sticker }, focus (zone index), draft, people, occ: { zoneIndex: count }, distance, glow, off, noNames, edit, noScale, wave (0–1) }
   function draw(cv, m, o = {}) {
     const W = cv.clientWidth; if (!W) return null;
     const r0 = o.r0 || 0, r1 = o.r1 || m.rows, px = W / m.cols, H = Math.round((r1 - r0) * px);
@@ -9988,21 +9973,25 @@ const RoomMap = (() => {
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
     const t = o.t || 0, Y = (y) => (y - r0) * px, X = (x) => x * px, M = 1 / m.cell * px;   // M = px per metre
     const [sx, sy] = sensorAt(m), SX = X(sx), SY = Y(sy), ceil = m.mount === 'ceiling';
-    c.save(); rr(c, 0, 0, W, H, 14); c.clip();
-    // 1 · the floor
-    // the floor = the cards' own see-through fill (fills/tertiary), so the map sits in the page like the cards under it
-    // (user 2026-12-09: a solid grey box didn't belong on the page)
-    c.fillStyle = FLOOR(); c.fillRect(0, 0, W, H);
+    c.save(); rr(c, 0, 0, W, H, 16); c.clip();
+    // 1 · no floor (Crosshair): the page's own background shows through; one position for everything on the grid, so a
+    //     zone's corner lands exactly on the + under it (user 2026-12-10: “zones are drawn on the grid”)
+    const snap = (v) => (Math.round(v * dpr) + 0.5) / dpr, GX = (i) => snap(X(i)), GY = (j) => snap(Y(j)), hair = 1 / dpr;
+    // the radar wave: a gradient band from the sensor, 0 % behind, app blue at the front — barely there
+    if (o.wave != null && o.wave >= 0 && o.wave < 1) {
+      const k = o.wave, e = k * (1.35 - 0.35 * k), fade = Math.min(1, k / 0.08) * Math.min(1, (1 - k) / 0.3);
+      const R = Math.max(Math.hypot(SX, SY), Math.hypot(W - SX, SY), Math.hypot(SX, H - SY), Math.hypot(W - SX, H - SY)), r = Math.max(0.1, e * R);
+      const G = c.createRadialGradient(SX, SY, 0, SX, SY, r); G.addColorStop(0, rgba('blue', 0)); G.addColorStop(Math.max(0, 1 - 80 / r), rgba('blue', 0)); G.addColorStop(1, rgba('blue', 0.035 * fade));
+      c.fillStyle = G; c.beginPath(); c.arc(SX, SY, r, 0, TAU); c.fill();
+    }
     // 2 · what the sensor sees: one smooth shape (no stair-steps); everything else a little darker
     const view = () => { c.beginPath(); if (ceil) c.arc(SX, SY, 2 * M, 0, TAU); else { const v = VIEW[m.mount] || VIEW.wall; c.moveTo(SX, SY); c.arc(SX, SY, 8 * M, v[0] * Math.PI / 180, v[1] * Math.PI / 180); c.closePath(); } };
     // user 2026-12-09: the grey “not seen” corners only confused — the room stays clean; a zone outside the view gets a note instead.
     // Only a ceiling sensor (falls) shows its 2 m circle: a fall outside it is not noticed.
     if (o.blind) { c.save(); c.beginPath(); c.rect(0, 0, W, H); view(); c.fillStyle = 'rgba(0,0,0,.42)'; c.fill('evenodd'); c.restore(); }
-    // 3 · the grid: a line every 0.5 m (user 2026-12-09: the 1 m squares looked too big), every metre a little brighter.
-    // Each line is exactly one device pixel on the pixel grid, so it stays sharp (no blurry 2-px lines).
-    const hair = 1 / dpr, snap = (v) => (Math.round(v * dpr) + 0.5) / dpr, step = 1 / m.cell;
-    for (let i = 1; i < m.cols; i++) { c.fillStyle = i % step === 0 ? 'rgba(255,255,255,.11)' : 'rgba(255,255,255,.05)'; c.fillRect(snap(X(i)) - hair / 2, 0, hair, H); }
-    for (let j = Math.ceil(r0) + 1; j < r1; j++) { c.fillStyle = j % step === 0 ? 'rgba(255,255,255,.11)' : 'rgba(255,255,255,.05)'; c.fillRect(0, snap(Y(j)) - hair / 2, W, hair); }
+    // 3 · the grid: a tiny + on every 0.5 m crossing
+    const xs = [], ys = []; for (let i = 1; i < m.cols; i++) xs.push(GX(i)); for (let j = Math.ceil(r0) + 1; j < r1; j++) ys.push(GY(j));
+    c.drawImage(crossGrid(W, H, dpr, xs, ys), 0, 0, W, H);
     // 4 · the edge of what it sees: dashed blue, with words
     if (o.blind || ceil) {
       c.save(); c.setLineDash([5, 4]); c.strokeStyle = rgba('blue', 0.6); c.lineWidth = 1.25; c.beginPath();
@@ -10010,29 +9999,44 @@ const RoomMap = (() => {
       c.stroke(); c.restore();
       if (ceil && o.labels !== false) { c.font = FONT(600, 10); c.textBaseline = 'middle'; c.fillStyle = rgba('blue', 0.9); const tx = 'Falls are seen inside', tw = c.measureText(tx).width; c.fillText(tx, SX - tw / 2, Math.min(H - 10, SY + 2 * M + 10)); }
     }
-    // 5 · zones
-    const ZK = { door: 'green', noise: 'gray', nofall: 'orange' };
+    // 5 · zones: a soft tint of their squares and an L on each corner of the outline — no edge.
+    //     Editing one zone (o.focus): it gets a white edge, the others step back.
+    const ZK = { door: 'green', noise: 'gray', nofall: 'orange' }, CL = 7;
     (m.zones || []).forEach((z, zi) => {
       if (!z.cells.length) return;
       const kind = z.kind || 'zone', col = ZK[kind] || z.color || 'blue', set = new Set(z.cells), on = !!(o.occ && o.occ[zi]), selz = o.sel && o.sel.zone === zi;
-      c.fillStyle = kind === 'edge' ? 'rgba(0,0,0,.5)' : rgba(col, kind === 'zone' ? (on ? 0.36 : 0.2) : 0.14);
-      z.cells.forEach((k) => { const [a, b] = parse(k); if (b - 1 >= r1 || b <= r0) return; c.fillRect(X(a - 1), Y(b - 1), px, px); });
-      c.strokeStyle = selz ? '#fff' : kind === 'edge' ? 'rgba(255,255,255,.16)' : rgba(col, kind === 'zone' ? (on ? 1 : 0.75) : 0.75);
-      c.lineWidth = selz ? 2 : 1.4; if (kind !== 'zone' && !selz) c.setLineDash([4, 3]);
-      c.beginPath();
-      z.cells.forEach((k) => {
-        const [a, b] = parse(k), x0 = X(a - 1), y0 = Y(b - 1);
-        if (!set.has(cellKey(a, b - 1))) { c.moveTo(x0, y0); c.lineTo(x0 + px, y0); }
-        if (!set.has(cellKey(a, b + 1))) { c.moveTo(x0, y0 + px); c.lineTo(x0 + px, y0 + px); }
-        if (!set.has(cellKey(a - 1, b))) { c.moveTo(x0, y0); c.lineTo(x0, y0 + px); }
-        if (!set.has(cellKey(a + 1, b))) { c.moveTo(x0 + px, y0); c.lineTo(x0 + px, y0 + px); }
-      });
-      c.stroke(); c.setLineDash([]);
+      c.globalAlpha = o.focus != null && o.focus !== zi ? 0.4 : 1;
+      c.fillStyle = kind === 'edge' ? 'rgba(0,0,0,.4)' : rgba(col, kind === 'zone' ? (on ? 0.16 : selz ? 0.2 : o.edit ? 0.1 : 0.05) : selz ? 0.14 : 0.06);
+      z.cells.forEach((k) => { const [a, b] = parse(k); if (b - 1 >= r1 || b <= r0) return; const x0 = GX(a - 1), y0 = GY(b - 1); c.fillRect(x0, y0, GX(a) - x0, GY(b) - y0); });
+      if (selz) {   // the zone being changed: its whole outline in white
+        c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath();
+        z.cells.forEach((k) => { const [a, b] = parse(k), x0 = GX(a - 1), y0 = GY(b - 1), x1 = GX(a), y1 = GY(b);
+          if (!set.has(cellKey(a, b - 1))) { c.moveTo(x0, y0); c.lineTo(x1, y0); }
+          if (!set.has(cellKey(a, b + 1))) { c.moveTo(x0, y1); c.lineTo(x1, y1); }
+          if (!set.has(cellKey(a - 1, b))) { c.moveTo(x0, y0); c.lineTo(x0, y1); }
+          if (!set.has(cellKey(a + 1, b))) { c.moveTo(x1, y0); c.lineTo(x1, y1); } });
+        c.stroke();
+      } else if (kind !== 'edge') {   // where the outline turns, a short L along both edges
+        const V = new Map(), add = (x, y, dx, dy) => { const key = x + ',' + y; if (!V.has(key)) V.set(key, []); V.get(key).push([dx, dy]); };
+        z.cells.forEach((k) => { const [a, b] = parse(k), x = a - 1, y = b - 1;
+          if (!set.has(cellKey(a, b - 1))) { add(x, y, 1, 0); add(x + 1, y, -1, 0); }
+          if (!set.has(cellKey(a, b + 1))) { add(x, y + 1, 1, 0); add(x + 1, y + 1, -1, 0); }
+          if (!set.has(cellKey(a - 1, b))) { add(x, y, 0, 1); add(x, y + 1, 0, -1); }
+          if (!set.has(cellKey(a + 1, b))) { add(x + 1, y, 0, 1); add(x + 1, y + 1, 0, -1); } });
+        c.strokeStyle = rgba(col, on ? 0.5 : 0.25); c.lineWidth = 1.5; c.lineCap = 'square'; c.beginPath();
+        V.forEach((dirs, key) => {
+          if (!dirs.some(([dx, dy]) => dirs.some(([ex, ey]) => dx * ex + dy * ey === 0))) return;   // a straight run, not a corner
+          const [x, y] = key.split(',').map(Number), vx = GX(x), vy = GY(y);
+          dirs.forEach(([dx, dy]) => { c.moveTo(vx, vy); c.lineTo(vx + dx * CL, vy + dy * CL); });
+        });
+        c.stroke(); c.lineCap = 'butt';
+      }
+      c.globalAlpha = 1;
     });
     // 6 · furniture
     (m.stickers || []).forEach((s) => {
       const b = stickerBox(m, s, px);
-      c.save(); c.translate(b.cx, b.cy - r0 * px); c.rotate((s.rot || 0) * Math.PI / 2); sticker(c, s.kind, b.w, b.h, false); c.restore();
+      c.save(); c.globalAlpha = o.focus != null ? 0.6 : 1; c.translate(b.cx, b.cy - r0 * px); c.rotate((s.rot || 0) * Math.PI / 2); sticker(c, s.kind, b.w, b.h, false); c.restore();
     });
     // the rectangle while drawing a new zone
     if (o.draft) { const d = o.draft, x0 = X(Math.min(d.c0, d.c1)), y0 = Y(Math.min(d.r0, d.r1)), w = (Math.abs(d.c1 - d.c0) + 1) * px, h = (Math.abs(d.r1 - d.r0) + 1) * px;
@@ -10042,19 +10046,19 @@ const RoomMap = (() => {
     if (o.distance != null) { const R = o.distance * M; c.strokeStyle = rgba('blue', 0.4); c.lineWidth = Math.max(10, 0.5 * M); const v = VIEW[m.mount] || VIEW.wall;
       c.beginPath(); c.arc(SX, SY, R, v[0] * Math.PI / 180, v[1] * Math.PI / 180); c.stroke(); }
     if (o.glow) { c.save(); view(); c.clip(); const g = c.createRadialGradient(SX, SY, 0, SX, SY, ceil ? 2 * M : 8 * M); g.addColorStop(0, rgba('blue', 0.3 * o.glow)); g.addColorStop(1, rgba('blue', 0.04 * o.glow)); c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore(); }
-    // 8 · zone names (after the furniture so they stay readable)
+    // 8 · zone names, in plain text 8 px in from the zone's top-left corner (after the furniture so they stay readable)
     if (!o.noNames) (m.zones || []).forEach((z, zi) => {
-      if (!z.cells.length) return;
-      const pts = z.cells.map(parse), a0 = Math.min(...pts.map((p) => p[0])), b0 = Math.min(...pts.map((p) => p[1]));
+      if (!z.cells.length || !z.name) return;
+      const pts = z.cells.map(parse), b0 = Math.min(...pts.map((p) => p[1])), a0 = Math.min(...pts.filter((p) => p[1] === b0).map((p) => p[0]));
       if (b0 - 1 >= r1) return;
-      const kind = z.kind || 'zone', n = o.occ && o.occ[zi];
-      pill(c, X(a0 - 1) + 4, Math.max(4, Y(b0 - 1) + 4), n ? `${z.name} · ${n}` : z.name, ZK[kind] || z.color || 'blue', !!n, W - 4);
+      const kind = z.kind || 'zone', n = o.occ && o.occ[zi], dim = o.focus != null && o.focus !== zi ? 0.4 : 1;
+      c.font = FONT(600, 12); c.textBaseline = 'alphabetic';
+      c.fillStyle = `rgba(255,255,255,${((n || (o.sel && o.sel.zone === zi) ? 1 : kind === 'zone' ? 0.64 : 0.5) * dim).toFixed(2)})`;
+      c.fillText(n > 1 ? `${z.name} · ${n}` : z.name, GX(a0 - 1) + 8, Math.max(16, GY(b0 - 1) + 18), Math.max(20, W - GX(a0 - 1) - 12));
     });
     // 9 · people
     (o.people || []).forEach((p) => {
-      if (p.a < 0.02) return; const x = X(p.x), y = Y(p.y), br = p.still ? (1 - Math.cos(t * TAU / 4.5)) / 2 : 0;
-      const hr = 20 + 6 * br, g = c.createRadialGradient(x, y, 0, x, y, hr); g.addColorStop(0, rgba(p.fall ? 'red' : 'blue', 0.4 * p.a)); g.addColorStop(1, rgba('blue', 0));
-      c.fillStyle = g; c.beginPath(); c.arc(x, y, hr, 0, TAU); c.fill();
+      if (p.a < 0.02) return; const x = X(p.x), y = Y(p.y);
       // a person = a blue disc with a white person in it (user 2026-12-09: “a user icon, not a dot”); red when they fell
       const R = 11;
       c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 5; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fillStyle = `rgba(255,255,255,${0.97 * p.a})`; c.fill(); c.shadowColor = 'transparent'; c.shadowBlur = 0;
@@ -10067,11 +10071,10 @@ const RoomMap = (() => {
     // 10 · the sensor: a white pill on the wall (in a corner turned 45°, on the ceiling round), a slow pulse, its name
     if (!o.noSensor) {
       const ang = m.mount === 'left' ? -Math.PI / 4 : m.mount === 'right' ? Math.PI / 4 : 0, px0 = Math.min(W - 12, Math.max(12, SX)), py0 = ceil ? SY : Math.max(7, SY + 7);
-      if (!o.off) for (let i = 0; i < 2; i++) { const e = ((t / 3 + i / 2) % 1), R = 8 + e * 30; c.strokeStyle = rgba('blue', 0.4 * (1 - e)); c.lineWidth = 1.5; c.beginPath(); c.arc(px0, py0, R, 0, TAU); c.stroke(); }
       c.save(); c.translate(px0, py0); c.rotate(ang);
       c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 4; c.fillStyle = o.off ? 'rgba(255,255,255,.4)' : '#fff'; rr(c, ceil ? -9 : -12, ceil ? -9 : -4.5, ceil ? 18 : 24, ceil ? 18 : 9, ceil ? 9 : 4.5); c.fill(); c.shadowColor = 'transparent'; c.shadowBlur = 0;
       c.fillStyle = rgba('blue', o.off ? 0.3 : 1); c.beginPath(); c.arc(0, 0, 2, 0, TAU); c.fill(); c.restore();
-      if (o.labels !== false) {
+      if (o.edit && o.labels !== false) {
         c.font = FONT(600, 10); c.textBaseline = 'middle'; c.fillStyle = 'rgba(255,255,255,.6)';
         const lx = m.mount === 'right' ? px0 - 52 : m.mount === 'left' ? px0 + 14 : px0 + 18, ly = ceil ? py0 - 20 : py0 + (m.mount === 'wall' ? 0 : 10);
         c.fillText('Sensor', ceil ? px0 - c.measureText('Sensor').width / 2 : m.mount === 'right' ? lx + 8 : lx, ly);
@@ -10094,7 +10097,7 @@ const RoomMap = (() => {
       });
     }
     // 11 · the scale: “1 m” — so a square has a size
-    if (!o.noScale) {
+    if (o.edit && !o.noScale) {
       const L = M, bx = W - 14 - L, by = H - 14;
       c.font = FONT(600, 10); const tw = c.measureText('1 m').width;
       rr(c, bx - tw - 16, by - 11, L + tw + 24, 20, 10); c.fillStyle = 'rgba(28,28,30,.82)'; c.fill();
@@ -10102,8 +10105,8 @@ const RoomMap = (() => {
       c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx, by - 4); c.lineTo(bx, by + 3); c.lineTo(bx + L, by + 3); c.lineTo(bx + L, by - 4); c.stroke();
     }
     c.restore();
-    c.strokeStyle = 'rgba(255,255,255,.14)'; c.lineWidth = hair; rr(c, hair / 2, hair / 2, W - hair, H - hair, 14); c.stroke();   // the room's edge: one device pixel too
-    if (o.off) { c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, 0, 0, W, H, 14); c.fill(); }
+    c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = hair; rr(c, hair / 2, hair / 2, W - hair, H - hair, 16); c.stroke();   // the room's edge: a hairline wall
+    if (o.off) { c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, 0, 0, W, H, 16); c.fill(); }
     return { px, r0, W, H };
   }
 
@@ -10234,7 +10237,7 @@ Devices.presence = (() => {
   const GROUPS = ['Device page', 'Zones & areas', 'Detection', 'Sensor', 'Notifications', 'Log'];
   const PRESETS = [
     { id: 'fp2', name: 'Aqara presence sensor FP2', model: 'PS-S02D', manufacturer: 'Aqara', people: 5, tpl: 'living',
-      feats: ['presence', 'people', 'motionState', 'zones', 'areas', 'roomSize', 'light', 'mount', 'detectMode', 'presSens', 'approach', 'fallSens', 'fallDelay', 'bedHeight', 'aiPerson', 'flip', 'learn', 'clearAll', 'notify', 'fallAlert', 'indicatorNight', 'identify', 'history'] },
+      feats: ['presence', 'people', 'motionState', 'zones', 'areas', 'roomSize', 'light', 'mount', 'detectMode', 'presSens', 'approach', 'fallSens', 'fallDelay', 'bedHeight', 'aiPerson', 'learn', 'clearAll', 'notify', 'fallAlert', 'indicatorNight', 'identify', 'history'] },
     { id: 'fp1e', name: 'Aqara presence sensor FP1E', model: 'FP1E', manufacturer: 'Aqara', feats: ['presence', 'motionState', 'distance', 'range', 'sensitivity', 'learn', 'notify', 'history', 'identify'] },
     { id: 'fp1', name: 'Aqara presence sensor FP1 (zones)', model: 'RTCZCGQ11LM', manufacturer: 'Aqara', feats: ['presence', 'zones', 'sensitivity', 'learn', 'notify', 'history'] },
     { id: 'zy', name: 'Tuya ceiling radar', model: 'ZY-M100', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'range', 'sensitivity', 'timing', 'learn', 'notify', 'history'] },
@@ -10474,7 +10477,7 @@ Devices.presence = (() => {
   }
   function drawMap(cv, d, t, dt) {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, m = room(d), st = d.st, off = !d.online;
-    const A = ANIM.get(d.id) || (ANIM.set(d.id, { people: new Map(), drawn: false }), ANIM.get(d.id));
+    const A = ANIM.get(d.id) || (ANIM.set(d.id, { people: new Map(), drawn: false, wave: t + 0.4, n: null }), ANIM.get(d.id));
     const shown = off ? [] : st.targets;
     const leaving = !!(st.occ && st.emptyAt);
     shown.forEach((p) => { if (!A.people.has(p.id)) A.people.set(p.id, { x: p.x, y: p.y, a: A.drawn ? 0 : 1, still: 0 }); });
@@ -10490,8 +10493,13 @@ Devices.presence = (() => {
     // zone counts (lit zones show “Sofa · 1”)
     const occ = {}; (d.zones || []).forEach((z, i) => { const c = (st.zs[z.n] || {}).c; if (c && !off && (z.kind || 'zone') === 'zone') occ[i] = c; });
     const dist = !has(d, 'zones') && has(d, 'distance') && st.occ && st.targets[0] ? st.targets[0].y : null;
+    // the radar wave runs ONCE: when the page opens and when someone comes in / walks into a zone (never as a loop)
+    const n = shown.length, zc = Object.values(occ).reduce((q, v) => q + v, 0);
+    if (A.n != null && (n > A.n || zc > A.zc) && !(t - A.wave < 3.8)) A.wave = t;
+    A.n = n; A.zc = zc;
+    const wave = reduce || off ? null : (t - A.wave) / 3.8;
     M().draw(cv, Object.assign({}, m, has(d, 'zones') ? {} : { zones: [], stickers: [] }), {
-      t: reduce ? 0 : t, r1: viewRows(d), occ, off,
+      t: reduce ? 0 : t, r1: viewRows(d), occ, off, wave,
       people: has(d, 'zones') || has(d, 'people') ? people : [],
       distance: dist, glow: !has(d, 'zones') && !has(d, 'distance') && st.occ ? (leaving ? 0.4 : 1) : 0,
     });
@@ -10540,7 +10548,18 @@ Devices.presence = (() => {
     const t0 = new Date(); t0.setHours(0, 0, 0, 0); const day = 86400000, now = Date.now(), pct = (t) => ((Math.max(t0.getTime(), t) - t0.getTime()) / day) * 100;
     const R = ranges.filter(([a, b]) => (b || now) > t0.getTime());
     return `${bare ? '' : `<div class="pad" data-key="${key}" style="margin-top:24px">`}<div class="info-card wide sm-level pr-strip-card"${bare ? ` data-key="${key}"` : ''}><span>${esc(label)} · ${Kit.dur(R.reduce((s, [a, b]) => s + ((b || now) - Math.max(a, t0.getTime())), 0) / 1000)}</span>
-      <div class="ct-strip"><div class="bar">${R.map(([a, b]) => `<i style="left:${pct(a).toFixed(2)}%;width:max(3px,${(pct(b || now) - pct(a)).toFixed(2)}%)"></i>`).join('')}<b style="left:${pct(now).toFixed(2)}%"></b></div><div class="axis"><span>0:00</span><span>12:00</span><span>24:00</span></div></div></div>${bare ? '' : '</div>'}`;
+      ${dayBar(R)}</div>${bare ? '' : '</div>'}`;
+  }
+  function dayBar(R, legend) {
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0); const day = 86400000, now = Date.now(), pct = (t) => ((Math.max(t0.getTime(), t) - t0.getTime()) / day) * 100;
+    return `<div class="ct-strip"><div class="bar">${R.filter(([a, b]) => (b || now) > t0.getTime()).map(([a, b]) => `<i style="left:${pct(a).toFixed(2)}%;width:max(3px,${(pct(b || now) - pct(a)).toFixed(2)}%)"></i>`).join('')}<b style="left:${pct(now).toFixed(2)}%"></b></div>
+      <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>${legend ? Kit.stripLegend(legend) : ''}</div>`;
+  }
+  // Event History: today's strip on top, like the motion and door sensors (the room, then each zone that had someone)
+  function historyChart(d) {
+    const Z = has(d, 'zones') ? zonesOf(d).filter((z) => ((d.st.zs[z.n] || {}).today || []).length) : [];
+    return UI.group('Today', `<div class="group-pad pr-hist">${dayBar(d.st.today, 'Someone here')}</div>`)
+      + (Z.length ? UI.group('Zones today', `<div class="group-pad pr-hist">${Z.map((z) => `<div class="pr-hist-z"><span><i class="pr-zdot" style="background:${M().rgba(z.color || 'blue', 1)}"></i>${esc(z.name)}</span>${dayBar(d.st.zs[z.n].today)}</div>`).join('')}</div>`) : '');
   }
   function live(d, root) { UI.setNum(root.querySelector('[data-live="sub"]'), subText(d)); }
 
@@ -10551,9 +10570,9 @@ Devices.presence = (() => {
       title: z.name,
       render: () => {
         const s = d.st.zs[z.n] || { c: 0, since: Date.now(), today: [] };
-        return `<div class="info-grid">${[['Now', zoneWord(d, z)], [s.c ? 'For' : 'Empty for', Kit.dur((Date.now() - s.since) / 1000)]].map(([a, b]) => `<div class="info-card"><span>${a}</span><b>${esc(b)}</b></div>`).join('')}${strip('zstrip', 'Someone here today', s.today, true)}</div>`
-          + `<div class="list" style="margin-top:20px"><button class="cell" data-action="pr-zedit" data-n="${z.n}"><span class="cell-main cell-title">Change this zone</span>${icon('chevron-right', 'chev')}</button></div>`;
+        return `<div class="pad info-grid">${[['Now', zoneWord(d, z)], [s.c ? 'For' : 'Empty for', Kit.dur((Date.now() - s.since) / 1000)]].map(([a, b]) => `<div class="info-card"><span>${a}</span><b>${esc(b)}</b></div>`).join('')}${strip('zstrip', 'Someone here today', s.today, true)}</div>`;
       },
+      footer: `<button class="btn btn-secondary btn-block" data-action="pr-zedit" data-n="${z.n}">Edit zone</button>`,
     });
   }
   const openPlaces = (d, from, extra = '') => UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=${from}${extra}`);
@@ -10616,8 +10635,18 @@ Devices.presence = (() => {
   const MODES = [['zones', 'Where people are', 'Who is in which zone · up to 5 people', 'On a wall'], ['fall', 'Falls', 'Tells you at once when someone falls · one person', 'On the ceiling']];
   function modePic(k) {
     const room = '<rect x=".5" y=".5" width="119" height="83" rx="10" class="pr-mp-room"/>';
-    if (k === 'zones') return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}<path d="M60 6 L-4 80 A74 74 0 0 0 124 80 Z" class="pr-mp-view" transform="translate(0 0)"/><circle cx="34" cy="52" r="5" class="pr-mp-p"/><circle cx="70" cy="40" r="5" class="pr-mp-p"/><circle cx="88" cy="64" r="5" class="pr-mp-p"/><rect x="54" y="3" width="12" height="6" rx="3" class="pr-mp-dev"/></svg>`;
-    if (k === 'fall') return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}<circle cx="60" cy="42" r="30" class="pr-mp-view"/><rect x="46" y="52" width="26" height="9" rx="4.5" class="pr-mp-fall"/><circle cx="76" cy="56.5" r="5" class="pr-mp-fall"/><circle cx="60" cy="42" r="6" class="pr-mp-dev"/></svg>`;
+    const me = (x, y, r = 7, cls = 'pr-mp-me') => `<g class="${cls}" transform="translate(${x} ${y})"><circle r="${r}"/><circle class="pr-mp-head" cy="${(-r * 0.24).toFixed(1)}" r="${(r * 0.3).toFixed(1)}"/><path class="pr-mp-head" d="M${(-r * 0.56).toFixed(1)} ${(r * 0.62).toFixed(1)}a${(r * 0.56).toFixed(1)} ${(r * 0.44).toFixed(1)} 0 0 1 ${(r * 1.12).toFixed(1)} 0z"/></g>`;
+    if (k === 'zones') return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}
+      <path d="M60 7 L4 74 A80 80 0 0 0 116 74 Z" class="pr-mp-view"/>
+      <path d="M22 50 H62 a4 4 0 0 1 4 4 V68 H58 V58 H26 V68 H18 V54 a4 4 0 0 1 4 -4Z" class="pr-mp-sofa"/><rect x="27" y="58" width="30" height="9" rx="2" class="pr-mp-seat"/>
+      <rect x="82" y="44" width="20" height="18" rx="4" class="pr-mp-sofa"/>
+      <rect x="36" y="3.5" width="48" height="4" rx="2" class="pr-mp-tv"/><rect x="54" y="9" width="12" height="5" rx="2.5" class="pr-mp-dev"/>
+      ${me(42, 60)}${me(92, 53)}</svg>`;
+    if (k === 'fall') return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}
+      <rect x="1" y="1" width="118" height="5" rx="2" class="pr-mp-wall"/><rect x="1" y="74" width="118" height="9" rx="2" class="pr-mp-wall"/>
+      <path d="M55 12 L26 74 H94 L65 12 Z" class="pr-mp-view"/><rect x="51" y="6" width="18" height="6" rx="3" class="pr-mp-dev"/>
+      <g class="pr-mp-fall"><circle cx="40" cy="67" r="5"/><rect x="45" y="63" width="30" height="8" rx="4"/><rect x="72" y="65" width="14" height="5" rx="2.5"/></g>
+      <g class="pr-mp-alert"><circle cx="90" cy="40" r="8"/><rect x="89" y="35" width="2" height="6" rx="1" class="pr-mp-head"/><circle cx="90" cy="44.2" r="1.2" class="pr-mp-head"/></g></svg>`;
     return '';
   }
   const modeHTML = (cur) => `<div class="pr-mounts pr-modes">${MODES.map(([k, l, s, where]) => `<button class="pr-mount" data-action="pr-mode" data-v="${k}" aria-pressed="${cur === k}">${modePic(k)}<span class="pr-mount-t">${esc(l)}</span><span class="pr-mount-s">${esc(s)}</span><span class="pr-mount-tag">${esc(where)}</span></button>`).join('')}</div>`;
@@ -10653,7 +10682,7 @@ Devices.presence = (() => {
       learn: () => UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=settings&learn=1`),   // its own page with the radar (user 2026-12-09)
       clearAll: () => { Object.assign(d.st, { targets: [], tkey: '', emptyAt: Date.now() - 1 }); d.phys.people = []; Kit.logEv(d, 'cleared'); tick(d); Store.save(); ctx.render(); UI.toast('The map is clear'); },
     });
-    UI.on({ 'pr-zones': () => openPlaces(d, 'settings'), 'pr-setup': () => openPlaces(d, 'settings', d.setupDone ? '&setup=1' : '&guide=1'), 'pr-ignore': () => openIgnore(d, ctx), 'rs-history': () => Kit.historySheet(d, EV, 'When the room was occupied') });
+    UI.on({ 'pr-zones': () => openPlaces(d, 'settings'), 'pr-setup': () => openPlaces(d, 'settings', d.setupDone ? '&setup=1' : '&guide=1'), 'pr-ignore': () => openIgnore(d, ctx), 'rs-history': () => Kit.historySheet(d, EV, 'When the room was occupied', () => historyChart(d)) });
   }
   const about = (d) => [['Room', word(d)], ...(has(d, 'zones') && d.st.zone ? [['Place', d.st.zone]] : [])];
 
@@ -13248,15 +13277,17 @@ if (typeof Store !== 'undefined') Scenarios.start();
 "places.html": function () {
 /* Zones and furniture (presence sensor) — its own pages, like Device Settings (Aqara FP2 study, 2026-12-07/09)
    places.html?id=…                the map + the zones; a bar at the bottom that is always there:
-                                   Ready-made rooms · Furniture · New zone (user 2026-12-09: “Add zone was hidden”)
+                                   Furniture · New zone (user 2026-12-09: “Add zone was hidden”; ready-made rooms gone 2026-12-10)
                                    On the map: drag across empty squares = a new zone, drag furniture = move it, tap = choose
    places.html?id=…&z=4            one zone: name (field + chips), its squares (drag over them), what it is, colour, Remove
-   places.html?id=…&z=4&new=1      a new zone: same page, blue Add at the bottom
+   places.html?id=…&z=4&new=1      a new zone: same page, no name and no squares yet — you draw it; blue Add at the bottom.
+                                   The first time, a sheet says how to draw (OK + “Don't show this again”)
    places.html?id=…&guide=1&step=1 Set up the room (FP2 installation guide): 1 what to watch for · 2 where it is mounted ·
-                                   3 check the direction · 4 the walls · 5 learn the empty room
+                                   3 the room size · 4 learn the empty room. Done goes back where you came from.
+                                   (No “left and right” step: Aqara documents no such setting — 2026-12-10)
    places.html?id=…&setup=1        Set up the room, once done: the five steps with what each is set to — tap one to change
                                    just that step (&one=1 → Done brings you back here), or set up everything again
-   Everything is saved at once (like every settings page); a ready-made room asks first, because it replaces. */
+   Everything is saved at once (like every settings page). */
 (() => {
   UI.mount({ variant: 'elevated' });
   const d = Store.device(UI.param('id'));
@@ -13267,11 +13298,11 @@ if (typeof Store !== 'undefined') Scenarios.start();
   const listUrl = `places.html?id=${encodeURIComponent(d.id)}&from=${from}`;
   const zn = UI.param('z') == null ? null : +UI.param('z');
   const isNew = UI.param('new') === '1';
-  const guide = UI.param('guide') === '1', step = +(UI.param('step') || 1), STEPS_N = 5;
+  const guide = UI.param('guide') === '1', step = +(UI.param('step') || 1), STEPS_N = 4;
   const learnOnly = UI.param('learn') === '1';
   const setupList = UI.param('setup') === '1', one = UI.param('one') === '1';   // the summary, and one step changed from it
   const setupUrl = `${listUrl}&setup=1`;   // Learn the empty room from Settings: its own page with the radar
-  const full = has(d, 'areas');                       // FP2: doors, walls, things that move, furniture, ready-made rooms
+  const full = has(d, 'areas');                       // FP2: doors, walls, things that move, furniture
   const MAX = full ? RM.MAX_ZONES : 10;
   const kinds = () => (full ? ['zone', 'door', 'noise', 'edge'].concat(d.settings.detectMode === 'fall' ? ['nofall'] : []) : ['zone']).map((k) => [k, RM.KINDS[k].name, RM.KINDS[k].short]);
   const KIND_NAME = (k) => RM.KINDS[k].name;
@@ -13313,11 +13344,11 @@ if (typeof Store !== 'undefined') Scenarios.start();
     let h = UI.toolbar({ title: isNew ? 'New zone' : z.name, back: listUrl, plain: true });
     h += `<div style="height:12px"></div>
       <label class="field"><span class="field-label">Zone name</span>
-        <input id="plName" value="${esc(z.name)}" maxlength="24" autocomplete="off">
+        <input id="plName" value="${esc(z.name)}" maxlength="24" autocomplete="off" placeholder="For example, Sofa">
         <button class="field-clear" data-action="pl-clear" aria-label="Clear">${icon('close-circle', 'icon icon-sm')}</button></label>
       ${k === 'zone' || k === 'door' || k === 'nofall' ? `<div class="pad name-chips">${(k === 'door' ? ['Door', 'Hall', 'Balcony', 'Kitchen door'] : k === 'nofall' ? ['Sofa', 'Bed', 'Armchair'] : T.NAMES).map((n) => `<button class="name-chip" data-action="pl-name" data-n="${n}">${n}</button>`).join('')}</div>` : ''}
       <div style="height:32px"></div>${mapHTML()}
-      <div class="list-footer">${unseen(z) ? `Part of ${esc(z.name)} is outside what the sensor sees — people there won’t be noticed. ` : ''}Drag over the squares to add them to ${esc(z.name)} or take them away.</div>`;
+      <div class="list-footer">${unseen(z) ? `Part of ${esc(z.name || 'this zone')} is outside what the sensor sees — people there won’t be noticed. ` : ''}${z.cells.length ? `Drag over the squares to add them to ${esc(z.name || 'the zone')} or take them away.` : 'Drag your finger across the squares where it is.'}</div>`;
     if (full) h += `<div class="list" style="margin-top:32px"><button class="cell" data-action="pz-kinds"><span class="cell-main cell-title">What is it</span><span class="cell-value">${esc(KIND_NAME(k))}</span>${icon('chevron-right', 'chev')}</button></div>`;
     if (k === 'zone') h += `<div class="list-header" style="margin-top:32px">Colour</div><div class="list"><div class="swatches pr-swatches">${RM.ZONE_COLORS.map((c) => `<button class="swatch" style="background:${RM.rgba(c, 1)}" aria-pressed="${(z.color || 'blue') === c}" aria-label="${c}" data-action="pz-color" data-c="${c}"></button>`).join('')}</div></div>`;
     if (!isNew) h += '<div class="pad" style="margin-top:32px"><button class="btn btn-danger btn-block" data-action="pz-del">Remove zone</button></div>';
@@ -13328,11 +13359,10 @@ if (typeof Store !== 'undefined') Scenarios.start();
   const STEP = {
     1: { title: 'What should it watch for?', sub: 'Each one needs the sensor in a different place' },
     2: { title: 'Where is it mounted?', sub: 'Stand facing the wall with the sensor' },
-    3: { title: 'Check left and right', sub: 'Stand in front of the sensor and walk to your right. Did the dot go the same way?' },
-    4: { title: 'How big is the room?', sub: 'The map becomes your room. Reflections from outside it won’t look like people' },
-    5: { title: 'Learn the empty room', sub: 'Leave the room for half a minute. The sensor learns what moves by itself — a fan, a curtain' },
+    3: { title: 'How big is the room?', sub: 'The map becomes your room. Reflections from outside it won’t look like people' },
+    4: { title: 'Learn the empty room', sub: 'Leave the room for a moment. The sensor learns what moves by itself — a fan, a curtain' },
   };
-  let walk = 0, learnT = 0;
+  let learnT = 0;
   function guidePage() {
     const mode = d.settings.detectMode || 'zones';
     const S0 = step === 2 && mode === 'fall' ? { title: 'Put it on the ceiling', sub: 'In the middle of the room, above where people walk — it looks straight down' } : STEP[step];
@@ -13340,24 +13370,21 @@ if (typeof Store !== 'undefined') Scenarios.start();
     h += `<div class="pr-step">${one ? '' : `<span>Step ${step} of ${STEPS_N}</span>`}<h2>${esc(S0.title)}</h2><p>${esc(S0.sub)}</p></div>`;
     if (step === 1) h += `<div class="pad">${T.modeHTML(mode)}</div>`;
     if (step === 2) h += `<div class="pad">${T.mountHTML(d.settings.mount, T.mountsFor(d))}</div>`;
-    if (step === 3) h += mapHTML();
-    if (step === 4 && d.settings.roomSize) {
+    if (step === 3 && d.settings.roomSize) {
       const R = d.settings.roomSize, row = (n, label, v, lo, hi) => `<div class="cell"><span class="cell-main cell-title">${label}</span>${Kit.stepper('pz-rs', n, `${v} m`, v <= lo, v >= hi)}</div>`;
       h += `<div class="list">${row('w', 'Width', R.w, 2, 8)}${row('d', 'Depth', R.d, 2, 10)}</div><div style="height:24px"></div>${mapHTML()}`;   // the sizes first, the map shows the result
     }
-    if (step === 5) h += learnView();
+    if (step === 4) h += learnView();
     return h + '<div style="height:32px"></div>';
   }
   // Set up the room, once it is done: each step with what it is set to; tap one to change only that step
-  const FLIP = { auto: 'Automatic', off: 'As it is', on: 'Swapped' };
   function setupPage() {
     const mode = d.settings.detectMode || 'zones', R = d.settings.roomSize;
     const rows = [
       [1, 'What it watches for', T.MODES.find((m) => m[0] === mode)[1]],
       [2, 'Where it is mounted', Kit.summary(T.F, d, 'mount')],
-      [3, 'Left and right', FLIP[d.settings.flip] || 'Automatic'],
-      [4, 'Room size', R ? `${R.w} × ${R.d} m` : ''],
-      [5, 'The empty room', d.st.learned ? 'Learnt' : 'Not yet'],
+      [3, 'Room size', R ? `${R.w} × ${R.d} m` : ''],
+      [4, 'The empty room', d.st.learned ? 'Learnt' : 'Not yet'],
     ];
     let h = UI.toolbar({ title: 'Set up the room', back, plain: true });
     h += `<div style="height:12px"></div><div class="list">${rows.map(([n, t, v]) => `<a class="cell" href="${listUrl}&guide=1&step=${n}&one=1&m0=${mode}"><span class="cell-main cell-title">${esc(t)}</span><span class="cell-value">${esc(v)}</span>${icon('chevron-right', 'chev')}</a>`).join('')}</div>
@@ -13365,11 +13392,11 @@ if (typeof Store !== 'undefined') Scenarios.start();
     return h + '<div style="height:32px"></div>';
   }
   // Learn the empty room: a radar that sweeps while it learns, the seconds left in the middle, then a tick
-  const LEARN_S = 30;
+  const LEARN_S = 10;   // Aqara gives no time for it (2026-12-10) — the prototype waits 10 s
   function learnView() {
     const left = d.st.learnUntil ? Math.max(0, Math.ceil((d.st.learnUntil - Date.now()) / 1000)) : null, done = UI.param('learned') === '1';
     const msg = done ? (d.st.learnFound ? 'Found something moving by the window — it is ignored now' : 'Ready — nothing moves by itself here')
-      : left == null ? 'Leave the room and close the door. Nobody should be inside for half a minute.' : 'Learning… keep the room empty';
+      : left == null ? 'Leave the room and close the door. Nobody should be inside while it learns.' : 'Learning… keep the room empty';
     return `<div class="pad"><div class="pr-radar-wrap" data-key="learn"><canvas id="prRadar" data-keep></canvas>${done ? `<div class="pr-radar-v">${icon('radio-on', 'icon pr-ring-ok')}</div>` : ''}</div></div>
       ${done ? '' : `<div class="pr-radar-count" data-key="count"><b data-num>${left == null ? LEARN_S : left}</b> s</div>`}
       <p class="pr-learn-t">${esc(msg)}</p>`;
@@ -13393,18 +13420,17 @@ if (typeof Store !== 'undefined') Scenarios.start();
     else if (guide && one) {
       // one step from the summary: Done goes back to it — but a new mode needs the sensor moved, so then the rest of the steps follow
       const modeChanged = step === 1 && (d.settings.detectMode || 'zones') !== UI.param('m0');
-      cta = step === 3 ? `<div class="pr-two"><button class="btn btn-glass btn-block" data-action="pz-dir" data-v="on">The other way</button><button class="btn btn-primary btn-block" data-action="pz-dir" data-v="off">Same way</button></div>`
-        : step === 5 && !learned ? `<button class="btn btn-primary btn-block" data-action="pz-learn" ${learning ? 'disabled' : ''}>${learning ? 'Learning…' : 'Start learning'}</button>`
+      cta = step === 4 && !learned ? `<button class="btn btn-primary btn-block" data-action="pz-learn" ${learning ? 'disabled' : ''}>${learning ? 'Learning…' : 'Start learning'}</button>`
           : modeChanged ? '<button class="btn btn-primary btn-block" data-action="pz-next">Next</button>' : '<button class="btn btn-primary btn-block" data-action="pz-done1">Done</button>';
     } else if (guide) {
-      cta = step === 3 ? `<div class="pr-two"><button class="btn btn-glass btn-block" data-action="pz-dir" data-v="on">The other way</button><button class="btn btn-primary btn-block" data-action="pz-dir" data-v="off">Same way</button></div>`
-        : step === 5 ? (learned ? '<button class="btn btn-primary btn-block" data-action="pz-finish">Done</button>' : `<button class="btn btn-primary btn-block" data-action="pz-learn" ${learning ? 'disabled' : ''}>${learning ? 'Learning…' : 'Start learning'}</button>`)
+      cta = step === 4 ? (learned ? '<button class="btn btn-primary btn-block" data-action="pz-finish">Done</button>' : `<button class="btn btn-primary btn-block" data-action="pz-learn" ${learning ? 'disabled' : ''}>${learning ? 'Learning…' : 'Start learning'}</button>`)
           : '<button class="btn btn-primary btn-block" data-action="pz-next">Next</button>';
     } else if (z && isNew) cta = `<button class="btn btn-primary btn-block" data-action="pl-addok" ${z.name.trim() && z.cells.length ? '' : 'disabled'}>Add</button>`;
-    else if (!z) cta = `<div class="pr-bar">${full ? `<button data-action="pz-tpls">${icon('menu-room')}<span>Rooms</span></button><button data-action="pz-furn"><canvas data-stk="sofa" data-w="34" data-h="22"></canvas><span>Furniture</span></button>` : ''}<button data-action="pz-new" class="pr-bar-main">${icon('plus')}<span>New zone</span></button></div>`;
+    else if (!z) cta = `<div class="pr-bar">${full ? `<button data-action="pz-furn"><canvas data-stk="sofa" data-w="34" data-h="22"></canvas><span>Furniture</span></button>` : ''}<button data-action="pz-new" class="pr-bar-main">${icon('plus')}<span>New zone</span></button></div>`;
     if (cta) { UI.screen.classList.add('with-footer'); if (!f) { f = document.createElement('div'); f.className = 'footer-cta'; UI.phone.appendChild(f); } f.classList.toggle('pr-barwrap', !guide && !z && !learnOnly); UI.patch(f, cta); }
     else if (f) { f.remove(); UI.screen.classList.remove('with-footer'); }
     bindCanvas(); drawMinis(); draw(); if (!rr) rr = requestAnimationFrame(radar);
+    if (z && isNew && !Store.state.zoneTipsOff && !tipShown) { tipShown = true; setTimeout(zoneTips, 250); }
   }
   // the radar: rings, a sweep that turns while it learns, little echoes that light up as it passes and fade
   let rr = 0;
@@ -13412,7 +13438,8 @@ if (typeof Store !== 'undefined') Scenarios.start();
   function radar(nowMs) {
     rr = 0; const cv = document.getElementById('prRadar'); if (!cv) return;
     const W = cv.clientWidth, dpr = window.devicePixelRatio || 1; if (!W) { rr = requestAnimationFrame(radar); return; }
-    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(W * dpr); cv.style.height = W + 'px'; }
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(W * dpr); }
+    if (cv.style.height !== W + 'px') cv.style.height = W + 'px';
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, W);
     const t = nowMs / 1000, cx = W / 2, cy = W / 2, R = W / 2 - 4, run = !!d.st.learnUntil, done = UI.param('learned') === '1', reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const blue = (a) => `rgba(10,132,255,${a})`;
@@ -13437,13 +13464,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
   function draw() {
     const cv = document.getElementById('prMap'); if (!cv) return;
     const z = zone(), m = model(), zi = z ? d.zones.indexOf(z) : null, now = performance.now() / 1000;
-    let people = [];
-    if (guide && step === 3) {   // the direction check: someone walks from the middle to their right (or left, if the map is mirrored)
-      const e = ((now - walk) % 4) / 4, dir = d.settings.flip === 'on' ? -1 : 1, [sx] = RM.sensorAt(m);
-      people = [{ x: sx + dir * Math.min(1, e * 1.4) * 4, y: 6, a: e > 0.9 ? 1 - (e - 0.9) * 10 : 1, still: 0 }];
-    }
-    const shown = guide && step === 3 ? Object.assign({}, m, { zones: [], stickers: [] }) : m;   // the direction check: just the room and the walking dot
-    info = RM.draw(cv, shown, { t: now, sel: { zone: zi, sticker: sel }, draft: rect, people, edit: !guide || step === 4 });
+    info = RM.draw(cv, m, { t: now, sel: { zone: zi, sticker: sel }, focus: z ? zi : null, draft: rect, edit: true });
     if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); });
   }
   function drawMinis() {
@@ -13451,7 +13472,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
       const k = cv.dataset.stk, S = RM.STICKERS[k], W = +(cv.dataset.w || 64), H = +(cv.dataset.h || 46), dpr = window.devicePixelRatio || 1;
       cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
       const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, W / 2 * dpr, H / 2 * dpr);
-      const sc = Math.min((W - 8) / S[1], (H - 8) / S[2], 40); RM.sticker(c, k, S[1] * sc, S[2] * sc, false);
+      const sc = Math.min((W - 8) / S[1], (H - 8) / S[2], 40); RM.sticker(c, k, S[1] * sc, S[2] * sc, false, 2.6);   // brighter on a list background
     });
   }
   const pt = (e, cv) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -13508,40 +13529,31 @@ if (typeof Store !== 'undefined') Scenarios.start();
     if (G.paint === 'add' && !z.cells.includes(k)) z.cells.push(k);
     if (G.paint === 'erase' && z.cells.length > 1) z.cells = z.cells.filter((c) => c !== k);
   }
-  // a new zone: the squares you drew, or (from the New zone button) 2 × 2 m on free floor the sensor can see
-  function freeBlock() {
-    const m = model(), owned = new Set(d.zones.flatMap((q) => q.cells)), [sx, sy] = RM.sensorAt(m), aim = m.mount === 'ceiling' ? sy : sy + 7;
-    const find = (seen) => {
-      const spots = [];
-      for (let b = 1; b <= m.rows - 3; b++) for (let a = 1; a <= m.cols - 3; a++) {
-        let ok = true; const cells = [];
-        for (let i = 0; i < 4 && ok; i++) for (let j = 0; j < 4 && ok; j++) { const k = RM.cellKey(a + i, b + j); if (owned.has(k) || (seen && !RM.sees(m, a + i - 0.5, b + j - 0.5))) ok = false; cells.push(k); }
-        if (ok) spots.push({ cells, dist: Math.hypot(a + 1.5 - sx, b + 1.5 - aim) });
-      }
-      spots.sort((p, q) => p.dist - q.dist);
-      return spots.length ? spots[0].cells : null;
-    };
-    return find(true) || find(false);   // where the sensor sees first; a ceiling sensor sees only 2 m around it, so then anywhere free
-  }
-  function newZone(kind, cells) {
+  // a new zone: the squares you drew on the list map, or none — you draw it on its page. No name until you give one
+  // (user 2026-12-10: “the title must be empty, don't draw a bed for me”)
+  function newZone(kind, cells = []) {
     if (d.zones.filter((q) => q.cells.length).length >= MAX) { UI.toast(`This sensor keeps up to ${MAX} zones`); render(); return; }
-    cells = cells || freeBlock();
-    if (!cells) { UI.toast('No free space left — draw the zone across the squares'); return; }
-    const used = d.zones.map((q) => q.name.toLowerCase()), n = T.nextN(d);
-    const name = kind === 'zone' ? T.NAMES.find((x) => !used.includes(x.toLowerCase())) || 'Zone' : kind === 'door' ? 'Door' : KIND_NAME(kind);
-    d.zones.push({ n, name, kind, color: kind === 'zone' ? RM.ZONE_COLORS[d.zones.filter((q) => kindOf(q) === 'zone').length % RM.ZONE_COLORS.length] : 'gray', cells, draft: true });
+    const n = T.nextN(d);
+    d.zones.push({ n, name: '', kind, color: kind === 'zone' ? RM.ZONE_COLORS[d.zones.filter((q) => kindOf(q) === 'zone').length % RM.ZONE_COLORS.length] : 'gray', cells, draft: true });
     save(); UI.go(`${listUrl}&z=${n}&new=1`);
+  }
+  // how to draw a zone — the first time only, unless they want it again
+  let tipShown = false, tipOff = false;
+  function zoneTips() {
+    const s2 = UI.sheet({
+      title: 'How to draw a zone', closeBtn: false,
+      render: () => `<div class="list pr-tips">${[
+        ['1', 'Drag your finger across the squares', 'Where the sofa, the bed or the desk is'],
+        ['2', 'Drag over a coloured square to take it away', 'The zone can be any shape'],
+        ['3', 'Give it a name', 'Then you see who is there, and use it in scenarios'],
+      ].map(([n, t, sub]) => `<div class="cell has-icon"><span class="cell-icon"><b class="pr-tipn">${n}</b></span><span class="cell-main"><span class="cell-title" style="display:block">${t}</span><span class="cell-sub" style="display:block">${sub}</span></span></div>`).join('')}</div>
+        <div class="list"><button class="option" role="checkbox" aria-checked="${tipOff}" data-action="pz-tipoff"><span class="option-main"><span class="option-title">Don't show this again</span></span><span class="radio">${icon('radio-on')}</span></button></div>`,
+      footer: '<button class="btn btn-primary btn-block" data-action="pz-tipok">OK</button>',
+    });
+    UI.on({ 'pz-tipoff': () => { tipOff = !tipOff; s2.refresh(); }, 'pz-tipok': () => { if (tipOff) { Store.state.zoneTipsOff = true; Store.save(); } UI.closeSheet(); } });
   }
 
   /* ---------- sheets: ready-made rooms, furniture, a new zone ---------- */
-  function templates() {
-    const ids = Object.keys(RM.TEMPLATES);
-    UI.sheet({
-      title: 'Ready-made rooms', sub: 'Start from a room like yours, then move things to where they really are',
-      render: () => `<div class="pr-tpls">${ids.map((k) => `<button class="pr-tpl" data-action="pz-tpl" data-t="${k}"><canvas data-tpl="${k}"></canvas><span>${esc(RM.TEMPLATES[k].name)}</span></button>`).join('')}</div>`,
-    });
-    setTimeout(() => document.querySelectorAll('canvas[data-tpl]').forEach((cv) => { const m = model(), t = RM.template(cv.dataset.tpl, m); RM.draw(cv, Object.assign({}, m, t), { r1: 17, noNames: true, noScale: true, labels: false }); }), 30);
-  }
   function furniture() {
     UI.sheet({
       title: 'Furniture', sub: 'Put what is in your room on the map — then you see at once where everyone is',
@@ -13556,13 +13568,13 @@ if (typeof Store !== 'undefined') Scenarios.start();
   }
 
   /* ---------- actions ---------- */
-  const setName = (v) => { const z = zone(); if (!z) return; const n = v.trim(); if (n) { z.name = n; save(); render(); } };
+  const setName = (v) => { const z = zone(); if (!z) return; const n = v.trim(); if (n || isNew) { z.name = n; save(); render(); } };
   const inp = () => document.getElementById('plName');
   UI.screen.addEventListener('input', (e) => { if (e.target.id === 'plName') setName(e.target.value); });
-  UI.screen.addEventListener('focusout', (e) => { if (e.target.id === 'plName' && !e.target.value.trim()) e.target.value = zone().name; });
+  UI.screen.addEventListener('focusout', (e) => { if (e.target.id === 'plName' && !e.target.value.trim() && !isNew) e.target.value = zone().name; });
   UI.on({
     'pl-name': ({ n }) => { const i = inp(); if (i) i.value = n; setName(n); },
-    'pl-clear': () => { const i = inp(); if (i) { i.value = ''; i.focus(); } },
+    'pl-clear': () => { const i = inp(); if (i) { i.value = ''; i.focus(); if (isNew) setName(''); } },
     'pl-addok': () => { const z = zone(); if (!z || !z.cells.length) return; delete z.draft; save(); UI.go(listUrl); },
     'pz-new': newZoneSheet,
     'pz-newkind': ({ v }) => { UI.closeSheet(); newZone(v); },
@@ -13584,17 +13596,10 @@ if (typeof Store !== 'undefined') Scenarios.start();
     'pz-rot': () => { const s = d.stickers.find((q) => q.id === sel); if (s) { s.rot = ((s.rot || 0) + 1) % 4; save(); render(); } },
     'pz-size': ({ v }) => { const s = d.stickers.find((q) => q.id === sel); if (s) { s.s = Math.round(Math.max(0.6, Math.min(1.6, (s.s || 1) + 0.2 * +v)) * 10) / 10; save(); render(); } },
     'pz-sdel': () => { d.stickers = d.stickers.filter((q) => q.id !== sel); sel = null; save(); render(); },
-    'pz-tpls': templates,
-    'pz-tpl': ({ t }) => {
-      const go = () => { const tp = RM.template(t, model()); d.zones = tp.zones; d.stickers = tp.stickers; d.zones.forEach((z) => { z.n = T.nextN(d); }); d.st.zs = {}; save(); UI.closeSheet(); render(); UI.toast(`${RM.TEMPLATES[t].name} is ready — move things to where they really are`); };
-      if (!d.zones.length && !(d.stickers || []).length) { go(); return; }
-      UI.confirm({ title: `Use ${RM.TEMPLATES[t].name}?`, text: 'It replaces your zones and furniture. Scenarios that use a zone need to be checked.', ok: 'Replace', onOk: go });
-    },
     // the guide
     'pr-mode': ({ v }) => { d.settings.detectMode = v; const m = d.settings.mount; if (v === 'fall') T.pickMount(m, 'ceiling'); else if (m.at === 'ceiling') T.pickMount(m, 'wall'); save(); render(); },
     'pr-mount': ({ v }) => { T.pickMount(d.settings.mount, v); save(); render(); },
     'pr-mh': ({ d: dir }) => { T.stepHeight(d.settings.mount, +dir); save(); render(); },
-    'pz-dir': ({ v }) => { d.settings.flip = v; save(); UI.go(one ? setupUrl : `${listUrl}&guide=1&step=4`); },
     'pz-rs': ({ n, d: dir }) => { const R = d.settings.roomSize, lim = n === 'w' ? 8 : 10; R[n] = Math.max(2, Math.min(lim, R[n] + 0.5 * +dir)); fit(); save(); render(); },
     'pz-autoedge': () => {
       const m = model(), W = m.cols * m.cell, ox = Math.max(0, (W - 6) / 2), owned = new Set(d.zones.filter((z) => z.kind !== 'edge').flatMap((z) => z.cells)), cells = [];
@@ -13614,11 +13619,10 @@ if (typeof Store !== 'undefined') Scenarios.start();
     },
     'pz-back': () => UI.go(back),
     'pz-next': () => { if (step < STEPS_N) UI.go(`${listUrl}&guide=1&step=${step + 1}`); },
-    'pz-finish': () => { d.setupDone = true; save(); UI.go(listUrl); },
+    'pz-finish': () => { d.setupDone = true; save(); UI.go(back); UI.toast('The room is set up'); },
     'pz-done1': () => UI.go(setupUrl),
     'pz-again': () => UI.go(`${listUrl}&guide=1&step=1`),
   });
-  walk = performance.now() / 1000;
   render();
 })();
 

@@ -77,7 +77,7 @@ Devices.presence = (() => {
   const GROUPS = ['Device page', 'Zones & areas', 'Detection', 'Sensor', 'Notifications', 'Log'];
   const PRESETS = [
     { id: 'fp2', name: 'Aqara presence sensor FP2', model: 'PS-S02D', manufacturer: 'Aqara', people: 5, tpl: 'living',
-      feats: ['presence', 'people', 'motionState', 'zones', 'areas', 'roomSize', 'light', 'mount', 'detectMode', 'presSens', 'approach', 'fallSens', 'fallDelay', 'bedHeight', 'aiPerson', 'flip', 'learn', 'clearAll', 'notify', 'fallAlert', 'indicatorNight', 'identify', 'history'] },
+      feats: ['presence', 'people', 'motionState', 'zones', 'areas', 'roomSize', 'light', 'mount', 'detectMode', 'presSens', 'approach', 'fallSens', 'fallDelay', 'bedHeight', 'aiPerson', 'learn', 'clearAll', 'notify', 'fallAlert', 'indicatorNight', 'identify', 'history'] },
     { id: 'fp1e', name: 'Aqara presence sensor FP1E', model: 'FP1E', manufacturer: 'Aqara', feats: ['presence', 'motionState', 'distance', 'range', 'sensitivity', 'learn', 'notify', 'history', 'identify'] },
     { id: 'fp1', name: 'Aqara presence sensor FP1 (zones)', model: 'RTCZCGQ11LM', manufacturer: 'Aqara', feats: ['presence', 'zones', 'sensitivity', 'learn', 'notify', 'history'] },
     { id: 'zy', name: 'Tuya ceiling radar', model: 'ZY-M100', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'range', 'sensitivity', 'timing', 'learn', 'notify', 'history'] },
@@ -317,7 +317,7 @@ Devices.presence = (() => {
   }
   function drawMap(cv, d, t, dt) {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, m = room(d), st = d.st, off = !d.online;
-    const A = ANIM.get(d.id) || (ANIM.set(d.id, { people: new Map(), drawn: false }), ANIM.get(d.id));
+    const A = ANIM.get(d.id) || (ANIM.set(d.id, { people: new Map(), drawn: false, wave: t + 0.4, n: null }), ANIM.get(d.id));
     const shown = off ? [] : st.targets;
     const leaving = !!(st.occ && st.emptyAt);
     shown.forEach((p) => { if (!A.people.has(p.id)) A.people.set(p.id, { x: p.x, y: p.y, a: A.drawn ? 0 : 1, still: 0 }); });
@@ -333,8 +333,13 @@ Devices.presence = (() => {
     // zone counts (lit zones show “Sofa · 1”)
     const occ = {}; (d.zones || []).forEach((z, i) => { const c = (st.zs[z.n] || {}).c; if (c && !off && (z.kind || 'zone') === 'zone') occ[i] = c; });
     const dist = !has(d, 'zones') && has(d, 'distance') && st.occ && st.targets[0] ? st.targets[0].y : null;
+    // the radar wave runs ONCE: when the page opens and when someone comes in / walks into a zone (never as a loop)
+    const n = shown.length, zc = Object.values(occ).reduce((q, v) => q + v, 0);
+    if (A.n != null && (n > A.n || zc > A.zc) && !(t - A.wave < 3.8)) A.wave = t;
+    A.n = n; A.zc = zc;
+    const wave = reduce || off ? null : (t - A.wave) / 3.8;
     M().draw(cv, Object.assign({}, m, has(d, 'zones') ? {} : { zones: [], stickers: [] }), {
-      t: reduce ? 0 : t, r1: viewRows(d), occ, off,
+      t: reduce ? 0 : t, r1: viewRows(d), occ, off, wave,
       people: has(d, 'zones') || has(d, 'people') ? people : [],
       distance: dist, glow: !has(d, 'zones') && !has(d, 'distance') && st.occ ? (leaving ? 0.4 : 1) : 0,
     });
@@ -383,7 +388,18 @@ Devices.presence = (() => {
     const t0 = new Date(); t0.setHours(0, 0, 0, 0); const day = 86400000, now = Date.now(), pct = (t) => ((Math.max(t0.getTime(), t) - t0.getTime()) / day) * 100;
     const R = ranges.filter(([a, b]) => (b || now) > t0.getTime());
     return `${bare ? '' : `<div class="pad" data-key="${key}" style="margin-top:24px">`}<div class="info-card wide sm-level pr-strip-card"${bare ? ` data-key="${key}"` : ''}><span>${esc(label)} · ${Kit.dur(R.reduce((s, [a, b]) => s + ((b || now) - Math.max(a, t0.getTime())), 0) / 1000)}</span>
-      <div class="ct-strip"><div class="bar">${R.map(([a, b]) => `<i style="left:${pct(a).toFixed(2)}%;width:max(3px,${(pct(b || now) - pct(a)).toFixed(2)}%)"></i>`).join('')}<b style="left:${pct(now).toFixed(2)}%"></b></div><div class="axis"><span>0:00</span><span>12:00</span><span>24:00</span></div></div></div>${bare ? '' : '</div>'}`;
+      ${dayBar(R)}</div>${bare ? '' : '</div>'}`;
+  }
+  function dayBar(R, legend) {
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0); const day = 86400000, now = Date.now(), pct = (t) => ((Math.max(t0.getTime(), t) - t0.getTime()) / day) * 100;
+    return `<div class="ct-strip"><div class="bar">${R.filter(([a, b]) => (b || now) > t0.getTime()).map(([a, b]) => `<i style="left:${pct(a).toFixed(2)}%;width:max(3px,${(pct(b || now) - pct(a)).toFixed(2)}%)"></i>`).join('')}<b style="left:${pct(now).toFixed(2)}%"></b></div>
+      <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>${legend ? Kit.stripLegend(legend) : ''}</div>`;
+  }
+  // Event History: today's strip on top, like the motion and door sensors (the room, then each zone that had someone)
+  function historyChart(d) {
+    const Z = has(d, 'zones') ? zonesOf(d).filter((z) => ((d.st.zs[z.n] || {}).today || []).length) : [];
+    return UI.group('Today', `<div class="group-pad pr-hist">${dayBar(d.st.today, 'Someone here')}</div>`)
+      + (Z.length ? UI.group('Zones today', `<div class="group-pad pr-hist">${Z.map((z) => `<div class="pr-hist-z"><span><i class="pr-zdot" style="background:${M().rgba(z.color || 'blue', 1)}"></i>${esc(z.name)}</span>${dayBar(d.st.zs[z.n].today)}</div>`).join('')}</div>`) : '');
   }
   function live(d, root) { UI.setNum(root.querySelector('[data-live="sub"]'), subText(d)); }
 
@@ -394,9 +410,9 @@ Devices.presence = (() => {
       title: z.name,
       render: () => {
         const s = d.st.zs[z.n] || { c: 0, since: Date.now(), today: [] };
-        return `<div class="info-grid">${[['Now', zoneWord(d, z)], [s.c ? 'For' : 'Empty for', Kit.dur((Date.now() - s.since) / 1000)]].map(([a, b]) => `<div class="info-card"><span>${a}</span><b>${esc(b)}</b></div>`).join('')}${strip('zstrip', 'Someone here today', s.today, true)}</div>`
-          + `<div class="list" style="margin-top:20px"><button class="cell" data-action="pr-zedit" data-n="${z.n}"><span class="cell-main cell-title">Change this zone</span>${icon('chevron-right', 'chev')}</button></div>`;
+        return `<div class="pad info-grid">${[['Now', zoneWord(d, z)], [s.c ? 'For' : 'Empty for', Kit.dur((Date.now() - s.since) / 1000)]].map(([a, b]) => `<div class="info-card"><span>${a}</span><b>${esc(b)}</b></div>`).join('')}${strip('zstrip', 'Someone here today', s.today, true)}</div>`;
       },
+      footer: `<button class="btn btn-secondary btn-block" data-action="pr-zedit" data-n="${z.n}">Edit zone</button>`,
     });
   }
   const openPlaces = (d, from, extra = '') => UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=${from}${extra}`);
@@ -459,8 +475,18 @@ Devices.presence = (() => {
   const MODES = [['zones', 'Where people are', 'Who is in which zone · up to 5 people', 'On a wall'], ['fall', 'Falls', 'Tells you at once when someone falls · one person', 'On the ceiling']];
   function modePic(k) {
     const room = '<rect x=".5" y=".5" width="119" height="83" rx="10" class="pr-mp-room"/>';
-    if (k === 'zones') return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}<path d="M60 6 L-4 80 A74 74 0 0 0 124 80 Z" class="pr-mp-view" transform="translate(0 0)"/><circle cx="34" cy="52" r="5" class="pr-mp-p"/><circle cx="70" cy="40" r="5" class="pr-mp-p"/><circle cx="88" cy="64" r="5" class="pr-mp-p"/><rect x="54" y="3" width="12" height="6" rx="3" class="pr-mp-dev"/></svg>`;
-    if (k === 'fall') return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}<circle cx="60" cy="42" r="30" class="pr-mp-view"/><rect x="46" y="52" width="26" height="9" rx="4.5" class="pr-mp-fall"/><circle cx="76" cy="56.5" r="5" class="pr-mp-fall"/><circle cx="60" cy="42" r="6" class="pr-mp-dev"/></svg>`;
+    const me = (x, y, r = 7, cls = 'pr-mp-me') => `<g class="${cls}" transform="translate(${x} ${y})"><circle r="${r}"/><circle class="pr-mp-head" cy="${(-r * 0.24).toFixed(1)}" r="${(r * 0.3).toFixed(1)}"/><path class="pr-mp-head" d="M${(-r * 0.56).toFixed(1)} ${(r * 0.62).toFixed(1)}a${(r * 0.56).toFixed(1)} ${(r * 0.44).toFixed(1)} 0 0 1 ${(r * 1.12).toFixed(1)} 0z"/></g>`;
+    if (k === 'zones') return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}
+      <path d="M60 7 L4 74 A80 80 0 0 0 116 74 Z" class="pr-mp-view"/>
+      <path d="M22 50 H62 a4 4 0 0 1 4 4 V68 H58 V58 H26 V68 H18 V54 a4 4 0 0 1 4 -4Z" class="pr-mp-sofa"/><rect x="27" y="58" width="30" height="9" rx="2" class="pr-mp-seat"/>
+      <rect x="82" y="44" width="20" height="18" rx="4" class="pr-mp-sofa"/>
+      <rect x="36" y="3.5" width="48" height="4" rx="2" class="pr-mp-tv"/><rect x="54" y="9" width="12" height="5" rx="2.5" class="pr-mp-dev"/>
+      ${me(42, 60)}${me(92, 53)}</svg>`;
+    if (k === 'fall') return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}
+      <rect x="1" y="1" width="118" height="5" rx="2" class="pr-mp-wall"/><rect x="1" y="74" width="118" height="9" rx="2" class="pr-mp-wall"/>
+      <path d="M55 12 L26 74 H94 L65 12 Z" class="pr-mp-view"/><rect x="51" y="6" width="18" height="6" rx="3" class="pr-mp-dev"/>
+      <g class="pr-mp-fall"><circle cx="40" cy="67" r="5"/><rect x="45" y="63" width="30" height="8" rx="4"/><rect x="72" y="65" width="14" height="5" rx="2.5"/></g>
+      <g class="pr-mp-alert"><circle cx="90" cy="40" r="8"/><rect x="89" y="35" width="2" height="6" rx="1" class="pr-mp-head"/><circle cx="90" cy="44.2" r="1.2" class="pr-mp-head"/></g></svg>`;
     return '';
   }
   const modeHTML = (cur) => `<div class="pr-mounts pr-modes">${MODES.map(([k, l, s, where]) => `<button class="pr-mount" data-action="pr-mode" data-v="${k}" aria-pressed="${cur === k}">${modePic(k)}<span class="pr-mount-t">${esc(l)}</span><span class="pr-mount-s">${esc(s)}</span><span class="pr-mount-tag">${esc(where)}</span></button>`).join('')}</div>`;
@@ -496,7 +522,7 @@ Devices.presence = (() => {
       learn: () => UI.go(`places.html?id=${encodeURIComponent(d.id)}&from=settings&learn=1`),   // its own page with the radar (user 2026-12-09)
       clearAll: () => { Object.assign(d.st, { targets: [], tkey: '', emptyAt: Date.now() - 1 }); d.phys.people = []; Kit.logEv(d, 'cleared'); tick(d); Store.save(); ctx.render(); UI.toast('The map is clear'); },
     });
-    UI.on({ 'pr-zones': () => openPlaces(d, 'settings'), 'pr-setup': () => openPlaces(d, 'settings', d.setupDone ? '&setup=1' : '&guide=1'), 'pr-ignore': () => openIgnore(d, ctx), 'rs-history': () => Kit.historySheet(d, EV, 'When the room was occupied') });
+    UI.on({ 'pr-zones': () => openPlaces(d, 'settings'), 'pr-setup': () => openPlaces(d, 'settings', d.setupDone ? '&setup=1' : '&guide=1'), 'pr-ignore': () => openIgnore(d, ctx), 'rs-history': () => Kit.historySheet(d, EV, 'When the room was occupied', () => historyChart(d)) });
   }
   const about = (d) => [['Room', word(d)], ...(has(d, 'zones') && d.st.zone ? [['Place', d.st.zone]] : [])];
 
