@@ -43,6 +43,11 @@
   .card b { font: var(--body-lg-accent); }
   text { font-family: var(--font); }
   .wave * { transition: none !important; }
+  .kit { display: grid; grid-template-columns: repeat(4, 150px); gap: 8px; padding: 24px; border-radius: 32px; width: max-content; max-width: 100%;
+    background: radial-gradient(420px 520px at 85% 100%, rgba(60, 180, 255, .30), transparent 70%), linear-gradient(rgba(0, 89, 255, .10), rgba(0, 89, 255, .10)), #000; }
+  .kit figure { margin: 0; text-align: center; }
+  .kit svg { display: block; width: 150px; height: 150px; }
+  .kit figcaption { font: var(--body-sm); color: var(--label-secondary); margin-top: -6px; }
   svg * { transition: fill-opacity .45s cubic-bezier(.32,.72,0,1), stroke-opacity .45s cubic-bezier(.32,.72,0,1), fill .45s cubic-bezier(.32,.72,0,1), stroke .45s cubic-bezier(.32,.72,0,1), opacity .45s cubic-bezier(.32,.72,0,1); }
   .ppl * { transition: none; }
 </style>
@@ -59,6 +64,10 @@
 <h1 style="margin-top:72px">Furniture — five looks, fill only</h1>
 <p class="lead">The same room on the Crosshair map. No lines at all: every piece is a soft see-through fill, and what makes it recognisable comes from gaps between its parts or from two tones. Whichever look you pick works on every map style.</p>
 <div class="grid" id="grid2"></div>
+<h1 style="margin-top:72px">C · Raised — every piece of furniture</h1>
+<p class="lead">All 16 pieces the app offers, drawn in the Raised look: fill only, what is higher is lighter, details from gaps and holes. Below, the app's ready-made rooms with that furniture, as they would look on the device page.</p>
+<div class="kit" id="kit"></div>
+<div class="grid" id="grid3" style="margin-top:44px"></div>
 
 <script>
 /* ---------- the room: 6 × 8 m, the sensor wall at the top; zones on 0.5 m squares ---------- */
@@ -162,6 +171,85 @@ function furniture(look, id) {
   return (L.defs ? `<defs>${L.defs}</defs>` : '') + ROOM.map(([k, cx, cy, w, d, rot]) => `<g transform="translate(${P(cx)},${P(cy)}) rotate(${rot * 90})">${parts(k, P(w), P(d), L.t, L.g, L.R)}</g>`).join('');
 }
 
+/* ---------- Raised: the app's 16 pieces (presence-map.js STICKERS), fill only ----------
+   Seen from above, what is higher is lighter: HI = tall things (sofa back, wardrobe, fridge, TV screen, headboard),
+   MID = table / desk tops, the duvet, LO = what is low (seats, the floor a door sweeps, the inside of a bath),
+   TOP = small things lying on top (pillows, a monitor, burners). Details come from gaps or holes, never from a line. */
+const KIT = {   // label, width, depth (m) — the same list and sizes as the app
+  sofa: ['Sofa', 2.0, 0.9], armchair: ['Armchair', 0.9, 0.85], chair: ['Chair', 0.5, 0.5], bed: ['Bed', 1.6, 2.0],
+  desk: ['Desk', 1.4, 0.7], dining: ['Dining table', 1.4, 1.4], cabinet: ['Wardrobe', 1.2, 0.55], tv: ['TV', 1.6, 0.45],
+  lamp: ['Floor lamp', 0.5, 0.5], plant: ['Plant', 0.7, 0.7], bathtub: ['Bathtub', 0.8, 1.7], toilet: ['Toilet', 0.45, 0.7],
+  stove: ['Stove', 0.6, 0.6], fridge: ['Fridge', 0.7, 0.7], door: ['Door', 0.9, 0.9], curtain: ['Window', 1.8, 0.3],
+};
+const HI = f(.13), MID = f(.08), LO = f(.045), TOP = f(.17);
+const nf = (v) => v.toFixed(1);
+const rp = (x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); return `M${nf(x + r)},${nf(y)}H${nf(x + w - r)}A${nf(r)},${nf(r)} 0 0 1 ${nf(x + w)},${nf(y + r)}V${nf(y + h - r)}A${nf(r)},${nf(r)} 0 0 1 ${nf(x + w - r)},${nf(y + h)}H${nf(x + r)}A${nf(r)},${nf(r)} 0 0 1 ${nf(x)},${nf(y + h - r)}V${nf(y + r)}A${nf(r)},${nf(r)} 0 0 1 ${nf(x + r)},${nf(y)}Z`; };
+const ep = (cx, cy, rx, ry) => `M${nf(cx - rx)},${nf(cy)}a${nf(rx)},${nf(ry)} 0 1 0 ${nf(2 * rx)},0a${nf(rx)},${nf(ry)} 0 1 0 ${nf(-2 * rx)},0Z`;
+const hole = (outer, inner, a) => `<path d="${outer}${inner}" fill-rule="evenodd" ${a}/>`;   // a rim: the inside is cut out
+const dotf = (cx, cy, r, a) => `<circle cx="${nf(cx)}" cy="${nf(cy)}" r="${nf(r)}" ${a}/>`;
+const raisedDefs = (id) => `<radialGradient id="${id}-lg"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
+function raisedPiece(kind, w, d, id) {
+  const x0 = -w / 2, y0 = -d / 2, x1 = w / 2, y1 = d / 2, m = Math.min(w, d), g = 1.5;
+  const T = LOOKS.raised(id).t;
+  switch (kind) {
+    case 'sofa': return parts('sofa', w, d, T, g);
+    case 'armchair': return parts('arm', w, d, T, g);
+    case 'chair': return rr(x0, y0, w, d * 0.24, m * 0.12, HI) + rr(x0 + w * 0.06, y0 + d * 0.24 + g, w * 0.88, d * 0.76 - g, m * 0.2, LO);
+    case 'bed': { const pw = (w - 3 * 4) / 2;
+      return rr(x0, y0, w, d * 0.06, 2, HI)                                                    // headboard
+        + rr(x0, y0 + d * 0.06 + g, w, d * 0.94 - g, m * 0.05, LO)                             // mattress
+        + rr(x0 + 4, y0 + d * 0.1, pw, d * 0.14, m * 0.06, TOP) + rr(x0 + 8 + pw, y0 + d * 0.1, pw, d * 0.14, m * 0.06, TOP)   // pillows
+        + rr(x0 + 2, y0 + d * 0.3, w - 4, d * 0.7 - 2, m * 0.05, MID)                           // duvet
+        + rr(x0 + 2, y0 + d * 0.3, w - 4, d * 0.08, m * 0.04, f(.05)); }                       // its folded edge
+    case 'desk': return rr(x0, y0, w, d, 3, MID) + rr(-w * 0.22, y0 + d * 0.1, w * 0.44, d * 0.09, 1.5, TOP)
+        + rr(-w * 0.17, y0 + d * 0.5, w * 0.34, d * 0.15, 2, LO) + dotf(w * 0.26, y0 + d * 0.57, m * 0.05, LO);
+    case 'dining': { const cw = m * 0.26, ch = m * 0.2; let out = '';
+      [0, 90, 180, 270].forEach((a) => { const t = a * Math.PI / 180;
+        out += `<g transform="translate(${nf(Math.cos(t) * m * 0.45)},${nf(Math.sin(t) * m * 0.45)}) rotate(${a + 90})">${rr(-cw / 2, -ch / 2, cw, ch * 0.3, ch * 0.15, HI)}${rr(-cw / 2, -ch / 2 + ch * 0.3 + 1, cw, ch * 0.7 - 1, ch * 0.3, LO)}</g>`; });
+      return out + dotf(0, 0, m * 0.32, MID); }
+    case 'cabinet': { const dw = (w - 2 * g) / 3; let out = '';
+      for (let i = 0; i < 3; i++) out += rr(x0 + i * (dw + g), y0, dw, d, 2, HI);
+      return out + [1, 2].map((i) => dotf(x0 + i * (dw + g) - g / 2 - 3.5, y0 + d * 0.8, 1.3, TOP) + dotf(x0 + i * (dw + g) - g / 2 + 3.5, y0 + d * 0.8, 1.3, TOP)).join(''); }
+    case 'tv': return rr(x0 + w * 0.05, y0, w * 0.9, d * 0.24, 2, HI) + rr(x0, y0 + d * 0.24 + g, w, d * 0.76 - g, 3, LO);   // the thin screen, the low stand in front
+    case 'lamp': return `<circle r="${nf(w * 0.9)}" fill="url(#${id}-lg)"/>` + dotf(0, 0, w * 0.2, TOP);
+    case 'plant': return parts('plant', w, d, T, g);
+    case 'bathtub': { const ix = x0 + w * 0.12, iy = y0 + d * 0.06, iw = w * 0.76, ih = d * 0.88;
+      return hole(rp(x0, y0, w, d, m * 0.3), rp(ix, iy, iw, ih, m * 0.26), HI) + rr(ix, iy, iw, ih, m * 0.26, LO)
+        + rr(-w * 0.08, y0 + 1.5, w * 0.16, d * 0.025, 1, TOP) + dotf(0, y0 + d * 0.86, m * 0.045, TOP); }
+    case 'toilet': return rr(x0, y0, w, d * 0.27, 3, HI)
+        + hole(ep(0, y0 + d * 0.65, w * 0.44, d * 0.33), ep(0, y0 + d * 0.67, w * 0.27, d * 0.22), MID) + `<path d="${ep(0, y0 + d * 0.67, w * 0.27, d * 0.22)}" ${LO}/>`;
+    case 'stove': { let out = rr(x0, y0, w, d, 3, MID);
+      [[-1, -1, 0.15], [1, -1, 0.12], [-1, 1, 0.12], [1, 1, 0.15]].forEach(([a, b, r]) => { const cx = a * w * 0.22, cy = b * d * 0.2 - d * 0.06; out += hole(ep(cx, cy, m * r, m * r), ep(cx, cy, m * r * 0.55, m * r * 0.55), TOP); });
+      return out + [-0.3, -0.1, 0.1, 0.3].map((k) => dotf(k * w, y0 + d * 0.88, 1.4, TOP)).join(''); }
+    case 'fridge': return rr(x0, y0, w, d * 0.78, 4, HI) + rr(x0, y0 + d * 0.78 + g, w, d * 0.22 - g, 3, MID) + rr(x0 + w * 0.2, y0 + d * 0.88, w * 0.6, 2.4, 1.2, TOP);
+    case 'door': {   // the opening is the box's bottom edge (on the wall), hinged on the left; the floor it sweeps is a soft quarter disc
+      const hx = x0, hy = y1;
+      return `<path d="M${nf(hx)},${nf(hy)}V${nf(hy - w)}A${nf(w)},${nf(w)} 0 0 1 ${nf(hx + w)},${nf(hy)}Z" ${LO}/>`
+        + rr(hx - 3, hy - 3, 5, 6, 1, MID) + rr(x1 - 2, hy - 3, 5, 6, 1, MID) + rr(hx - 1.5, hy - w, 3.5, w, 1.5, HI); }
+    case 'curtain': { const pw = w * 0.24, k = 4, kw = (pw - (k - 1) * 1.2) / k; let out = rr(x0, -2, w, 4, 1, MID);   // the window, curtains pleated at both ends
+      for (let i = 0; i < k; i++) out += rr(x0 + i * (kw + 1.2), y0, kw, d, kw / 2, HI) + rr(x1 - pw + i * (kw + 1.2), y0, kw, d, kw / 2, HI);
+      return out; }
+  }
+  return '';
+}
+const placeRaised = (kind, cx, cy, rot, id) => `<g transform="translate(${P(cx)},${P(cy)}) rotate(${rot * 90})">${raisedPiece(kind, P(KIT[kind][1]), P(KIT[kind][2]), id)}</g>`;
+/* the app's ready-made rooms (presence-map.js TEMPLATES), as they are — plus where someone sits in each */
+const ZC = { blue: '#0A84FF', green: '#30D158', orange: '#FF7C0A', red: '#FF453A', gray: '#8E8E93' };
+const ROOMS = [
+  { name: 'Living room', who: [2.4, 4.0], zones: [['Sofa', 'zone', 'blue', 1.5, 3.0, 4.0, 4.5], ['Armchair', 'zone', 'orange', 4.5, 2.5, 6.0, 4.0], ['Door', 'door', 'green', 0, 6.5, 1.5, 8.0]],
+    stickers: [['sofa', 2.75, 4.0, 2], ['tv', 2.75, 0.5, 0], ['armchair', 5.25, 3.25, 1], ['lamp', 5.6, 2.3, 0], ['plant', 0.6, 0.7, 0], ['door', 0.75, 7.55, 0]] },
+  { name: 'Bedroom', who: [2.6, 2.6], zones: [['Bed', 'zone', 'blue', 1.8, 1.0, 4.2, 3.6], ['Desk', 'zone', 'orange', 4.6, 5.0, 6.0, 6.5], ['Curtain', 'noise', 'gray', 0, 0.5, 1.0, 3.0], ['Door', 'door', 'green', 4.5, 6.5, 6.0, 8.0]],
+    stickers: [['bed', 3.0, 2.2, 0], ['desk', 5.5, 5.7, 1], ['chair', 4.9, 5.7, 3], ['curtain', 0.2, 1.7, 1], ['cabinet', 3.0, 7.6, 2], ['door', 5.25, 7.55, 0]] },
+  { name: 'Office', who: [1.6, 2.6], zones: [['Desk 1', 'zone', 'blue', 0.6, 1.4, 2.6, 3.0], ['Desk 2', 'zone', 'orange', 3.4, 1.4, 5.4, 3.0], ['Meeting', 'zone', 'green', 1.6, 4.4, 4.4, 7.0], ['Fan', 'noise', 'gray', 5.4, 0.5, 6.0, 1.0]],
+    stickers: [['desk', 1.6, 1.9, 0], ['chair', 1.6, 2.6, 2], ['desk', 4.4, 1.9, 0], ['chair', 4.4, 2.6, 2], ['dining', 3.0, 5.7, 0], ['plant', 5.5, 7.4, 0]] },
+  { name: 'Kitchen', who: [1.0, 1.1], zones: [['Cooking', 'zone', 'red', 0, 0, 3.0, 1.5], ['Table', 'zone', 'orange', 1.5, 3.5, 4.5, 6.0], ['Door', 'door', 'green', 4.5, 6.5, 6.0, 8.0]],
+    stickers: [['stove', 1.0, 0.45, 0], ['fridge', 2.3, 0.5, 0], ['cabinet', 4.2, 0.4, 0], ['dining', 3.0, 4.75, 0], ['door', 5.25, 7.55, 0]] },
+  { name: 'Hall', who: [3.0, 3.4], zones: [['Entrance', 'door', 'green', 1.5, 6.0, 4.5, 8.0], ['Hall', 'zone', 'blue', 1.5, 1.0, 4.5, 6.0]],
+    stickers: [['cabinet', 0.4, 3.0, 3], ['door', 3.0, 7.55, 0], ['plant', 5.5, 0.7, 0]] },
+  { name: 'Bathroom', who: null, extra: true, zones: [['Bath', 'zone', 'blue', 0, 0, 1.5, 2.5], ['Door', 'door', 'green', 4.5, 6.5, 6.0, 8.0]],
+    stickers: [['bathtub', 0.5, 1.15, 0], ['toilet', 5.6, 0.4, 0], ['plant', 5.5, 4.0, 0], ['door', 5.25, 7.55, 0]] },
+];
+
 const hatch = (id, rgb) => `<pattern id="${id}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="7" fill="rgb(${rgb})"/></pattern>`;
 const sensor = () => `<rect x="${P(3) - 12}" y="6" width="24" height="8" rx="4" fill="#fff"/>`;
 const frame = (id, inner) => `<defs><clipPath id="${id}-c"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs><g clip-path="url(#${id}-c)">${WAVE(id)}${inner}</g><rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="16" fill="none" stroke="${WALL}"/>`;
@@ -193,15 +281,15 @@ const label = (z, r) => `<text data-z="${z.id}" x="${r.x + 8}" y="${r.y + 18}" f
 /* a zone = its squares, edge on the grid lines, square corners (it is made of squares) */
 const zoneRect = (z, r, on, off, extra = '') => `<rect data-z="${z.id}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" ${extra} ${st(on, off)}/>`;
 
-function crosshair(id, furnSvg) {
+function crosshair(id, furnSvg, zones = ZONES, still = '') {
   const L = 7, corners = (z, r) => { const x0 = r.x, y0 = r.y, x1 = r.x + r.w, y1 = r.y + r.h;   // an L on each corner, on the grid crossing
         return `<path data-z="${z.id}" d="M${x0},${y0 + L}V${y0}H${x0 + L}M${x1 - L},${y0}H${x1}V${y0 + L}M${x1},${y1 - L}V${y1}H${x1 - L}M${x0 + L},${y1}H${x0}V${y1 - L}" fill="none" stroke="${z.col}" stroke-width="1.5" stroke-linecap="square" ${st({ 'stroke-opacity': 1 }, { 'stroke-opacity': .6 })}/>`; };
       const plus = (a, o) => (x, y) => `<rect x="${x - a}" y="${y - 0.3}" width="${2 * a}" height=".6" fill="url(#${id}-ph)" fill-opacity="${o}"/><rect x="${x - 0.3}" y="${y - a}" width=".6" height="${2 * a}" fill="url(#${id}-pv)" fill-opacity="${o}"/>`;   // hairline arms that fade to nothing at the tips (user 2026-12-10)
       const fadeDefs = `<defs>${[['ph', 1, 0], ['pv', 0, 1]].map(([n, gx, gy]) => `<linearGradient id="${id}-${n}" x1="0" y1="0" x2="${gx}" y2="${gy}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`).join('')}</defs>`;
       return frame(id, `${fadeDefs}${atCrossings(0.5, plus(9, .07))}
         ${furnSvg}
-        ${ZONES.map((z) => { const r = ZR(z); return zoneRect(z, r, { 'fill-opacity': .16 }, { 'fill-opacity': .05 }, `fill="${z.col}"`) + corners(z, r) + label(z, r); }).join('')}
-        ${sensor()}<g class="ppl"></g>`); }
+        ${zones.map((z) => { const r = ZR(z); return zoneRect(z, r, { 'fill-opacity': .16 }, { 'fill-opacity': .05 }, `fill="${z.col}"`) + corners(z, r) + label(z, r); }).join('')}
+        ${sensor()}<g class="ppl">${still}</g>`); }
 
 const V = [
   { name: 'Fine grid', ref: 'refs 2–5', idea: 'No floor, only a very faint grid: 0.5 m lines barely there, metre lines a little brighter. A zone is its squares in a soft tint, with no edge; the tint deepens when someone is there.',
@@ -258,6 +346,23 @@ V.forEach((v, i) => {
       <div class="word"></div><div class="sub"></div>
       <div class="cards">${ZONES.filter((z) => z.id !== 'door').map((z) => `<div class="card" data-z="${z.id}"><span><i style="background:${z.col}"></i>${z.name}</span><b>Nobody</b></div>`).join('')}</div></div>`;
   (v.group === 'furn' ? document.getElementById('grid2') : grid).appendChild(el); v.el = el;
+});
+
+/* the catalogue + the rooms (still pictures: someone sits in the first zone) */
+document.getElementById('kit').innerHTML = Object.entries(KIT).map(([k, [label]]) => `<figure><svg viewBox="-75 -75 150 150"><defs>${raisedDefs('k-' + k)}</defs>
+  ${raisedPiece(k, P(KIT[k][1]), P(KIT[k][2]), 'k-' + k)}</svg><figcaption>${label}</figcaption></figure>`).join('');
+ROOMS.forEach((rm, i) => {
+  const id = 'rm' + i;
+  const zones = rm.zones.map(([name, type, col, x0, y0, x1, y1], j) => ({ id: `${id}z${j}`, name, col: ZC[col], x0, y0, x1, y1, door: type === 'door' }));
+  const who = rm.who ? `<g transform="translate(${P(rm.who[0])},${P(rm.who[1])})">${PERSON}</g>` : '';
+  const furnSvg = `<defs>${raisedDefs(id)}</defs>` + rm.stickers.map(([k, x, y, rot]) => placeRaised(k, x, y, rot, id)).join('');
+  const el = document.createElement('section'); el.className = 'var';
+  el.innerHTML = `<div class="vhead"><span class="vnum">${i + 1}</span><span class="vname">${rm.name}</span><span class="vref">${rm.extra ? 'extra · the bathroom pieces' : 'the app\'s ready-made room'}</span></div>
+    <div class="mock" style="height:auto;padding-bottom:28px"><div class="tb"><div class="gb">${ic('back')}</div><div class="tt"><b>${rm.name} FP2</b><span>${rm.name}</span></div><div class="gb">${ic('ir-setting')}</div></div>
+      <div class="map"><svg viewBox="0 0 ${W} ${H}">${crosshair(id, furnSvg, zones, who)}</svg></div>
+      <div class="word">${rm.who ? 'Someone here' : 'Nobody here'}</div><div class="sub">${rm.who ? zones[0].name : 'Last seen 9:40'}</div></div>`;
+  document.getElementById('grid3').appendChild(el);
+  if (rm.who) el.querySelectorAll(`[data-z="${zones[0].id}"][data-on]`).forEach((e) => Object.entries(JSON.parse(e.dataset.on)).forEach(([a, v]) => e.setAttribute(a, v)));
 });
 
 let lastKey = '', prev = null;
