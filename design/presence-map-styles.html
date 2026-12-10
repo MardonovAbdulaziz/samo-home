@@ -61,10 +61,7 @@
   <button data-s="empty">Nobody here</button>
 </div>
 <div class="grid" id="grid"></div>
-<h1 style="margin-top:72px">Furniture — five looks, fill only</h1>
-<p class="lead">The same room on the Crosshair map. No lines at all: every piece is a soft see-through fill, and what makes it recognisable comes from gaps between its parts or from two tones. Whichever look you pick works on every map style.</p>
-<div class="grid" id="grid2"></div>
-<h1 style="margin-top:72px">C · Raised — every piece of furniture</h1>
+<h1 style="margin-top:72px">Furniture · Raised</h1>
 <p class="lead">All 16 pieces the app offers, drawn in the Raised look: fill only, what is higher is lighter, details from gaps and holes. Below, the app's ready-made rooms with that furniture, as they would look on the device page.</p>
 <div class="kit" id="kit"></div>
 <div class="grid" id="grid3" style="margin-top:44px"></div>
@@ -116,10 +113,6 @@ const furn = (attrs) => FURN.map(([k, cx, cy, w, d]) => k === 'plant'
    Each piece is drawn in its own box (back / wall side at the top) and turned into place.
    Every look is only white at a low fill-opacity on the app background; the details come from
    gaps between the parts (cut-outs) or from two tones — never from a line. */
-const ROOM = [   // kind, centre x, y (m), width, depth (m), quarter turns
-  ['tv', 2.75, 0.5, 1.6, 0.3, 0], ['table', 2.75, 2.45, 1.0, 0.55, 0], ['sofa', 2.75, 4.15, 2.1, 0.9, 2],
-  ['arm', 5.3, 3.0, 0.85, 0.85, 1], ['lamp', 5.55, 1.35, 0.4, 0.4, 0], ['plant', 0.55, 0.55, 0.6, 0.6, 0],
-];
 const f = (o) => `fill="#fff" fill-opacity="${o}"`;
 const rr = (x, y, w, h, r, a) => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(0, w).toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="${Math.min(r, w / 2, h / 2).toFixed(1)}" ${a}/>`;
 /* the sofa's back + arms as ONE shape (a ⊔), round on the outside, square inside */
@@ -152,25 +145,11 @@ function parts(kind, w, d, t, g, R = 1) {
   return '';
 }
 /* the looks: which fill each part gets, the gap between parts, how round */
-const LOOKS = {
-  // A — one flat shape per piece, nothing inside it; the sofa is only its ⊔ (back + arms)
-  flat:   () => ({ g: 0, R: 1, t: { frame: 'u', back: f(.09), top: f(.07), shade: f(.07), pot: f(.07) } }),
-  // B — one tone, the details are the gaps: back, arms, each cushion, the TV stand, the leaves
-  cut:    () => ({ g: 2, R: 1, t: { back: f(.085), seat: f(.085), top: f(.07), shade: f(.07), bulb: f(0), pot: f(.085), leaf: f(.085) } }),
+const LOOKS = {   // only Raised is left (user 2026-12-10)
   // C — what is higher is lighter: back and arms bright, the seat low and dark, a lamp that glows a little
   raised: (id) => ({ g: 1.5, R: 1, defs: `<radialGradient id="${id}-lg"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`,
     t: { frame: 'u', back: f(.13), seat: f(.045), top: f(.08), shade: `fill="url(#${id}-lg)"`, bulb: f(.18), pot: f(.05), leaf: f(.11) } }),
-  // D — each part fades away from the wall side: bright at the back, nearly nothing at the front
-  fade:   (id) => ({ g: 2, R: 1, defs: `<linearGradient id="${id}-fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>`,
-    t: { back: `fill="url(#${id}-fg)"`, seat: `fill="url(#${id}-fg)"`, top: `fill="url(#${id}-fg)"`, shade: `fill="url(#${id}-fg)"`, pot: f(.08), leaf: f(.08) } }),
-  // E — soft and round, like stickers: pill cushions, an oval table, round leaves
-  round:  () => ({ g: 2.5, R: 3, t: { back: f(.085), seat: f(.085), top: f(.07), shade: f(.07), bulb: f(0), pot: f(.085), leaf: f(.085) } }),
 };
-function furniture(look, id) {
-  const L = LOOKS[look](id);
-  return (L.defs ? `<defs>${L.defs}</defs>` : '') + ROOM.map(([k, cx, cy, w, d, rot]) => `<g transform="translate(${P(cx)},${P(cy)}) rotate(${rot * 90})">${parts(k, P(w), P(d), L.t, L.g, L.R)}</g>`).join('');
-}
-
 /* ---------- Raised: the app's 16 pieces (presence-map.js STICKERS), fill only ----------
    Seen from above, what is higher is lighter: HI = tall things (sofa back, wardrobe, fridge, TV screen, headboard),
    MID = table / desk tops, the duvet, LO = what is low (seats, the floor a door sweeps, the inside of a bath),
@@ -323,16 +302,6 @@ const V = [
         + `<text data-z="${z.id}" x="${r.x + 8}" y="${r.y + 18}" font-size="12" font-weight="600" fill="#fff" ${st({ 'fill-opacity': 1 }, { 'fill-opacity': .72 })}>${z.name}</text>
         <text data-z="${z.id}" class="bts" x="${r.x + 8}" y="${r.y + r.h - 10}" font-size="11" fill="#fff" ${st({ 'fill-opacity': .8 }, { 'fill-opacity': .5 })}>Nobody</text>`; }).join('')}
       ${sensor()}<g class="ppl"></g>`) },
-  { group: 'furn', name: 'Flat', ref: 'furniture A', idea: 'The simplest: one flat shape per piece and nothing inside it. The sofa and the armchair are only their back and arms, so the seat stays open — you still read it as a sofa.',
-    svg: (id) => crosshair(id, furniture('flat', id)) },
-  { group: 'furn', name: 'Cut-out', ref: 'furniture B', idea: 'One soft tone for everything; the details are thin gaps between the parts — back, arms, each cushion, the TV and its stand, the plant\'s leaves. Like a clean floor-plan icon.',
-    svg: (id) => crosshair(id, furniture('cut', id)) },
-  { group: 'furn', name: 'Raised', ref: 'furniture C', idea: 'Seen from above, what is higher is lighter: the sofa\'s back and arms are bright, the seat sits low and dark. The lamp gives off a faint glow. The most depth, still quiet.',
-    svg: (id) => crosshair(id, furniture('raised', id)) },
-  { group: 'furn', name: 'Fading', ref: 'furniture D', idea: 'The Cut-out parts, each one fading away from its back: bright against the wall, almost nothing at the front. Light and airy, it melts into the background.',
-    svg: (id) => crosshair(id, furniture('fade', id)) },
-  { group: 'furn', name: 'Rounded', ref: 'furniture E', idea: 'Soft and friendly, like stickers: pill-shaped back, arms and cushions, an oval table, round leaves. The same tone and gaps as Cut-out.',
-    svg: (id) => crosshair(id, furniture('round', id)) },
 ];
 
 /* ---------- page ---------- */
@@ -340,12 +309,12 @@ const ic = (n) => (typeof icon === 'function' ? icon(n) : '');
 const grid = document.getElementById('grid');
 V.forEach((v, i) => {
   const id = 'v' + (i + 1), el = document.createElement('section'); el.className = 'var';
-  el.innerHTML = `<div class="vhead"><span class="vnum">${v.group === 'furn' ? 'ABCDE'[V.filter((q) => q.group === 'furn').indexOf(v)] : i + 1}</span><span class="vname">${v.name}</span><span class="vref">${v.ref}</span></div><p class="videa">${v.idea}</p>
+  el.innerHTML = `<div class="vhead"><span class="vnum">${i + 1}</span><span class="vname">${v.name}</span><span class="vref">${v.ref}</span></div><p class="videa">${v.idea}</p>
     <div class="mock"><div class="tb"><div class="gb">${ic('back')}</div><div class="tt"><b>Living room FP2</b><span>Living Room</span></div><div class="gb">${ic('ir-setting')}</div></div>
       <div class="map"><svg viewBox="0 0 ${W} ${H}">${v.svg(id)}</svg></div>
       <div class="word"></div><div class="sub"></div>
       <div class="cards">${ZONES.filter((z) => z.id !== 'door').map((z) => `<div class="card" data-z="${z.id}"><span><i style="background:${z.col}"></i>${z.name}</span><b>Nobody</b></div>`).join('')}</div></div>`;
-  (v.group === 'furn' ? document.getElementById('grid2') : grid).appendChild(el); v.el = el;
+  grid.appendChild(el); v.el = el;
 });
 
 /* the catalogue + the rooms (still pictures: someone sits in the first zone) */
