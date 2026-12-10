@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Presence map — minimal</title>
+<title>Presence map — grid styles</title>
 <link rel="stylesheet" href="../css/tokens.css">
 <script src="../js/icons.js"></script>
 <style>
@@ -12,26 +12,26 @@
   html, body { margin: 0; }
   body { background: #0b0b0d; color: var(--label-primary); font: var(--body-md); font-family: var(--font); -webkit-font-smoothing: antialiased; padding: 40px 32px 80px; }
   h1 { font: 700 30px/36px var(--font); margin: 0 0 8px; letter-spacing: .3px; }
-  .lead { color: var(--label-secondary); max-width: 820px; margin: 0 0 20px; font: var(--body-lg); }
-  .states { display: flex; gap: 8px; margin: 0 0 36px; flex-wrap: wrap; }
+  .lead { color: var(--label-secondary); max-width: 860px; margin: 0 0 20px; font: var(--body-lg); }
+  .states { display: flex; gap: 8px; margin: 0 0 36px; flex-wrap: wrap; position: sticky; top: 0; z-index: 5; padding: 10px 0; background: #0b0b0d; }
   .states button { font: var(--body-md-accent); color: var(--label-primary); background: var(--fill-tertiary); border: 0; border-radius: 100px; padding: 10px 18px; cursor: pointer; }
   .states button.on { background: #fff; color: #333; }
-  .grid { display: flex; flex-wrap: wrap; gap: 40px 28px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 44px 28px; }
   .var { width: 312px; }
   .vhead { display: flex; align-items: baseline; gap: 10px; margin: 0 0 4px; }
   .vnum { font: 700 15px/20px var(--font); color: var(--primary); }
   .vname { font: 700 20px/26px var(--font); }
-  .videa { color: var(--label-secondary); margin: 0 0 14px; font: var(--body-sm); min-height: 32px; }
+  .vref { font: var(--body-sm); color: var(--label-tertiary); }
+  .videa { color: var(--label-secondary); margin: 0 0 14px; font: var(--body-sm); min-height: 48px; }
 
-  /* the device page, real size, zoomed down */
-  .mock { width: 375px; height: 812px; zoom: .832; border-radius: 40px; overflow: hidden; position: relative; isolation: isolate;
+  .mock { width: 375px; height: 790px; zoom: .832; border-radius: 40px; overflow: hidden; position: relative; isolation: isolate;
     background: radial-gradient(420px 520px at 85% 100%, rgba(60, 180, 255, .42), transparent 70%), radial-gradient(300px 420px at 0% 72%, rgba(124, 255, 207, .14), transparent 70%), linear-gradient(rgba(0, 89, 255, .10), rgba(0, 89, 255, .10)), #000;
     box-shadow: 0 0 0 8px #1a1a1d; }
   .tb { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px 0; height: 64px; }
   .gb { width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .1); display: grid; place-items: center; }
   .gb svg { width: 22px; height: 22px; color: #fff; }
   .tt { text-align: center; } .tt b { display: block; font: 600 17px/20px var(--font); } .tt span { font: var(--body-sm); color: var(--label-secondary); }
-  .map { margin: 20px 16px 0; }            /* full width: the same 16 px edges as the cards */
+  .map { margin: 20px 16px 0; }
   .map svg { display: block; width: 100%; height: auto; }
   .word { padding: 0 20px; margin-top: 22px; font: 700 34px/40px var(--font); letter-spacing: .4px; }
   .sub { padding: 0 20px; color: var(--label-secondary); font: var(--body-lg); margin-top: 2px; }
@@ -41,12 +41,13 @@
   .card span i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .card b { font: var(--body-lg-accent); }
   text { font-family: var(--font); }
-  .z, .zl { transition: fill-opacity .4s cubic-bezier(.32,.72,0,1), fill .4s cubic-bezier(.32,.72,0,1); }
+  svg * { transition: fill-opacity .45s cubic-bezier(.32,.72,0,1), stroke-opacity .45s cubic-bezier(.32,.72,0,1), fill .45s cubic-bezier(.32,.72,0,1), stroke .45s cubic-bezier(.32,.72,0,1), opacity .45s cubic-bezier(.32,.72,0,1); }
+  .ppl * { transition: none; }
 </style>
 </head>
 <body>
-<h1>Presence map — minimal, full width</h1>
-<p class="lead">The map is as wide as the cards under it. There is no grid, shadow, glow, gradient, pulse or scale bar. What is left: the room, the zones, the people and, in two of the styles, the furniture as plain shapes.</p>
+<h1>Presence map — grid styles from your references</h1>
+<p class="lead">Seven maps, each built on one of your references and recoloured with the app's own colours (blue #0A84FF, the navy page and the DS zone colours). Each one is full width, like the cards under it. Zones snap to the sensor's 0.5 m squares, so the grid is real: every small square is 0.5 m and every bright line is 1 m.</p>
 <div class="states">
   <button data-s="two" class="on">2 people sitting</button>
   <button data-s="walk">Someone walks in</button>
@@ -55,75 +56,165 @@
 <div class="grid" id="grid"></div>
 
 <script>
-/* ---------- the room (metres; the sensor wall is the top) ---------- */
-const RW = 6, RD = 8, W = 343, S = W / RW, H = Math.round(RD * S);   // 343 × 457: the card width
-const P = (m) => +(m * S).toFixed(1);
+/* ---------- the room: 6 × 8 m, the sensor wall at the top; zones on 0.5 m squares ---------- */
+const RW = 6, RD = 8, W = 343, S = W / RW, H = Math.round(RD * S);
+const P = (m) => +(m * S).toFixed(2);
+const px = (v) => Math.round(v) + 0.5;   // a 1 px line sits on the pixel grid
 const ZONES = [
-  { id: 'sofa', name: 'Sofa', col: '#0A84FF', x0: 1.4, y0: 3.2, x1: 4.2, y1: 5.1 },
-  { id: 'arm', name: 'Armchair', col: '#FF7C0A', x0: 4.35, y0: 2.25, x1: 5.95, y1: 3.85 },
-  { id: 'door', name: 'Door', col: '#30D158', x0: 0.2, y0: 6.6, x1: 1.8, y1: 7.85 },
+  { id: 'sofa', name: 'Sofa', col: '#0A84FF', x0: 1.5, y0: 3.0, x1: 4.0, y1: 5.0 },
+  { id: 'arm', name: 'Armchair', col: '#FF7C0A', x0: 4.5, y0: 2.0, x1: 6.0, y1: 4.0 },
+  { id: 'door', name: 'Door', col: '#30D158', x0: 0, y0: 6.5, x1: 1.5, y1: 8.0 },
 ];
-// plain furniture: kind, centre x, y, width, depth (rounded boxes; lamp and plant are circles)
-const FURN = [['tv', 2.8, 0.3, 1.6, 0.25], ['table', 2.8, 2.55, 1.0, 0.55], ['sofa', 2.8, 4.25, 2.0, 0.9], ['arm', 5.2, 3.05, 0.85, 0.85], ['lamp', 5.55, 1.3, 0.4, 0.4], ['plant', 0.6, 0.6, 0.6, 0.6]];
-const SENSOR_X = 3;
+const FURN = [['tv', 2.75, 0.3, 1.6, 0.25], ['table', 2.75, 2.45, 1.0, 0.55], ['sofa', 2.75, 4.2, 2.0, 0.9], ['arm', 5.25, 3.0, 0.85, 0.85], ['plant', 0.6, 0.6, 0.6, 0.6]];
+const ZBOX = (z) => ({ x: P(z.x0), y: P(z.y0), w: P(z.x1 - z.x0), h: P(z.y1 - z.y0) });
 
 let state = 'two';
 const T0 = performance.now();
 function people(t) {
   if (state === 'empty') return [];
-  if (state === 'two') return [{ x: 2.35, y: 4.2 }, { x: 5.2, y: 3.05 }];
-  const path = [[1.0, 8.3], [1.1, 7.2], [1.7, 6.0], [2.6, 5.2], [3.2, 4.2]], L = 9000, k = (t % L) / L;
+  if (state === 'two') return [{ x: 2.3, y: 4.15 }, { x: 5.25, y: 3.0 }];
+  const path = [[0.75, 8.3], [0.8, 7.2], [1.6, 6.0], [2.6, 5.4], [3.25, 4.15]], L = 9000, k = (t % L) / L;
   const along = (u) => { const n = path.length - 1, f = Math.min(n - 1e-6, u * n), i = Math.floor(f), e = f - i, ee = e * e * (3 - 2 * e); return { x: path[i][0] + (path[i + 1][0] - path[i][0]) * ee, y: path[i][1] + (path[i + 1][1] - path[i][1]) * ee }; };
   let p; if (k < 0.36) p = along(k / 0.36); else if (k < 0.7) p = along(1); else if (k < 0.97) p = along(1 - (k - 0.7) / 0.27); else return [];
   return p.y > 7.95 ? [] : [p];
 }
 const inZone = (z, p) => p.x >= z.x0 && p.x <= z.x1 && p.y >= z.y0 && p.y <= z.y1;
 
-/* ---------- shared pieces ---------- */
-const furn = (fill, stroke) => FURN.map(([k, cx, cy, w, d]) => {
-  const a = stroke ? `fill="none" stroke="${stroke}" stroke-width="1"` : `fill="${fill}"`;
-  if (k === 'lamp' || k === 'plant') return `<circle cx="${P(cx)}" cy="${P(cy)}" r="${P(w / 2)}" ${a}/>`;
-  return `<rect x="${P(cx - w / 2)}" y="${P(cy - d / 2)}" width="${P(w)}" height="${P(d)}" rx="${k === 'tv' ? 3 : 8}" ${a}/>`;
-}).join('');
-const zones = (a0) => ZONES.map((z) => `<rect class="z" data-z="${z.id}" x="${P(z.x0)}" y="${P(z.y0)}" width="${P(z.x1 - z.x0)}" height="${P(z.y1 - z.y0)}" rx="12" fill="${z.col}" fill-opacity="${a0}" data-a0="${a0}" data-a1="${(a0 * 2.2).toFixed(2)}"/>`).join('');
-const labels = () => ZONES.map((z) => `<text class="zl" data-z="${z.id}" data-c="${z.col}" x="${P(z.x0) + 10}" y="${P(z.y0) + 19}" font-size="12" font-weight="600" fill="rgba(255,255,255,.64)">${z.name}</text>`).join('');
-const sensor = () => `<rect x="${P(SENSOR_X) - 12}" y="6" width="24" height="8" rx="4" fill="#fff"/>`;
-const person = `<circle r="7" fill="#0A84FF" stroke="#fff" stroke-width="2"/>`;
+/* ---------- drawing helpers ---------- */
+function lines(step, stroke, w = 1, dash = '') {   // a grid of lines every `step` metres
+  let d = '';
+  for (let x = step; x < RW - 1e-6; x += step) d += `M${px(P(x))},0V${H}`;
+  for (let y = step; y < RD - 1e-6; y += step) d += `M0,${px(P(y))}H${W}`;
+  return `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}" stroke-linecap="round"` : ''}/>`;
+}
+function atCrossings(step, fn, edges = false) {
+  let s = '';
+  for (let x = edges ? 0 : step; x <= RW + 1e-6 - (edges ? 0 : step); x += step) for (let y = edges ? 0 : step; y <= RD + 1e-6 - (edges ? 0 : step); y += step) s += fn(P(x), P(y));
+  return s;
+}
+const furn = (attrs) => FURN.map(([k, cx, cy, w, d]) => k === 'plant'
+  ? `<circle cx="${P(cx)}" cy="${P(cy)}" r="${P(w / 2)}" ${attrs}/>`
+  : `<rect x="${P(cx - w / 2)}" y="${P(cy - d / 2)}" width="${P(w)}" height="${P(d)}" rx="${k === 'tv' ? 2 : 6}" ${attrs}/>`).join('');
+const hatch = (id, col, gap = 8, w = 3) => `<pattern id="${id}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${w}" height="${gap}" fill="${col}"/></pattern>`;
+const sensor = (fill = '#fff') => `<rect x="${P(3) - 12}" y="6" width="24" height="8" rx="4" fill="${fill}"/>`;
+const frame = (id, inner) => `<defs><clipPath id="${id}-c"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs><g clip-path="url(#${id}-c)">${inner}</g>`;
+const PERSON = { blue: `<circle r="7" fill="#0A84FF" stroke="#fff" stroke-width="2"/>`, white: `<circle r="7" fill="#fff" stroke="#0A84FF" stroke-width="2.5"/>` };
+
+/* each zone element carries data-on / data-off attribute sets that paint() swaps */
+const st = (on, off) => `data-on='${JSON.stringify(on)}' data-off='${JSON.stringify(off)}' ${Object.entries(off).map(([k, v]) => `${k}="${v}"`).join(' ')}`;
 
 const V = [
-  { name: 'Flat', idea: 'One flat floor like a card, the furniture as plain darker shapes, zones as a light tint.',
-    base: () => `<rect width="${W}" height="${H}" rx="16" fill="rgba(120,120,128,.24)"/>${zones(0.14)}${furn('rgba(0,0,0,.22)')}${labels()}${sensor()}<g class="ppl"></g>` },
-  { name: 'Flat, no furniture', idea: 'The same, without furniture: only the room, the zones and the people.',
-    base: () => `<rect width="${W}" height="${H}" rx="16" fill="rgba(120,120,128,.24)"/>${zones(0.16)}${labels()}${sensor()}<g class="ppl"></g>` },
-  { name: 'Outline', idea: 'No floor fill: one thin line for the walls and thin lines for the furniture. The page background shows through.',
-    base: () => `<rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="16" fill="none" stroke="rgba(255,255,255,.24)"/>${zones(0.14)}${furn(null, 'rgba(255,255,255,.22)')}${labels()}${sensor()}<g class="ppl"></g>` },
+  { name: 'Tactical', ref: 'ref 1', idea: 'A dark floor with a fine blue grid. Zones are striped in their colour with a solid name tag, and the furniture is outlined like the shapes in your reference.',
+    svg(id) {
+      return frame(id, `<defs>${ZONES.map((z) => hatch(`${id}-h-${z.id}`, z.col, 9, 3.5)).join('')}</defs>
+        <rect width="${W}" height="${H}" fill="#060a12" fill-opacity=".78"/>
+        ${lines(0.5, 'rgba(10,132,255,.10)')}${lines(1, 'rgba(100,170,255,.24)')}
+        ${ZONES.map((z) => { const b = ZBOX(z); return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${z.col}" ${st({ 'fill-opacity': .2 }, { 'fill-opacity': .06 })}/>
+          <rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="url(#${id}-h-${z.id})" ${st({ opacity: .55 }, { opacity: .22 })}/>`; }).join('')}
+        ${furn('fill="rgba(10,132,255,.14)" stroke="#64aaff" stroke-opacity=".75" stroke-width="1.2"')}
+        ${ZONES.map((z) => { const b = ZBOX(z), tw = z.name.length * 7.4 + 12; return `<g data-z="${z.id}" ${st({ opacity: 1 }, { opacity: .7 })}><rect x="${b.x + 6}" y="${b.y + b.h - 24}" width="${tw}" height="18" rx="3" fill="${z.col}"/>
+          <text x="${b.x + 12}" y="${b.y + b.h - 11}" font-size="10.5" font-weight="700" letter-spacing=".6" fill="#000">${z.name.toUpperCase()}</text></g>`; }).join('')}
+        ${sensor()}<g class="ppl"></g>`);
+    }, person: PERSON.blue },
+
+  { name: 'Synth grid', ref: 'refs 2 & 5', idea: 'Navy at the top, turning into the app blue at the bottom. Bright lines every metre, faint lines every 0.5 m, tiny dots in between, and small brackets where the metre lines cross.',
+    svg(id) {
+      return frame(id, `<defs><linearGradient id="${id}-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0f1e"/><stop offset=".55" stop-color="#141a3c"/><stop offset="1" stop-color="#2a6cf0"/></linearGradient></defs>
+        <rect width="${W}" height="${H}" fill="url(#${id}-g)"/>
+        ${lines(0.5, 'rgba(10,132,255,.16)')}${lines(1, 'rgba(60,150,255,.62)')}
+        ${atCrossings(0.25, (x, y) => `<circle cx="${x}" cy="${y}" r=".8" fill="#5fa8ff" fill-opacity=".45"/>`)}
+        ${atCrossings(1, (x, y) => `<rect x="${x - 4}" y="${y - 4}" width="8" height="8" fill="none" stroke="#5fa8ff" stroke-opacity=".45" stroke-width=".8"/>`)}
+        ${ZONES.map((z) => { const b = ZBOX(z); return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${z.col}" stroke="${z.col}" stroke-width="1.2" ${st({ 'fill-opacity': .32, 'stroke-opacity': 1 }, { 'fill-opacity': .12, 'stroke-opacity': .55 })}/>
+          <text data-z="${z.id}" x="${b.x + 8}" y="${b.y + 17}" font-size="11.5" font-weight="600" fill="#fff" ${st({ 'fill-opacity': 1 }, { 'fill-opacity': .7 })}>${z.name}</text>`; }).join('')}
+        ${furn('fill="none" stroke="#9cc4ff" stroke-opacity=".5" stroke-width="1"')}
+        ${sensor()}<g class="ppl"></g>`);
+    }, person: PERSON.white },
+
+  { name: 'Blueprint', ref: 'refs 3 & 4', idea: 'The room as a blue blueprint, lighter in the middle. White grid, white furniture lines, and zones as white dashed frames that fill in when someone is there. People are white.',
+    svg(id) {
+      return frame(id, `<defs><radialGradient id="${id}-g" cx=".5" cy=".55" r=".75"><stop offset="0" stop-color="#2f86ff"/><stop offset=".6" stop-color="#0d4fd0"/><stop offset="1" stop-color="#062b86"/></radialGradient></defs>
+        <rect width="${W}" height="${H}" fill="url(#${id}-g)"/>
+        ${lines(0.25, 'rgba(255,255,255,.07)')}${lines(1, 'rgba(255,255,255,.26)')}
+        ${ZONES.map((z) => { const b = ZBOX(z); return `<rect data-z="${z.id}" x="${b.x + 1.5}" y="${b.y + 1.5}" width="${b.w - 3}" height="${b.h - 3}" fill="#fff" stroke="#fff" stroke-width="1.4" stroke-dasharray="5 4" ${st({ 'fill-opacity': .22, 'stroke-opacity': 1 }, { 'fill-opacity': .04, 'stroke-opacity': .7 })}/>
+          <text x="${b.x + 9}" y="${b.y + 18}" font-size="11.5" font-weight="600" fill="#fff">${z.name}</text>`; }).join('')}
+        ${furn('fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.1"')}
+        ${sensor()}<g class="ppl"></g>`);
+    }, person: PERSON.white },
+
+  { name: 'Crosshair', ref: 'ref 7', idea: 'A deep navy floor with a small + every 0.5 m and a larger + every 2 m, both toned down so they are no longer bright white. Zones are softly striped squares.',
+    svg(id) {
+      const plus = (a, c, w) => (x, y) => `<path d="M${x - a},${y}H${x + a}M${x},${y - a}V${y + a}" stroke="${c}" stroke-width="${w}"/>`;
+      return frame(id, `<defs>${ZONES.map((z) => hatch(`${id}-h-${z.id}`, z.col, 7, 2.5)).join('')}</defs>
+        <rect width="${W}" height="${H}" fill="#03101c" fill-opacity=".85"/>
+        ${lines(2, 'rgba(150,190,240,.08)')}
+        ${atCrossings(0.5, plus(2.5, 'rgba(150,190,240,.26)', .8))}
+        ${atCrossings(2, plus(7, 'rgba(170,205,250,.42)', 1.2))}
+        ${ZONES.map((z) => { const b = ZBOX(z); return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${z.col}" ${st({ 'fill-opacity': .2 }, { 'fill-opacity': .07 })}/>
+          <rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="url(#${id}-h-${z.id})" ${st({ opacity: .4 }, { opacity: .16 })}/>
+          <text data-z="${z.id}" x="${b.x + 8}" y="${b.y + 17}" font-size="11" font-weight="600" fill="${z.col}" ${st({ 'fill-opacity': 1 }, { 'fill-opacity': .75 })}>${z.name}</text>`; }).join('')}
+        ${furn('fill="none" stroke="rgba(170,205,250,.38)" stroke-width="1"')}
+        ${sensor()}<g class="ppl"></g>`);
+    }, person: PERSON.blue },
+
+  { name: 'Dotted lattice', ref: 'ref 8, cleaned', idea: 'Dotted lines every 0.5 m with a small square at every metre, and nothing else: no circles, no random squares, no glowing streaks. A zone is a block of lit squares.',
+    svg(id) {
+      return frame(id, `<rect width="${W}" height="${H}" fill="#041434" fill-opacity=".8"/>
+        ${lines(0.5, 'rgba(150,190,255,.38)', 1, '0.01 3.2')}
+        ${atCrossings(1, (x, y) => `<rect x="${x - 2}" y="${y - 2}" width="4" height="4" fill="#9cc4ff" fill-opacity=".7"/>`)}
+        ${ZONES.map((z) => { const b = ZBOX(z); return `<rect data-z="${z.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${z.col}" stroke="${z.col}" stroke-width="1" ${st({ 'fill-opacity': .34, 'stroke-opacity': .9 }, { 'fill-opacity': .14, 'stroke-opacity': 0 })}/>
+          <text data-z="${z.id}" x="${b.x + 8}" y="${b.y + 17}" font-size="11.5" font-weight="600" fill="#fff" ${st({ 'fill-opacity': 1 }, { 'fill-opacity': .7 })}>${z.name}</text>`; }).join('')}
+        ${furn('fill="rgba(4,20,52,.6)" stroke="#9cc4ff" stroke-opacity=".55" stroke-width="1"')}
+        ${sensor()}<g class="ppl"></g>`);
+    }, person: PERSON.blue },
+
+  { name: 'Brand grid', ref: 'ref 9', idea: 'Large 1 m squares on a navy-to-blue floor. Each zone is a solid tile with its name at the bottom: dark when empty, and white when someone is there, like a device tile that is on at Home. No furniture.',
+    svg(id) {
+      return frame(id, `<defs><linearGradient id="${id}-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0c1422"/><stop offset=".55" stop-color="#1d3f9a"/><stop offset="1" stop-color="#5f9cff"/></linearGradient></defs>
+        <rect width="${W}" height="${H}" fill="url(#${id}-g)"/>
+        ${lines(1, 'rgba(255,255,255,.16)')}
+        ${ZONES.map((z) => { const b = ZBOX(z); return `<g class="bt" data-z="${z.id}"><rect data-z="${z.id}" x="${b.x + .5}" y="${b.y + .5}" width="${b.w - 1}" height="${b.h - 1}" stroke="#fff" stroke-width="1" ${st({ fill: '#ffffff', 'stroke-opacity': 0 }, { fill: '#081116', 'stroke-opacity': .4 })}/>
+          <circle cx="${b.x + 13}" cy="${b.y + b.h - 31}" r="3.5" fill="${z.col}"/>
+          <text data-z="${z.id}" x="${b.x + 21}" y="${b.y + b.h - 27}" font-size="12" font-weight="600" ${st({ fill: '#333333' }, { fill: '#ffffff' })}>${z.name}</text>
+          <text data-z="${z.id}" class="bts" x="${b.x + 9}" y="${b.y + b.h - 11}" font-size="11" ${st({ fill: 'rgba(51,62,77,.64)' }, { fill: 'rgba(255,255,255,.64)' })}>Nobody</text></g>`; }).join('')}
+        ${sensor()}<g class="ppl"></g>`);
+    }, person: PERSON.white, hideInZones: true },
+
+  { name: 'Dot field', ref: 'ref 10', idea: 'A field of dots, one every 0.5 m, getting brighter towards the bottom. Zones are rounded frames drawn with dots, like the pills in your reference. In the zone colour when someone is there, white when not.',
+    svg(id) {
+      return frame(id, `<defs><linearGradient id="${id}-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset=".6" stop-color="#062a55" stop-opacity=".6"/><stop offset="1" stop-color="#2f7fd8" stop-opacity=".75"/></linearGradient></defs>
+        <rect width="${W}" height="${H}" fill="url(#${id}-g)"/>
+        ${atCrossings(0.5, (x, y) => `<circle cx="${x}" cy="${y}" r="1.15" fill="#fff" fill-opacity="${(0.22 + 0.5 * y / H).toFixed(2)}"/>`)}
+        ${ZONES.map((z) => { const b = ZBOX(z), r = Math.min(b.w, b.h) / 2 - 6; return `<rect data-z="${z.id}" x="${b.x + 6}" y="${b.y + 6}" width="${b.w - 12}" height="${b.h - 12}" rx="${Math.min(r, 26)}" fill="${z.col}" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.01 5" ${st({ stroke: z.col, 'stroke-opacity': 1, 'fill-opacity': .14 }, { stroke: '#ffffff', 'stroke-opacity': .75, 'fill-opacity': 0 })}/>
+          <text data-z="${z.id}" x="${b.x + b.w / 2}" y="${b.y + 25}" text-anchor="middle" font-size="10.5" font-weight="600" letter-spacing=".4" ${st({ fill: z.col }, { fill: 'rgba(255,255,255,.8)' })}>${z.name.toUpperCase()}</text>`; }).join('')}
+        ${sensor()}<g class="ppl"></g>`);
+    }, person: PERSON.blue },
 ];
 
 /* ---------- page ---------- */
 const ic = (n) => (typeof icon === 'function' ? icon(n) : '');
 const grid = document.getElementById('grid');
 V.forEach((v, i) => {
-  const el = document.createElement('section'); el.className = 'var';
-  el.innerHTML = `<div class="vhead"><span class="vnum">${i + 1}</span><span class="vname">${v.name}</span></div><p class="videa">${v.idea}</p>
+  const id = 'v' + (i + 1), el = document.createElement('section'); el.className = 'var';
+  el.innerHTML = `<div class="vhead"><span class="vnum">${i + 1}</span><span class="vname">${v.name}</span><span class="vref">${v.ref}</span></div><p class="videa">${v.idea}</p>
     <div class="mock"><div class="tb"><div class="gb">${ic('back')}</div><div class="tt"><b>Living room FP2</b><span>Living Room</span></div><div class="gb">${ic('ir-setting')}</div></div>
-      <div class="map"><svg viewBox="0 0 ${W} ${H}">${v.base()}</svg></div>
+      <div class="map"><svg viewBox="0 0 ${W} ${H}">${v.svg(id)}</svg></div>
       <div class="word"></div><div class="sub"></div>
       <div class="cards">${ZONES.filter((z) => z.id !== 'door').map((z) => `<div class="card" data-z="${z.id}"><span><i style="background:${z.col}"></i>${z.name}</span><b>Nobody</b></div>`).join('')}</div></div>`;
   grid.appendChild(el); v.el = el;
 });
 
 let lastKey = '';
-function frame(now) {
+function tick(now) {
   const ppl = people(now - T0);
   const occ = Object.fromEntries(ZONES.map((z) => [z.id, ppl.filter((p) => inZone(z, p)).length]));
   V.forEach((v) => {
     const g = v.el.querySelector('.ppl');
-    if (g.childElementCount !== ppl.length) g.innerHTML = ppl.map(() => `<g>${person}</g>`).join('');
-    [...g.children].forEach((c, i) => c.setAttribute('transform', `translate(${P(ppl[i].x).toFixed(1)},${P(ppl[i].y).toFixed(1)})`));
+    if (g.childElementCount !== ppl.length) g.innerHTML = ppl.map(() => `<g>${v.person}</g>`).join('');
+    [...g.children].forEach((c, i) => { c.setAttribute('transform', `translate(${P(ppl[i].x).toFixed(1)},${P(ppl[i].y).toFixed(1)})`); if (v.hideInZones) c.style.opacity = ZONES.some((z) => inZone(z, ppl[i])) ? 0 : 1; });
   });
   const key = state + JSON.stringify(occ) + ppl.length;
   if (key !== lastKey) { lastKey = key; paint(occ, ppl); }
-  requestAnimationFrame(frame);
+  requestAnimationFrame(tick);
 }
 function paint(occ, ppl) {
   const names = ZONES.filter((z) => z.id !== 'door' && occ[z.id]).map((z) => z.name);
@@ -132,14 +223,14 @@ function paint(occ, ppl) {
   V.forEach((v) => {
     v.el.querySelector('.word').textContent = word; v.el.querySelector('.sub').textContent = sub;
     v.el.querySelectorAll('.card[data-z]').forEach((c) => { c.querySelector('b').textContent = occ[c.dataset.z] ? 'Someone' : 'Nobody'; });
-    v.el.querySelectorAll('.z').forEach((r) => r.setAttribute('fill-opacity', occ[r.dataset.z] ? r.dataset.a1 : r.dataset.a0));
-    v.el.querySelectorAll('.zl').forEach((t) => t.setAttribute('fill', occ[t.dataset.z] ? '#fff' : 'rgba(255,255,255,.64)'));
+    v.el.querySelectorAll('svg [data-on]').forEach((e) => { const set = JSON.parse(occ[e.dataset.z] ? e.dataset.on : e.dataset.off); Object.entries(set).forEach(([k, val]) => e.setAttribute(k, val)); });
+    v.el.querySelectorAll('.bts').forEach((t) => { t.textContent = occ[t.dataset.z] ? 'Someone' : 'Nobody'; });
   });
 }
 document.querySelectorAll('.states button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('.states button').forEach((x) => x.classList.toggle('on', x === b)); state = b.dataset.s; lastKey = '';
 }));
-requestAnimationFrame(frame);
+requestAnimationFrame(tick);
 </script>
 </body>
 </html>
