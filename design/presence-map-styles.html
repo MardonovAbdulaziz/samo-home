@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Presence map styles</title>
+<title>Presence map — minimal</title>
 <link rel="stylesheet" href="../css/tokens.css">
 <script src="../js/icons.js"></script>
 <style>
@@ -21,18 +21,18 @@
   .vhead { display: flex; align-items: baseline; gap: 10px; margin: 0 0 4px; }
   .vnum { font: 700 15px/20px var(--font); color: var(--primary); }
   .vname { font: 700 20px/26px var(--font); }
-  .videa { color: var(--label-secondary); margin: 0 0 14px; font: var(--body-sm); min-height: 48px; }
+  .videa { color: var(--label-secondary); margin: 0 0 14px; font: var(--body-sm); min-height: 32px; }
 
   /* the device page, real size, zoomed down */
-  .mock { width: 375px; height: 790px; zoom: .832; border-radius: 40px; overflow: hidden; position: relative; isolation: isolate;
+  .mock { width: 375px; height: 812px; zoom: .832; border-radius: 40px; overflow: hidden; position: relative; isolation: isolate;
     background: radial-gradient(420px 520px at 85% 100%, rgba(60, 180, 255, .42), transparent 70%), radial-gradient(300px 420px at 0% 72%, rgba(124, 255, 207, .14), transparent 70%), linear-gradient(rgba(0, 89, 255, .10), rgba(0, 89, 255, .10)), #000;
     box-shadow: 0 0 0 8px #1a1a1d; }
   .tb { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px 0; height: 64px; }
   .gb { width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .1); display: grid; place-items: center; }
   .gb svg { width: 22px; height: 22px; color: #fff; }
   .tt { text-align: center; } .tt b { display: block; font: 600 17px/20px var(--font); } .tt span { font: var(--body-sm); color: var(--label-secondary); }
-  .hero { display: flex; justify-content: center; margin-top: 20px; height: 372px; align-items: flex-start; }
-  .hero svg { overflow: visible; }
+  .map { margin: 20px 16px 0; }            /* full width: the same 16 px edges as the cards */
+  .map svg { display: block; width: 100%; height: auto; }
   .word { padding: 0 20px; margin-top: 22px; font: 700 34px/40px var(--font); letter-spacing: .4px; }
   .sub { padding: 0 20px; color: var(--label-secondary); font: var(--body-lg); margin-top: 2px; }
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 16px; margin-top: 24px; }
@@ -40,13 +40,13 @@
   .card span { font: var(--body-sm); color: var(--label-secondary); display: flex; align-items: center; gap: 6px; }
   .card span i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .card b { font: var(--body-lg-accent); }
-  .num { font-variant-numeric: tabular-nums; }
   text { font-family: var(--font); }
+  .z, .zl { transition: fill-opacity .4s cubic-bezier(.32,.72,0,1), fill .4s cubic-bezier(.32,.72,0,1); }
 </style>
 </head>
 <body>
-<h1>Presence map — six simple styles</h1>
-<p class="lead">The same living room drawn six ways, each inside the real device page. Every style takes its look from the app's other sensor pages: the picture sits straight on the background with no frame and no grid, it uses the pearl-white sensor and the soft dots from the motion sensor page, and it keeps colours few. Use the buttons to switch what is happening in the room.</p>
+<h1>Presence map — minimal, full width</h1>
+<p class="lead">The map is as wide as the cards under it. There is no grid, shadow, glow, gradient, pulse or scale bar. What is left: the room, the zones, the people and, in two of the styles, the furniture as plain shapes.</p>
 <div class="states">
   <button data-s="two" class="on">2 people sitting</button>
   <button data-s="walk">Someone walks in</button>
@@ -56,211 +56,84 @@
 
 <script>
 /* ---------- the room (metres; the sensor wall is the top) ---------- */
-const RW = 6, RD = 8, S = 44, W = RW * S, H = RD * S;      // 44 px per metre → 264 × 352
+const RW = 6, RD = 8, W = 343, S = W / RW, H = Math.round(RD * S);   // 343 × 457: the card width
 const P = (m) => +(m * S).toFixed(1);
 const ZONES = [
   { id: 'sofa', name: 'Sofa', col: '#0A84FF', x0: 1.4, y0: 3.2, x1: 4.2, y1: 5.1 },
   { id: 'arm', name: 'Armchair', col: '#FF7C0A', x0: 4.35, y0: 2.25, x1: 5.95, y1: 3.85 },
-  { id: 'door', name: 'Door', col: '#30D158', x0: 0.2, y0: 6.4, x1: 1.8, y1: 8.0, door: true },
+  { id: 'door', name: 'Door', col: '#30D158', x0: 0.2, y0: 6.6, x1: 1.8, y1: 7.85 },
 ];
-// furniture: kind, centre x, y, width, depth, quarter turns (0 = its back is at the top)
-const FURN = [
-  ['tv', 2.8, 0.28, 1.6, 0.3, 0], ['table', 2.8, 2.55, 1.0, 0.55, 0], ['sofa', 2.8, 4.15, 2.0, 0.9, 2],
-  ['arm', 5.25, 3.0, 0.85, 0.85, 1], ['lamp', 5.55, 1.3, 0.44, 0.44, 0], ['plant', 0.6, 0.65, 0.66, 0.66, 0],
-];
-const DOOR = { x0: 0.55, x1: 1.45 };   // on the bottom wall
-const SENSOR = [3, 0];
+// plain furniture: kind, centre x, y, width, depth (rounded boxes; lamp and plant are circles)
+const FURN = [['tv', 2.8, 0.3, 1.6, 0.25], ['table', 2.8, 2.55, 1.0, 0.55], ['sofa', 2.8, 4.25, 2.0, 0.9], ['arm', 5.2, 3.05, 0.85, 0.85], ['lamp', 5.55, 1.3, 0.4, 0.4], ['plant', 0.6, 0.6, 0.6, 0.6]];
+const SENSOR_X = 3;
 
-/* ---------- people over time ---------- */
 let state = 'two';
 const T0 = performance.now();
 function people(t) {
   if (state === 'empty') return [];
-  if (state === 'two') { const b = Math.sin(t / 900) * 0.03; return [{ x: 2.35, y: 4.0 + b, still: 1 }, { x: 5.2, y: 3.0 - b, still: 1 }]; }
-  // walk in through the door, cross the room, sit on the sofa, stay, walk back out
-  const path = [[1.0, 8.3], [1.1, 7.2], [1.7, 6.0], [2.6, 5.2], [3.2, 4.1]], L = 9000, k = (t % L) / L;
+  if (state === 'two') return [{ x: 2.35, y: 4.2 }, { x: 5.2, y: 3.05 }];
+  const path = [[1.0, 8.3], [1.1, 7.2], [1.7, 6.0], [2.6, 5.2], [3.2, 4.2]], L = 9000, k = (t % L) / L;
   const along = (u) => { const n = path.length - 1, f = Math.min(n - 1e-6, u * n), i = Math.floor(f), e = f - i, ee = e * e * (3 - 2 * e); return { x: path[i][0] + (path[i + 1][0] - path[i][0]) * ee, y: path[i][1] + (path[i + 1][1] - path[i][1]) * ee }; };
-  let p;
-  if (k < 0.36) p = along(k / 0.36); else if (k < 0.7) p = { ...along(1), still: 1 }; else if (k < 0.97) p = along(1 - (k - 0.7) / 0.27); else return [];
+  let p; if (k < 0.36) p = along(k / 0.36); else if (k < 0.7) p = along(1); else if (k < 0.97) p = along(1 - (k - 0.7) / 0.27); else return [];
   return p.y > 7.95 ? [] : [p];
 }
-const TILES = [
-  { id: 'sofa', name: 'Sofa', col: '#0A84FF', x0: 1.0, y0: 3.0, x1: 3.8, y1: 5.2 },
-  { id: 'arm', name: 'Armchair', col: '#FF7C0A', x0: 3.95, y0: 1.8, x1: 6.0, y1: 4.0 },
-  { id: 'door', name: 'Door', col: '#30D158', x0: 0, y0: 6.6, x1: 2.4, y1: 8.0 },
-];
 const inZone = (z, p) => p.x >= z.x0 && p.x <= z.x1 && p.y >= z.y0 && p.y <= z.y1;
 
-/* ---------- shared bits ---------- */
-const PEARL = `<radialGradient id="ID-pearl" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e3e8ee"/><stop offset="1" stop-color="#b9c2cd"/></radialGradient>`;
-const halo = (id, c, a) => `<radialGradient id="${id}">${[[0, 1], [0.12, 0.9], [0.25, 0.72], [0.4, 0.5], [0.55, 0.3], [0.7, 0.15], [0.84, 0.05], [0.94, 0.012], [1, 0]].map(([o, k]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${(a * k).toFixed(3)}"/>`).join('')}</radialGradient>`;
-const sensorPill = (id) => `<g transform="translate(${P(SENSOR[0])},${0})"><rect x="-13" y="-5" width="26" height="10" rx="5" fill="url(#${id}-pearl)" stroke="rgba(255,255,255,.7)" stroke-width=".8"/><circle r="1.6" fill="rgba(0,0,0,.25)"/></g>`;
-// a piece of furniture as plain top-down shapes; look = { fill, stroke, sw, accent }
-function furn(kind, cx, cy, w, d, rot, L) {
-  const ww = P(w), dd = P(d), x = -ww / 2, y = -dd / 2;
-  const rect = (a, b, c2, e, r, f, s) => `<rect x="${(+a).toFixed(1)}" y="${(+b).toFixed(1)}" width="${(+c2).toFixed(1)}" height="${(+e).toFixed(1)}" rx="${r}" fill="${f || L.fill}" ${L.stroke ? `stroke="${s || L.stroke}" stroke-width="${L.sw}"` : ''}/>`;
-  let g = '';
-  if (kind === 'sofa' || kind === 'arm') {
-    const arm = kind === 'sofa' ? ww * 0.1 : ww * 0.18;
-    g = rect(x, y, ww, dd, 7) + rect(x + 2, y + 2, ww - 4, dd * 0.28, 5, L.accent) + rect(x + 2, y + 2, arm, dd - 4, 5, L.accent) + rect(x + ww - 2 - arm, y + 2, arm, dd - 4, 5, L.accent);
-    if (kind === 'sofa') { const sx = x + arm + 3, sw = (ww - 2 * arm - 10) / 2; g += rect(sx, y + dd * 0.33, sw, dd * 0.6, 4, L.seat) + rect(sx + sw + 4, y + dd * 0.33, sw, dd * 0.6, 4, L.seat); }
-    else g += rect(x + arm + 3, y + dd * 0.33, ww - 2 * arm - 6, dd * 0.6, 4, L.seat);
-  } else if (kind === 'table') g = rect(x, y, ww, dd, 5);
-  else if (kind === 'tv') g = rect(x, y, ww, dd * 0.5, 2, L.accent) + rect(x + ww * 0.15, y + dd * 0.5, ww * 0.7, dd * 0.4, 2);
-  else if (kind === 'lamp') g = `<circle r="${ww / 2}" fill="${L.fill}" ${L.stroke ? `stroke="${L.stroke}" stroke-width="${L.sw}"` : ''}/><circle r="${ww / 6}" fill="${L.accent}"/>`;
-  else if (kind === 'plant') { g = `<circle r="${ww * 0.26}" fill="${L.accent}" ${L.stroke ? `stroke="${L.stroke}" stroke-width="${L.sw}"` : ''}/>`;
-    for (let i = 0; i < 6; i++) { const a = i * 60 + 15; g += `<ellipse cx="0" cy="${-ww * 0.3}" rx="${ww * 0.11}" ry="${ww * 0.2}" transform="rotate(${a})" fill="${L.fill}" ${L.stroke ? `stroke="${L.stroke}" stroke-width="${L.sw}"` : ''}/>`; } }
-  return `<g transform="translate(${P(cx)},${P(cy)}) rotate(${rot * 90})">${g}</g>`;
-}
-const allFurn = (L) => FURN.map((f) => furn(...f, L)).join('');
-const doorSwing = (stroke, sw = 1) => { const a = P(DOOR.x0), b = P(DOOR.x1), r = b - a; return `<path d="M${a},${H} L${a},${H - r} A${r},${r} 0 0 1 ${b},${H}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="3 3"/><line x1="${a}" y1="${H}" x2="${a}" y2="${H - r}" stroke="${stroke.replace(/[\d.]+\)$/, '.8)')}" stroke-width="2" stroke-linecap="round"/>`; };
-const zr = (z, pad = 0) => ({ x: P(z.x0) + pad, y: P(z.y0) + pad, w: P(z.x1 - z.x0) - 2 * pad, h: P(z.y1 - z.y0) - 2 * pad });
-// a dot field (every `step` m) inside the room; returns circles with data for tinting
-function dotField(step, r, test) { let s = ''; for (let y = step / 2; y < RD; y += step) for (let x = step / 2; x < RW; x += step) { if (test && !test(x, y)) continue; s += `<circle cx="${P(x)}" cy="${P(y)}" r="${r}"/>`; } return s; }
-const blockedByFurn = (x, y) => FURN.some(([k, cx, cy, w, d, rot]) => { if (k === 'lamp' || k === 'plant') return Math.hypot(x - cx, y - cy) < w / 2 + 0.05; const [bw, bd] = rot % 2 ? [d, w] : [w, d]; return Math.abs(x - cx) < bw / 2 + 0.05 && Math.abs(y - cy) < bd / 2 + 0.05; });
+/* ---------- shared pieces ---------- */
+const furn = (fill, stroke) => FURN.map(([k, cx, cy, w, d]) => {
+  const a = stroke ? `fill="none" stroke="${stroke}" stroke-width="1"` : `fill="${fill}"`;
+  if (k === 'lamp' || k === 'plant') return `<circle cx="${P(cx)}" cy="${P(cy)}" r="${P(w / 2)}" ${a}/>`;
+  return `<rect x="${P(cx - w / 2)}" y="${P(cy - d / 2)}" width="${P(w)}" height="${P(d)}" rx="${k === 'tv' ? 3 : 8}" ${a}/>`;
+}).join('');
+const zones = (a0) => ZONES.map((z) => `<rect class="z" data-z="${z.id}" x="${P(z.x0)}" y="${P(z.y0)}" width="${P(z.x1 - z.x0)}" height="${P(z.y1 - z.y0)}" rx="12" fill="${z.col}" fill-opacity="${a0}" data-a0="${a0}" data-a1="${(a0 * 2.2).toFixed(2)}"/>`).join('');
+const labels = () => ZONES.map((z) => `<text class="zl" data-z="${z.id}" data-c="${z.col}" x="${P(z.x0) + 10}" y="${P(z.y0) + 19}" font-size="12" font-weight="600" fill="rgba(255,255,255,.64)">${z.name}</text>`).join('');
+const sensor = () => `<rect x="${P(SENSOR_X) - 12}" y="6" width="24" height="8" rx="4" fill="#fff"/>`;
+const person = `<circle r="7" fill="#0A84FF" stroke="#fff" stroke-width="2"/>`;
 
-/* ---------- the six styles ---------- */
 const V = [
-  { name: 'Pearl model', idea: 'The room is a small white model seen from above, like the pearl sensor and the door picture. The furniture is soft white, zones are a light tint, and people are blue.',
-    base(id) {
-      const L = { fill: 'url(#' + id + '-fur)', accent: 'rgba(255,255,255,.55)', seat: 'rgba(255,255,255,.75)' };
-      return `<defs>${PEARL.replace('ID', id)}${halo(id + '-ph', '#0A84FF', .45)}
-        <linearGradient id="${id}-fur" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef1f5"/><stop offset="1" stop-color="#b4bcc7"/></linearGradient>
-        <linearGradient id="${id}-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(255,255,255,.09)"/><stop offset="1" stop-color="rgba(255,255,255,.04)"/></linearGradient>
-        <filter id="${id}-sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#000" flood-opacity=".45"/></filter></defs>
-        <rect width="${W}" height="${H}" rx="22" fill="url(#${id}-floor)" stroke="rgba(255,255,255,.16)"/>
-        ${ZONES.map((z) => { const r = zr(z, 3); return `<rect class="z" data-z="${z.id}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="12" fill="${z.col}" data-a0=".10" data-a1=".26" fill-opacity=".10"/>`; }).join('')}
-        <g filter="url(#${id}-sh)">${allFurn(L)}</g>${doorSwing('rgba(255,255,255,.4)')}
-        ${ZONES.map((z) => `<text class="zl" data-z="${z.id}" x="${P(z.x0) + 4}" y="${P(z.y0) - 6}" font-size="11" font-weight="600" fill="rgba(255,255,255,.55)" data-c="${z.col}">${z.name}</text>`).join('')}
-        ${sensorPill(id)}<g class="ppl"></g>`;
-    },
-    person: (id) => `<circle r="22" fill="url(#${id}-ph)"/><circle r="8" fill="#fff"/><circle r="6.2" fill="#0A84FF"/>`,
-  },
-  { name: 'Dot floor', idea: 'The floor is made of the same small dots as the motion sensor page. Where someone is, the dots turn warm like on the motion page. Zone dots take the zone colour, and the furniture is a thin outline.',
-    base(id) {
-      const L = { fill: 'none', stroke: 'rgba(255,255,255,.34)', sw: 1.2, accent: 'none', seat: 'none' };
-      const tint = (x, y) => { const z = ZONES.find((q) => inZone(q, { x, y })); return z ? z.col : null; };
-      let cool = '', zoned = '';
-      for (let y = 0.2; y < RD; y += 0.32) for (let x = 0.2; x < RW; x += 0.32) { if (blockedByFurn(x, y)) continue; const c = tint(x, y), r = 1.5;
-        if (c) zoned += `<circle class="zd" data-z="${ZONES.find((q) => inZone(q, { x, y })).id}" cx="${P(x)}" cy="${P(y)}" r="${r}" fill="${c}" fill-opacity=".45"/>`; else cool += `<circle cx="${P(x)}" cy="${P(y)}" r="${r}"/>`; }
-      return `<defs>${PEARL.replace('ID', id)}${halo(id + '-warm', '#ffd59a', .22)}
-        <radialGradient id="${id}-mk"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-        <mask id="${id}-m" maskUnits="userSpaceOnUse" x="-20" y="-20" width="${W + 40}" height="${H + 40}"><g class="mk"></g></mask></defs>
-        <g fill="#9cc4ff" fill-opacity=".26">${cool}</g><g>${zoned}</g>
-        <g mask="url(#${id}-m)" fill="#ffd59a">${dotField(0.32, 1.9, (x, y) => !blockedByFurn(x + 0.04, y + 0.04)).replace(/cx="([\d.]+)" cy="([\d.]+)"/g, (m, a, b) => `cx="${(+a + P(0.04)).toFixed(1)}" cy="${(+b + P(0.04)).toFixed(1)}"`)}</g>
-        ${allFurn(L)}${doorSwing('rgba(255,255,255,.3)')}
-        ${ZONES.map((z) => `<text class="zl" data-z="${z.id}" x="${P(z.x0) + 4}" y="${P(z.y0) - 6}" font-size="11" font-weight="600" fill="rgba(255,255,255,.55)" data-c="${z.col}">${z.name}</text>`).join('')}
-        <circle cx="${P(SENSOR[0])}" cy="0" r="10" fill="url(#${id}-pearl)" stroke="rgba(255,255,255,.7)" stroke-width=".8"/><g class="ppl"></g>`;
-    },
-    person: (id) => `<circle r="26" fill="url(#${id}-warm)"/><circle r="6" fill="#ffd59a"/><circle r="6" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="1.2"/>`,
-    mask: true,
-  },
-  { name: 'Line plan', idea: 'Only the walls and the outlines of the furniture, like a simple drawing of a flat. There is no floor box: the page background shows through. Zones are soft colour, people are blue dots.',
-    base(id) {
-      const L = { fill: 'none', stroke: 'rgba(255,255,255,.42)', sw: 1.2, accent: 'none', seat: 'none' };
-      const a = P(DOOR.x0), b = P(DOOR.x1);
-      return `<defs>${PEARL.replace('ID', id)}${halo(id + '-ph', '#0A84FF', .5)}</defs>
-        ${ZONES.map((z) => { const r = zr(z, 2); return `<rect class="z" data-z="${z.id}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="10" fill="${z.col}" data-a0=".12" data-a1=".30" fill-opacity=".12"/>`; }).join('')}
-        <path d="M${a},${H} L16,${H} Q0,${H} 0,${H - 16} L0,16 Q0,0 16,0 L${W - 16},0 Q${W},0 ${W},16 L${W},${H - 16} Q${W},${H} ${W - 16},${H} L${b},${H}" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="2.5" stroke-linecap="round"/>
-        ${allFurn(L)}${doorSwing('rgba(255,255,255,.35)')}
-        ${ZONES.map((z) => `<text class="zl" data-z="${z.id}" x="${P(z.x0) + 4}" y="${P(z.y0) - 6}" font-size="11" font-weight="600" fill="rgba(255,255,255,.55)" data-c="${z.col}">${z.name}</text>`).join('')}
-        ${sensorPill(id)}<g class="ppl"></g>`;
-    },
-    person: (id) => `<circle r="20" fill="url(#${id}-ph)"/><circle r="7.5" fill="#fff"/><circle r="5.8" fill="#0A84FF"/>`,
-  },
-  { name: 'Quiet shapes', idea: 'The floor is the same see-through grey as the cards under it. The furniture is one calm grey shape with no colours. An empty zone is just an outline, and when someone is in it the zone fills with its colour, like a chosen chip.',
-    base(id) {
-      const L = { fill: 'rgba(255,255,255,.13)', accent: 'rgba(255,255,255,.07)', seat: 'rgba(255,255,255,.07)' };
-      return `<defs>${PEARL.replace('ID', id)}</defs>
-        <rect width="${W}" height="${H}" rx="22" fill="rgba(120,120,128,.24)"/>
-        ${allFurn(L)}${doorSwing('rgba(255,255,255,.3)')}
-        ${ZONES.map((z) => { const r = zr(z, 3); return `<rect class="z q" data-z="${z.id}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="12" fill="${z.col}" fill-opacity="0" stroke="${z.col}" stroke-opacity=".75" stroke-width="1.5" data-a0="0" data-a1=".85"/>`; }).join('')}
-        ${ZONES.map((z) => `<text class="zl q" data-z="${z.id}" x="${P(z.x0) + 11}" y="${P(z.y0) + 18}" font-size="11" font-weight="600" fill="${z.col}" data-c="${z.col}">${z.name}</text>`).join('')}
-        ${sensorPill(id)}<g class="ppl"></g>`;
-    },
-    person: () => `<circle r="9.5" fill="#000" fill-opacity=".28"/><circle r="7.5" fill="#fff"/>`,
-  },
-  { name: 'Zone tiles', idea: 'No furniture at all: the room is only the places that matter, as tiles. An empty tile is grey; when someone is there it turns white, like a device tile that is on at Home. The simplest one to read.',
-    base(id) {
-      return `<defs>${PEARL.replace('ID', id)}</defs>
-        <rect width="${W}" height="${H}" rx="22" fill="rgba(120,120,128,.14)"/>
-        ${TILES.map((z) => { const r = zr(z, 3); return `<g class="tile" data-z="${z.id}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="14"/>
-          <circle cx="${r.x + 14}" cy="${r.y + 16}" r="3.5" fill="${z.col}"/>
-          <text x="${r.x + 23}" y="${r.y + 20}" font-size="12" font-weight="600" class="tn">${z.name}</text>
-          <text x="${r.x + 10}" y="${r.y + r.h - 11}" font-size="11" class="ts">Nobody</text></g>`; }).join('')}
-        ${sensorPill(id)}<g class="ppl"></g>`;
-    },
-    person: () => `<circle r="9" fill="#000" fill-opacity=".2"/><circle r="7" fill="#0A84FF"/><circle r="7" fill="none" stroke="#fff" stroke-width="1.6"/>`,
-    tiles: true,
-  },
-  { name: 'Sensor fan', idea: 'The motion sensor picture, grown up: the pearl sensor and a fan of dots showing what it sees. A person warms the dots where they are, and zones are a tint in the fan. There is no room and no furniture.',
-    base(id) {
-      const cx = W / 2, R = 330, A0 = 30, A1 = 150;   // 8 m → 330 px, 120° view
-      let cool = '', warm = '', zoned = '';
-      for (let j = 1; j <= 14; j++) { const r = j * R / 14, n = Math.round(4 + j * 2.1); for (let i = 0; i <= n; i++) { const a = (A0 + (A1 - A0) * i / n) * Math.PI / 180, x = cx + r * Math.cos(a), y = r * Math.sin(a) * 0.98;
-        if (x < -30 || x > W + 30) continue; const mx = x / (W / RW), my = y / (H / RD), z = ZONES.find((q) => !q.door && inZone(q, { x: mx, y: my })), rad = (1.2 + j * 0.06).toFixed(2), op = (0.32 - j * 0.012).toFixed(3);
-        const c = `cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad}"`; if (z) zoned += `<circle class="zd" data-z="${z.id}" ${c} fill="${z.col}" fill-opacity=".5"/>`; else cool += `<circle ${c} fill-opacity="${op}"/>`; warm += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(+rad + 0.5).toFixed(2)}"/>`; } }
-      return `<defs>${PEARL.replace('ID', id)}${halo(id + '-cool', '#6fb3ff', .12)}${halo(id + '-warm', '#ffd59a', .2)}
-        <radialGradient id="${id}-mk"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-        <mask id="${id}-m" maskUnits="userSpaceOnUse" x="-80" y="-20" width="${W + 160}" height="${H + 60}"><g class="mk"></g></mask></defs>
-        <circle cx="${cx}" cy="0" r="150" fill="url(#${id}-cool)"/>
-        <g fill="#9cc4ff">${cool}</g><g>${zoned}</g><g mask="url(#${id}-m)" fill="#ffd59a">${warm}</g>
-        ${ZONES.filter((z) => !z.door).map((z) => `<text class="zl" data-z="${z.id}" x="${(P(z.x0) + P(z.x1)) / 2}" y="${P(z.y1) + 16}" text-anchor="middle" font-size="11" font-weight="600" fill="rgba(255,255,255,.55)" data-c="${z.col}">${z.name}</text>`).join('')}
-        <circle cx="${cx}" cy="0" r="15" fill="url(#${id}-pearl)" stroke="rgba(255,255,255,.7)" stroke-width="1"/><circle cx="${cx}" cy="9" r="1.8" fill="rgba(0,0,0,.16)"/><g class="ppl"></g>`;
-    },
-    person: (id) => `<circle r="28" fill="url(#${id}-warm)"/><circle r="5.5" fill="#ffd59a"/>`,
-    mask: true,
-  },
+  { name: 'Flat', idea: 'One flat floor like a card, the furniture as plain darker shapes, zones as a light tint.',
+    base: () => `<rect width="${W}" height="${H}" rx="16" fill="rgba(120,120,128,.24)"/>${zones(0.14)}${furn('rgba(0,0,0,.22)')}${labels()}${sensor()}<g class="ppl"></g>` },
+  { name: 'Flat, no furniture', idea: 'The same, without furniture: only the room, the zones and the people.',
+    base: () => `<rect width="${W}" height="${H}" rx="16" fill="rgba(120,120,128,.24)"/>${zones(0.16)}${labels()}${sensor()}<g class="ppl"></g>` },
+  { name: 'Outline', idea: 'No floor fill: one thin line for the walls and thin lines for the furniture. The page background shows through.',
+    base: () => `<rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="16" fill="none" stroke="rgba(255,255,255,.24)"/>${zones(0.14)}${furn(null, 'rgba(255,255,255,.22)')}${labels()}${sensor()}<g class="ppl"></g>` },
 ];
 
 /* ---------- page ---------- */
 const ic = (n) => (typeof icon === 'function' ? icon(n) : '');
 const grid = document.getElementById('grid');
 V.forEach((v, i) => {
-  const id = 'v' + (i + 1);
   const el = document.createElement('section'); el.className = 'var';
   el.innerHTML = `<div class="vhead"><span class="vnum">${i + 1}</span><span class="vname">${v.name}</span></div><p class="videa">${v.idea}</p>
-    <div class="mock"><div class="tb"><div class="gb">${ic('back') || '‹'}</div><div class="tt"><b>Living room FP2</b><span>Living Room</span></div><div class="gb">${ic('ir-setting') || '⚙'}</div></div>
-      <div class="hero"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${v.base(id)}</svg></div>
+    <div class="mock"><div class="tb"><div class="gb">${ic('back')}</div><div class="tt"><b>Living room FP2</b><span>Living Room</span></div><div class="gb">${ic('ir-setting')}</div></div>
+      <div class="map"><svg viewBox="0 0 ${W} ${H}">${v.base()}</svg></div>
       <div class="word"></div><div class="sub"></div>
-      <div class="cards">${ZONES.filter((z) => !z.door).map((z) => `<div class="card" data-z="${z.id}"><span><i style="background:${z.col}"></i>${z.name}</span><b>Nobody</b></div>`).join('')}
-        <div class="card" style="grid-column:1/-1"><span>Occupied today</span><b class="num">2 h 6 min</b></div></div></div>`;
-  grid.appendChild(el);
-  v.el = el; v.id = id;
-  if (v.tiles) el.querySelectorAll('.tile').forEach((g) => { g.querySelector('rect').setAttribute('fill', 'rgba(120,120,128,.3)'); });
+      <div class="cards">${ZONES.filter((z) => z.id !== 'door').map((z) => `<div class="card" data-z="${z.id}"><span><i style="background:${z.col}"></i>${z.name}</span><b>Nobody</b></div>`).join('')}</div></div>`;
+  grid.appendChild(el); v.el = el;
 });
-const fixIcons = () => document.querySelectorAll('.gb').forEach((g) => { if (!g.querySelector('svg')) g.style.font = '600 22px/1 system-ui'; });
-fixIcons();
 
 let lastKey = '';
 function frame(now) {
-  const t = now - T0, ppl = people(t);
+  const ppl = people(now - T0);
   const occ = Object.fromEntries(ZONES.map((z) => [z.id, ppl.filter((p) => inZone(z, p)).length]));
-  const key = state + JSON.stringify(occ) + ppl.length;
   V.forEach((v) => {
     const g = v.el.querySelector('.ppl');
-    if (g.childElementCount !== ppl.length) g.innerHTML = ppl.map(() => `<g>${v.person(v.id)}</g>`).join('');
-    [...g.children].forEach((c, i) => { c.setAttribute('transform', `translate(${P(ppl[i].x).toFixed(1)},${P(ppl[i].y).toFixed(1)})`); if (v.tiles) c.style.opacity = ZONES.some((z) => inZone(z, ppl[i])) ? 0 : 1; });
-    if (v.mask) { const mk = v.el.querySelector('.mk'); if (mk.childElementCount !== ppl.length) mk.innerHTML = ppl.map(() => `<circle r="44" fill="url(#${v.id}-mk)"/>`).join('');
-      [...mk.children].forEach((c, i) => { c.setAttribute('cx', P(ppl[i].x)); c.setAttribute('cy', P(ppl[i].y)); }); }
+    if (g.childElementCount !== ppl.length) g.innerHTML = ppl.map(() => `<g>${person}</g>`).join('');
+    [...g.children].forEach((c, i) => c.setAttribute('transform', `translate(${P(ppl[i].x).toFixed(1)},${P(ppl[i].y).toFixed(1)})`));
   });
+  const key = state + JSON.stringify(occ) + ppl.length;
   if (key !== lastKey) { lastKey = key; paint(occ, ppl); }
   requestAnimationFrame(frame);
 }
 function paint(occ, ppl) {
-  const names = ZONES.filter((z) => !z.door && occ[z.id]).map((z) => z.name);
+  const names = ZONES.filter((z) => z.id !== 'door' && occ[z.id]).map((z) => z.name);
   const word = ppl.length === 0 ? 'Nobody here' : ppl.length === 1 ? 'Someone here' : `${ppl.length} people`;
   const sub = ppl.length === 0 ? 'Last seen 9:40' : names.length ? names.join(' · ') : occ.door ? 'At the door' : 'Walking';
   V.forEach((v) => {
     v.el.querySelector('.word').textContent = word; v.el.querySelector('.sub').textContent = sub;
     v.el.querySelectorAll('.card[data-z]').forEach((c) => { c.querySelector('b').textContent = occ[c.dataset.z] ? 'Someone' : 'Nobody'; });
-    v.el.querySelectorAll('.z').forEach((r) => { const on = !!occ[r.dataset.z]; r.style.transition = 'fill-opacity .5s cubic-bezier(.32,.72,0,1)'; r.setAttribute('fill-opacity', on ? r.dataset.a1 : r.dataset.a0); });
-    v.el.querySelectorAll('.zl').forEach((tx) => { const on = !!occ[tx.dataset.z]; tx.setAttribute('fill', tx.classList.contains('q') ? (on ? '#fff' : tx.dataset.c) : on ? tx.dataset.c : 'rgba(255,255,255,.55)'); });
-    v.el.querySelectorAll('.zd').forEach((d) => { d.style.transition = 'fill-opacity .5s'; d.setAttribute('fill-opacity', occ[d.dataset.z] ? '.95' : '.4'); });
-    v.el.querySelectorAll('.tile').forEach((g) => { const n = occ[g.dataset.z], on = !!n, z = ZONES.find((q) => q.id === g.dataset.z);
-      const r = g.querySelector('rect'); r.style.transition = 'fill .4s'; r.setAttribute('fill', on ? '#fff' : 'rgba(120,120,128,.3)');
-      g.querySelector('.tn').setAttribute('fill', on ? '#333' : '#fff'); const s = g.querySelector('.ts'); s.setAttribute('fill', on ? 'rgba(51,62,77,.64)' : 'rgba(255,255,255,.64)');
-      s.textContent = on ? (n === 1 ? 'Someone' : n + ' people') : 'Nobody'; });
+    v.el.querySelectorAll('.z').forEach((r) => r.setAttribute('fill-opacity', occ[r.dataset.z] ? r.dataset.a1 : r.dataset.a0));
+    v.el.querySelectorAll('.zl').forEach((t) => t.setAttribute('fill', occ[t.dataset.z] ? '#fff' : 'rgba(255,255,255,.64)'));
   });
 }
 document.querySelectorAll('.states button').forEach((b) => b.addEventListener('click', () => {
