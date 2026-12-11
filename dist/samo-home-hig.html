@@ -10627,7 +10627,7 @@ const RoomMap = (() => {
       const mx = (sx0 + ex) / 2, my = (syy + ey) / 2;
       // user 2026-12-11: white, and each piece (above and below “4 m”) faint at both ends, a little brighter in its middle
       const seg = (x0, y0, x1, y1) => { const g = c.createLinearGradient(x0, y0, x1, y1);
-        g.addColorStop(0, 'rgba(255,255,255,0.04)'); g.addColorStop(0.5, 'rgba(255,255,255,0.4)'); g.addColorStop(1, 'rgba(255,255,255,0.04)');
+        g.addColorStop(0, 'rgba(255,255,255,0.02)'); g.addColorStop(0.5, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0.02)');
         c.strokeStyle = g; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
       c.setLineDash([]); c.lineWidth = 1;
       if (L > 2 * gap + 16) { seg(sx0, syy, mx - ux * gap, my - uy * gap); seg(mx + ux * gap, my + uy * gap, ex, ey); } else seg(sx0, syy, ex, ey);
