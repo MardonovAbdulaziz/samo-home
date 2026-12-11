@@ -10606,16 +10606,14 @@ const RoomMap = (() => {
       c.fillStyle = rgba('blue', 0.28); c.fillRect(x0, y0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
       c.font = FONT(600, 11); c.fillStyle = '#fff'; c.textBaseline = 'top'; c.fillText(`${+(w / M).toFixed(1)} × ${+(h / M).toFixed(1)} m`, x0 + 6, y0 + 6); }
     // 7 · distance-only sensors: a soft band at the distance it reports; presence-only: the view glows
-    // (user 2026-12-11: the hard blue stroke looked broken) — a soft glow that fades out on both sides of the distance,
+    // (user 2026-12-11: the hard blue stroke looked broken, then the blurred glow looked rough) — a flat see-through band,
     // only inside what the sensor sees, and “About 2 m” on it straight ahead. No person icon: the sensor knows how far,
     // not where on that line
     if (o.distance != null) {
-      const R = o.distance * M, w = Math.max(14, 0.45 * M), v = VIEW[m.mount] || VIEW.wall, a0 = v[0] * Math.PI / 180, a1 = v[1] * Math.PI / 180;
+      const R = o.distance * M, w = 0.25 * M, v = VIEW[m.mount] || VIEW.wall, a0 = v[0] * Math.PI / 180, a1 = v[1] * Math.PI / 180;
       c.save(); view(); c.clip();
-      const g = c.createRadialGradient(SX, SY, Math.max(0, R - w), SX, SY, R + w);
-      g.addColorStop(0, rgba('blue', 0)); g.addColorStop(0.5, rgba('blue', 0.2)); g.addColorStop(1, rgba('blue', 0));
-      c.fillStyle = g; c.beginPath(); c.arc(SX, SY, R + w, 0, TAU); c.arc(SX, SY, Math.max(0, R - w), 0, TAU, true); c.fill('evenodd');
-      c.strokeStyle = rgba('blue', 0.55); c.lineWidth = 1.5; c.beginPath(); c.arc(SX, SY, R, ceil ? 0 : a0, ceil ? TAU : a1); c.stroke();
+      c.fillStyle = rgba('blue', 0.12); c.beginPath(); c.arc(SX, SY, R + w, 0, TAU); c.arc(SX, SY, Math.max(0, R - w), 0, TAU, true); c.fill('evenodd');
+      c.strokeStyle = rgba('blue', 0.7); c.lineWidth = 1.5; c.beginPath(); c.arc(SX, SY, R, ceil ? 0 : a0, ceil ? TAU : a1); c.stroke();
       c.restore();
       const mid = ceil ? Math.PI / 2 : (a0 + a1) / 2, lx = SX + Math.cos(mid) * R, ly = SY + Math.sin(mid) * R;
       const txt = `About ${+o.distance.toFixed(1)} m`; c.font = FONT(600, 12); const tw = c.measureText(txt).width;
