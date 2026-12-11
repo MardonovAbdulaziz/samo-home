@@ -118,7 +118,7 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   await click('.footer-cta [data-action="pz-new"]'); await sl(600);
   await click('[data-action="pz-newkind"][data-v="zone"]'); await sl(900);
   s = await ev(() => ({ url: location.href.split('/').pop(), z: Store.device('d-fp2').zones.slice(-1)[0], tips: !!document.querySelector('[data-action="pz-tipok"]') }));
-  ok('Zones: New zone → “A place for people” → an empty new zone page (no name, no squares) + how-to-draw tips the first time', /&new=1/.test(s.url) && s.z.cells.length === 0 && s.z.name === '' && s.z.draft && s.tips, JSON.stringify({ url: s.url, n: s.z.cells.length, name: s.z.name, tips: s.tips }));
+  ok('Zones: New zone → “A place for people” → a new zone page named “Zone 1” (like Aqara), no squares yet + how-to-draw tips the first time', /&new=1/.test(s.url) && s.z.cells.length === 0 && /^Zone \d+$/.test(s.z.name) && s.z.draft && s.tips, JSON.stringify({ url: s.url, n: s.z.cells.length, name: s.z.name, tips: s.tips }));
   await click('[data-action="pz-tipoff"]'); await sl(150); await click('[data-action="pz-tipok"]'); await sl(400);
   ok('Zones: “Don\'t show this again” + OK keeps the tips away', await ev(() => Store.state.zoneTipsOff === true));
   await go('places.html?id=d-fp2&from=device'); await sl(300);
@@ -130,7 +130,7 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   ok('Zones: dragging on the map of the list draws nothing (zones are drawn only in New zone or a zone page)', s.n === nz && !/&z=/.test(s.url), JSON.stringify(s));
   await click('.footer-cta [data-action="pz-new"]'); await sl(600); await click('[data-action="pz-newkind"][data-v="zone"]'); await sl(900);
   ok('Zones: the tips do not come back', await ev(() => !document.querySelector('[data-action="pz-tipok"]')));
-  ok('Zones: Add waits for a name and squares', await ev(() => document.querySelector('[data-action="pl-addok"]').disabled));
+  ok('Zones: Add waits for squares', await ev(() => document.querySelector('[data-action="pl-addok"]').disabled));
   const zb = await ev(() => { const c = document.getElementById('prMap'); c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(); return { x: r.left, y: r.top, px: r.width / Devices.presence.room(Store.device('d-fp2')).cols }; });
   await pg.mouse.move(zb.x + zb.px * 7.5, zb.y + zb.px * 12.5); await pg.mouse.down();
   await pg.mouse.move(zb.x + zb.px * 9.5, zb.y + zb.px * 13.5, { steps: 6 }); await pg.mouse.up(); await sl(400);
@@ -147,8 +147,8 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   await go('places.html?id=d-fp2&from=device');
   await click('.footer-cta [data-action="pz-furn"]'); await sl(500);
   await click('[data-action="pz-add"][data-k="bed"]'); await sl(500);
-  s = await ev(() => ({ n: Store.device('d-fp2').stickers.length, hint: document.querySelector('[data-key="tools"]').textContent }));
-  ok('Furniture: tapping Bed puts it on the map; no how-to text appears for the chosen piece', s.n === 7 && !/drag it|turns it|removes it/.test(s.hint), JSON.stringify(s));
+  s = await ev(() => ({ n: Store.device('d-fp2').stickers.length, hint: (document.querySelector('[data-key="tools"]') || {}).textContent || '' }));
+  ok('Furniture: tapping Bed puts it on the map; the hint under the map steps aside while a piece is chosen', s.n === 7 && !s.hint, JSON.stringify(s));
   // the controls sit on the piece itself: ↻ (bottom left) turns it, × (top right) removes it
   const hb = await ev(() => { const d = Store.device('d-fp2'), st = d.stickers[d.stickers.length - 1], cv = document.getElementById('prMap'), r = cv.getBoundingClientRect(), m = Object.assign(Devices.presence.room(d), { stickers: d.stickers }), H = RoomMap.handles(m, st, r.width / m.cols, 0);
     return { rot: [r.left + H.rot[0], r.top + H.rot[1]], del: [r.left + H.del[0], r.top + H.del[1]] }; });

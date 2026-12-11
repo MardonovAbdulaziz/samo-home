@@ -2664,6 +2664,13 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .field.float:not(:focus-within):has(input:placeholder-shown) .field-label { transform: translateY(11px) scale(1.3077); color: var(--label-tertiary); }
 .field.float input::placeholder { opacity: 0; }   /* no hint text while typing — the risen label says what goes here */
 @media (prefers-reduced-motion: reduce) { .field.float .field-label { transition: color 120ms linear; } }
+/* the zone page's map: a window you can zoom and move (Aqara) — + / − in its corner */
+.pr-zoomwrap { position: relative; }
+.pr-zoomvp { position: relative; overflow: hidden; border-radius: 16px; }
+.pr-zoomvp canvas { width: 100%; }
+.pr-zoombtns { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
+.pr-zbtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+.pr-zbtn .icon { width: 20px; height: 20px; }
 
 </style>
 </head>
@@ -10057,18 +10064,26 @@ const RoomMap = (() => {
     }
     if (sel) { c.setLineDash([4, 3]); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 1.5; rr(c, x0 - 4, y0 - 4, w + 8, h + 8, 6); c.stroke(); c.setLineDash([]); }
   }
+  // the furniture, solid, on a canvas of its own (the map lays it on at one opacity — overlapping pieces cover each other)
+  function buildFurniture(cv, m, px, r0, dpr, ox, FA) {
+    if (!layerCv) layerCv = document.createElement('canvas');
+    if (layerCv.width !== cv.width || layerCv.height !== cv.height) { layerCv.width = cv.width; layerCv.height = cv.height; }
+    const L = layerCv.getContext('2d'); L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, layerCv.width, layerCv.height); L.setTransform(dpr, 0, 0, dpr, ox * dpr, 0);
+    m.stickers.forEach((s) => { const b = stickerBox(m, s, px); L.save(); L.translate(b.cx, b.cy - r0 * px); L.rotate((s.rot || 0) * Math.PI / 2); sticker(L, s.kind, b.w, b.h, false, 1, FA); L.restore(); });
+    return layerCv;
+  }
   // the grid: the same tiny + every 0.5 m — a hairline whose arms fade to nothing at the tips. Drawn once into a
   // canvas of its own and reused every frame.
-  let gridCache = null, layerCv = null;
-  function crossGrid(W, H, dpr, xs, ys) {
+  const gridCache = {}; let layerCv = null;
+  function crossGrid(W, H, dpr, xs, ys, slot = 'i') {
     const key = [W, H, dpr, xs.join(','), ys.join(',')].join('|');
-    if (gridCache && gridCache.key === key) return gridCache.cv;
+    if (gridCache[slot] && gridCache[slot].key === key) return gridCache[slot].cv;
     const cv = document.createElement('canvas'); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     const c = cv.getContext('2d'), a = 9, t = 0.6, ink = 'rgba(255,255,255,.07)', none = 'rgba(255,255,255,0)';
     const gh = c.createLinearGradient(-a, 0, a, 0), gv = c.createLinearGradient(0, -a, 0, a);
     [gh, gv].forEach((G) => { G.addColorStop(0, none); G.addColorStop(0.5, ink); G.addColorStop(1, none); });
     xs.forEach((x) => ys.forEach((y) => { c.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr); c.fillStyle = gh; c.fillRect(-a, -t / 2, 2 * a, t); c.fillStyle = gv; c.fillRect(-t / 2, -a, t, 2 * a); }));
-    gridCache = { key, cv };
+    gridCache[slot] = { key, cv };
     return cv;
   }
   // a sticker's box in px for a model (rot = quarter turns, s = size factor)
@@ -10090,7 +10105,17 @@ const RoomMap = (() => {
     if (cv.style.height !== H + 'px') cv.style.height = H + 'px';
     const dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(CW * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(CW * dpr); cv.height = Math.round(H * dpr); }
-    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, CW, H); c.setTransform(dpr, 0, 0, dpr, ox * dpr, 0);
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, CW, H);
+    if (ox > 0) {   // the card around a scaled room: the same + grid, a faint tint (outside the room), a hairline edge
+      const sn = (v) => (Math.round(v * dpr) + 0.5) / dpr, oxs = [], oys = [];
+      for (let x = ox % px; x < CW; x += px) if (x > 0.5) oxs.push(sn(x));
+      for (let j = Math.ceil(r0) + 1; j < r1; j++) oys.push(sn((j - r0) * px));
+      c.save(); rr(c, 0, 0, CW, H, 16); c.clip(); c.fillStyle = 'rgba(118,118,128,.05)'; c.fillRect(0, 0, CW, H);
+      c.drawImage(crossGrid(CW, H, dpr, oxs, oys, 'o'), 0, 0, CW, H); c.restore();
+      c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = 1 / dpr; rr(c, 0.5 / dpr, 0.5 / dpr, CW - 1 / dpr, H - 1 / dpr, 16); c.stroke();
+      c.save(); rr(c, ox, 0, W, H, 0); c.clip(); c.clearRect(ox, 0, W, H); c.restore();   // the room itself is clear again
+    }
+    c.setTransform(dpr, 0, 0, dpr, ox * dpr, 0);
     const t = o.t || 0, Y = (y) => (y - r0) * px, X = (x) => x * px, M = 1 / m.cell * px;   // M = px per metre
     const [sx, sy] = sensorAt(m), SX = X(sx), SY = Y(sy), ceil = m.mount === 'ceiling';
     c.save(); rr(c, 0, 0, W, H, 16); c.clip();
@@ -10112,6 +10137,13 @@ const RoomMap = (() => {
     // 3 · the grid: a tiny + on every 0.5 m crossing
     const xs = [], ys = []; for (let i = 1; i < m.cols; i++) xs.push(GX(i)); for (let j = Math.ceil(r0) + 1; j < r1; j++) ys.push(GY(j));
     c.drawImage(crossGrid(W, H, dpr, xs, ys), 0, 0, W, H);
+    const FA = 0.18;   // furniture: the brightest tone's opacity on the map (drawn solid on a layer, see 6)
+    const furnLayer = (m.stickers || []).length ? buildFurniture(cv, m, px, r0, dpr, ox, FA) : null;
+    c.save(); c.globalCompositeOperation = 'destination-out';
+    c.fillStyle = 'rgba(0,0,0,.6)';
+    (m.zones || []).forEach((z) => { if ((z.kind || 'zone') === 'edge') return; z.cells.forEach((k) => { const [a, b] = parse(k); if (b - 1 >= r1 || b <= r0) return; const x0 = GX(a - 1), y0 = GY(b - 1); c.fillRect(x0, y0, GX(a) - x0, GY(b) - y0); }); });
+    if (furnLayer) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.8; c.drawImage(furnLayer, 0, 0); }
+    c.restore();
     // 4 · the edge of what it sees: dashed blue, with words
     if (o.blind || ceil) {
       c.save(); c.setLineDash([5, 4]); c.strokeStyle = rgba('blue', 0.6); c.lineWidth = 1.25; c.beginPath();
@@ -10156,14 +10188,7 @@ const RoomMap = (() => {
     // 6 · furniture
     //     drawn solid on a layer of their own, then laid on the map at one opacity: where two pieces overlap the top one
     //     covers the other (user 2026-12-11: overlapping see-through pieces made a third colour)
-    if ((m.stickers || []).length) {
-      const FA = 0.18;   // the brightest tone's opacity on the map
-      if (!layerCv) layerCv = document.createElement('canvas');
-      if (layerCv.width !== cv.width || layerCv.height !== cv.height) { layerCv.width = cv.width; layerCv.height = cv.height; }
-      const L = layerCv.getContext('2d'); L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, layerCv.width, layerCv.height); L.setTransform(dpr, 0, 0, dpr, ox * dpr, 0);
-      m.stickers.forEach((s) => { const b = stickerBox(m, s, px); L.save(); L.translate(b.cx, b.cy - r0 * px); L.rotate((s.rot || 0) * Math.PI / 2); sticker(L, s.kind, b.w, b.h, false, 1, FA); L.restore(); });
-      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = FA * (o.focus != null ? 0.6 : 1); c.drawImage(layerCv, 0, 0); c.restore();
-    }
+    if (furnLayer) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = FA * (o.focus != null ? 0.6 : 1); c.drawImage(furnLayer, 0, 0); c.restore(); }
     // the rectangle while drawing a new zone
     if (o.draft) { const d = o.draft, x0 = X(Math.min(d.c0, d.c1)), y0 = Y(Math.min(d.r0, d.r1)), w = (Math.abs(d.c1 - d.c0) + 1) * px, h = (Math.abs(d.r1 - d.r0) + 1) * px;
       c.fillStyle = rgba('blue', 0.28); c.fillRect(x0, y0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
@@ -13911,12 +13936,26 @@ if (typeof Store !== 'undefined') Scenarios.start();
 
   /* ---------- pages ---------- */
   const mapHTML = (cls = '') => `<div class="pad pr-edit ${cls}"><canvas id="prMap" data-keep></canvas></div>`;
+  // the zone page: the map in a window you can zoom (pinch, or + / −) and move (two fingers) — one finger still draws
+  const zoomMapHTML = () => `<div class="pad pr-edit"><div class="pr-zoomwrap"><div class="pr-zoomvp" data-keep><canvas id="prMap" data-keep></canvas></div>
+    <div class="pr-zoombtns"><button class="glass-btn pr-zbtn" data-action="pz-zoom" data-d="1" aria-label="Zoom in">${icon('plus')}</button><button class="glass-btn pr-zbtn" data-action="pz-zoom" data-d="-1" aria-label="Zoom out"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="5" y="11" width="14" height="2" rx="1" fill="currentColor"/></svg></button></div></div></div>`;
+  let zoom = 1, baseH = 0;
+  function setZoom(next, cx, cy) {
+    const vp = document.querySelector('.pr-zoomvp'), cv = document.getElementById('prMap'); if (!vp || !cv) return;
+    next = Math.max(1, Math.min(3, next)); if (Math.abs(next - zoom) < 0.001) return;
+    const r = vp.getBoundingClientRect(), fx = cx == null ? r.width / 2 : cx - r.left, fy = cy == null ? r.height / 2 : cy - r.top;
+    const mx = (vp.scrollLeft + fx) / zoom, my = (vp.scrollTop + fy) / zoom;   // the point under the fingers stays put
+    zoom = next; cv.style.width = `${zoom * 100}%`; draw();
+    vp.scrollLeft = mx * zoom - fx; vp.scrollTop = my * zoom - fy;
+  }
   function listPage() {
     d.zones = d.zones.filter((z) => !z.draft);
     let h = UI.toolbar({ title: 'Zones and furniture', back, plain: true });
     h += '<div style="height:12px"></div>' + mapHTML();
     // one quiet line that never changes — the controls on a chosen piece speak for themselves (user 2026-12-09)
-    h += `<div class="list-footer" data-key="tools">Tap a zone to change it${full ? ', tap furniture to move it' : ''}.</div>`;
+    const anyZone = d.zones.some((z) => z.cells.length && !z.draft), chosen = sel && (d.stickers || []).some((q) => q.id === sel);
+    const tip = chosen ? '' : !anyZone ? 'Tap New zone, then draw where people sit, sleep or work.' : `Touch and hold a zone to change it.${full ? ' Drag furniture to move it.' : ''}`;
+    if (tip) h += `<div class="list-footer" data-key="tools">${tip}</div>`;
     const Z = d.zones.filter((z) => z.cells.length);
     if (Z.length) h += `<div class="list" style="margin-top:24px">${Z.map((z) => `<a class="cell has-icon" href="${listUrl}&z=${z.n}"><span class="cell-icon">${dotHTML(z)}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(z.name)}</span><span class="cell-sub" style="display:block">${esc(sizeText(z))}</span></span>${icon('chevron-right', 'chev')}</a>`).join('')}</div>
       ${Z.length >= MAX ? `<div class="list-footer">This sensor keeps up to ${MAX} zones.</div>` : ''}`;
@@ -13927,7 +13966,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
     let h = UI.toolbar({ title: isNew ? 'New zone' : z.name, back: listUrl, plain: true });
     // the map first — drawing the zone is the job here; then its name (the tips say the same order: draw, then name)
     // (user 2026-12-11)
-    h += `<div style="height:12px"></div>${mapHTML()}
+    h += `<div style="height:12px"></div>${zoomMapHTML()}
       <div class="list-footer">${unseen(z) ? `Part of ${esc(z.name || 'this zone')} is outside what the sensor sees — people there won’t be noticed. ` : ''}${z.cells.length ? `Drag over the squares to add them to ${esc(z.name || 'the zone')} or take them away.` : 'Drag your finger across the squares where it is.'}</div>
       <div style="height:24px"></div>
       <label class="field float"><span class="field-label">Zone name</span>
@@ -14134,6 +14173,8 @@ if (typeof Store !== 'undefined') Scenarios.start();
       const px = cm.cover.x + (stepName() === 'dir' && flipped ? -wk.x : wk.x);
       info = RM.draw(cv, cm, { t: now, edit: true, people: sub === 4 && stepName() === 'edges' ? [] : [{ x: px / cm.cell, y: wk.y / cm.cell, a: 1 }], edges: stepName() === 'edges' && sub === 4 ? edgeOf() : null });
     } else info = RM.draw(cv, m, { t: now, sel: { zone: zi, sticker: sel }, focus: z ? zi : null, draft: rect, edit: true, labels: false });
+    const vp = cv.parentElement && cv.parentElement.classList.contains('pr-zoomvp') ? cv.parentElement : null;
+    if (vp) { if (zoom === 1) baseH = cv.offsetHeight; if (baseH && vp.style.height !== baseH + 'px') vp.style.height = baseH + 'px'; }
     if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); });
   }
   function drawMinis() {
@@ -14150,15 +14191,33 @@ if (typeof Store !== 'undefined') Scenarios.start();
     if (guide && stepName() === 'edges' && sub === 4) { bindEdgeDrag(cv); return; }
     if (guide) { cv.style.touchAction = 'auto'; return; }   // the guide's other maps only show
     cv.style.touchAction = 'none';
+    const vp = cv.closest('.pr-zoomvp'), fingers = new Map(); let two = null, holdT = 0;
+    if (vp) vp.addEventListener('wheel', (e) => { e.preventDefault(); if (e.ctrlKey) setZoom(zoom * Math.exp(-e.deltaY / 200), e.clientX, e.clientY); else { vp.scrollLeft += e.deltaX; vp.scrollTop += e.deltaY; } }, { passive: false });
     cv.addEventListener('pointerdown', (e) => {
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (vp && fingers.size === 2) {   // a second finger: stop drawing, move / pinch instead
+        g = null; const [a, b] = [...fingers.values()];
+        two = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, z: zoom }; return;
+      }
       if (!info) return; const [x, y] = pt(e, cv), h = RM.hit(model(), info, x, y), z = zone();
       g = { x0: x, y0: y, h, moved: false }; cv.setPointerCapture(e.pointerId);
+      // the list map: touch and hold a zone to change it (Aqara); a quick tap only says so
+      clearTimeout(holdT);
+      if (!z && !guide && h.zone != null && !(sel && d.stickers.find((q) => q.id === sel))) {
+        const hz = d.zones[h.zone];
+        holdT = setTimeout(() => { if (g && !g.moved) { g = null; UI.haptic('medium'); UI.go(`${listUrl}&z=${hz.n}`); } }, 480);
+      }
       const chosen = !z && sel && d.stickers.find((q) => q.id === sel), hd = chosen && RM.handleAt(model(), info, chosen, x, y);
       if (hd) { g.handle = hd; g.st0 = chosen; g.s0 = chosen.s || 1; const H = RM.handles(model(), chosen, info.px, info.r0); g.c = H.c; g.dist0 = Math.hypot(x - H.c[0], y - H.c[1]); return; }
       if (z) { g.paint = z.cells.includes(RM.cellKey(...h.cell)) ? 'erase' : 'add'; g.done = new Set(); }
       else if (h.sticker) { const s = d.stickers.find((q) => q.id === h.sticker); g.st = s; g.sx = s.x; g.sy = s.y; }
     });
     cv.addEventListener('pointermove', (e) => {
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (two && fingers.size === 2) {
+        const [a, b] = [...fingers.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+        setZoom(two.z * dd / two.d, mx, my); vp.scrollLeft -= mx - two.mx; vp.scrollTop -= my - two.my; two.mx = mx; two.my = my; return;
+      }
       if (!g || !info) return; const [x, y] = pt(e, cv);
       if (!g.moved && Math.hypot(x - g.x0, y - g.y0) > 6) g.moved = true;
       if (!g.moved) return;
@@ -14169,7 +14228,9 @@ if (typeof Store !== 'undefined') Scenarios.start();
       else if (g.st) { const m = model(); g.st.x = Math.max(0, Math.min(m.cols, g.sx + (x - g.x0) / info.px)); g.st.y = Math.max(0, Math.min(m.rows, g.sy + (y - g.y0) / info.px)); sel = g.st.id; }
 
     });
-    const end = () => {
+    const end = (e) => {
+      clearTimeout(holdT);
+      if (e) fingers.delete(e.pointerId); if (fingers.size < 2) two = null;
       if (!g) return; const G = g; g = null; const z = zone();
       if (G.handle === 'del') { d.stickers = d.stickers.filter((q) => q !== G.st0); sel = null; save(); render(); return; }
       if (G.handle === 'rot') { G.st0.rot = ((G.st0.rot || 0) + 1) % 4; save(); render(); return; }
@@ -14180,7 +14241,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
         const hz = G.h.zone != null ? d.zones[G.h.zone] : null;
         if (guide) { if (hz && hz.kind === 'edge') { d.zones.splice(d.zones.indexOf(hz), 1); save(); render(); } else UI.toast('Drag across the squares outside your room'); return; }
         if (sel) { sel = null; render(); return; }
-        if (hz) UI.go(`${listUrl}&z=${hz.n}`); else UI.toast('To add a zone, tap New zone');
+        if (hz) UI.toast(`Touch and hold ${hz.name || 'the zone'} to change it`); else UI.toast('To add a zone, tap New zone');
         return;
       }
       const r = rect; rect = null; if (!r) return;
@@ -14190,7 +14251,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
       if (guide) { d.zones.push({ n: T.nextN(d), name: 'Beyond the wall', kind: 'edge', color: 'gray', cells }); save(); render(); return; }
       newZone('zone', cells);
     };
-    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', () => { g = null; rect = null; });
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', (e) => { clearTimeout(holdT); fingers.delete(e.pointerId); two = null; g = null; rect = null; });
   }
   // the marked room: drag the right, left or back edge (0.5 m steps) — Aqara: “adjust the edge by sliding the grid”
   function bindEdgeDrag(cv) {
@@ -14220,7 +14281,9 @@ if (typeof Store !== 'undefined') Scenarios.start();
   function newZone(kind, cells = []) {
     if (d.zones.filter((q) => q.cells.length).length >= MAX) { UI.toast(`This sensor keeps up to ${MAX} zones`); render(); return; }
     const n = T.nextN(d);
-    d.zones.push({ n, name: '', kind, color: kind === 'zone' ? RM.ZONE_COLORS[d.zones.filter((q) => kindOf(q) === 'zone').length % RM.ZONE_COLORS.length] : 'gray', cells, draft: true });
+    const base = kind === 'zone' ? 'Zone' : kind === 'door' ? 'Door' : KIND_NAME(kind), used = new Set(d.zones.map((q) => q.name));
+    let k = 1; while (used.has(`${base} ${k}`)) k++;
+    d.zones.push({ n, name: `${base} ${k}`, kind, color: kind === 'zone' ? RM.ZONE_COLORS[d.zones.filter((q) => kindOf(q) === 'zone').length % RM.ZONE_COLORS.length] : 'gray', cells, draft: true });
     save(); UI.go(`${listUrl}&z=${n}&new=1`);
   }
   // how to draw a zone — the first time only, unless they want it again
@@ -14266,6 +14329,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
     'pz-newkind': ({ v }) => { UI.closeSheet(); newZone(v); },
     'pz-kinds': () => UI.sheet({ title: 'What is it', render: () => `<div class="list">${Kit.radio('pz-kind', kindOf(zone()), kinds())}</div>` }),
     'pz-kind': ({ v }) => { UI.closeSheet(); const z = zone(); const was = kindOf(z); z.kind = v; if (z.name === KIND_NAME(was) || (v !== 'zone' && T.NAMES.includes(z.name) && v !== 'nofall')) z.name = v === 'door' ? 'Door' : v === 'zone' ? 'Zone' : KIND_NAME(v); save(); render(); },
+    'pz-zoom': ({ d: dir }) => setZoom(zoom + 0.5 * +dir),
     'pz-color': ({ c }) => { zone().color = c; save(); render(); },
     'pz-del': () => {
       const z = zone(); if (!z) return;

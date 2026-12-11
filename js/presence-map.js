@@ -132,18 +132,26 @@ const RoomMap = (() => {
     }
     if (sel) { c.setLineDash([4, 3]); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 1.5; rr(c, x0 - 4, y0 - 4, w + 8, h + 8, 6); c.stroke(); c.setLineDash([]); }
   }
+  // the furniture, solid, on a canvas of its own (the map lays it on at one opacity — overlapping pieces cover each other)
+  function buildFurniture(cv, m, px, r0, dpr, ox, FA) {
+    if (!layerCv) layerCv = document.createElement('canvas');
+    if (layerCv.width !== cv.width || layerCv.height !== cv.height) { layerCv.width = cv.width; layerCv.height = cv.height; }
+    const L = layerCv.getContext('2d'); L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, layerCv.width, layerCv.height); L.setTransform(dpr, 0, 0, dpr, ox * dpr, 0);
+    m.stickers.forEach((s) => { const b = stickerBox(m, s, px); L.save(); L.translate(b.cx, b.cy - r0 * px); L.rotate((s.rot || 0) * Math.PI / 2); sticker(L, s.kind, b.w, b.h, false, 1, FA); L.restore(); });
+    return layerCv;
+  }
   // the grid: the same tiny + every 0.5 m — a hairline whose arms fade to nothing at the tips. Drawn once into a
   // canvas of its own and reused every frame.
-  let gridCache = null, layerCv = null;
-  function crossGrid(W, H, dpr, xs, ys) {
+  const gridCache = {}; let layerCv = null;
+  function crossGrid(W, H, dpr, xs, ys, slot = 'i') {
     const key = [W, H, dpr, xs.join(','), ys.join(',')].join('|');
-    if (gridCache && gridCache.key === key) return gridCache.cv;
+    if (gridCache[slot] && gridCache[slot].key === key) return gridCache[slot].cv;
     const cv = document.createElement('canvas'); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     const c = cv.getContext('2d'), a = 9, t = 0.6, ink = 'rgba(255,255,255,.07)', none = 'rgba(255,255,255,0)';
     const gh = c.createLinearGradient(-a, 0, a, 0), gv = c.createLinearGradient(0, -a, 0, a);
     [gh, gv].forEach((G) => { G.addColorStop(0, none); G.addColorStop(0.5, ink); G.addColorStop(1, none); });
     xs.forEach((x) => ys.forEach((y) => { c.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr); c.fillStyle = gh; c.fillRect(-a, -t / 2, 2 * a, t); c.fillStyle = gv; c.fillRect(-t / 2, -a, t, 2 * a); }));
-    gridCache = { key, cv };
+    gridCache[slot] = { key, cv };
     return cv;
   }
   // a sticker's box in px for a model (rot = quarter turns, s = size factor)
@@ -165,7 +173,17 @@ const RoomMap = (() => {
     if (cv.style.height !== H + 'px') cv.style.height = H + 'px';
     const dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(CW * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(CW * dpr); cv.height = Math.round(H * dpr); }
-    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, CW, H); c.setTransform(dpr, 0, 0, dpr, ox * dpr, 0);
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, CW, H);
+    if (ox > 0) {   // the card around a scaled room: the same + grid, a faint tint (outside the room), a hairline edge
+      const sn = (v) => (Math.round(v * dpr) + 0.5) / dpr, oxs = [], oys = [];
+      for (let x = ox % px; x < CW; x += px) if (x > 0.5) oxs.push(sn(x));
+      for (let j = Math.ceil(r0) + 1; j < r1; j++) oys.push(sn((j - r0) * px));
+      c.save(); rr(c, 0, 0, CW, H, 16); c.clip(); c.fillStyle = 'rgba(118,118,128,.05)'; c.fillRect(0, 0, CW, H);
+      c.drawImage(crossGrid(CW, H, dpr, oxs, oys, 'o'), 0, 0, CW, H); c.restore();
+      c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = 1 / dpr; rr(c, 0.5 / dpr, 0.5 / dpr, CW - 1 / dpr, H - 1 / dpr, 16); c.stroke();
+      c.save(); rr(c, ox, 0, W, H, 0); c.clip(); c.clearRect(ox, 0, W, H); c.restore();   // the room itself is clear again
+    }
+    c.setTransform(dpr, 0, 0, dpr, ox * dpr, 0);
     const t = o.t || 0, Y = (y) => (y - r0) * px, X = (x) => x * px, M = 1 / m.cell * px;   // M = px per metre
     const [sx, sy] = sensorAt(m), SX = X(sx), SY = Y(sy), ceil = m.mount === 'ceiling';
     c.save(); rr(c, 0, 0, W, H, 16); c.clip();
@@ -187,6 +205,13 @@ const RoomMap = (() => {
     // 3 · the grid: a tiny + on every 0.5 m crossing
     const xs = [], ys = []; for (let i = 1; i < m.cols; i++) xs.push(GX(i)); for (let j = Math.ceil(r0) + 1; j < r1; j++) ys.push(GY(j));
     c.drawImage(crossGrid(W, H, dpr, xs, ys), 0, 0, W, H);
+    const FA = 0.18;   // furniture: the brightest tone's opacity on the map (drawn solid on a layer, see 6)
+    const furnLayer = (m.stickers || []).length ? buildFurniture(cv, m, px, r0, dpr, ox, FA) : null;
+    c.save(); c.globalCompositeOperation = 'destination-out';
+    c.fillStyle = 'rgba(0,0,0,.6)';
+    (m.zones || []).forEach((z) => { if ((z.kind || 'zone') === 'edge') return; z.cells.forEach((k) => { const [a, b] = parse(k); if (b - 1 >= r1 || b <= r0) return; const x0 = GX(a - 1), y0 = GY(b - 1); c.fillRect(x0, y0, GX(a) - x0, GY(b) - y0); }); });
+    if (furnLayer) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.8; c.drawImage(furnLayer, 0, 0); }
+    c.restore();
     // 4 · the edge of what it sees: dashed blue, with words
     if (o.blind || ceil) {
       c.save(); c.setLineDash([5, 4]); c.strokeStyle = rgba('blue', 0.6); c.lineWidth = 1.25; c.beginPath();
@@ -231,14 +256,7 @@ const RoomMap = (() => {
     // 6 · furniture
     //     drawn solid on a layer of their own, then laid on the map at one opacity: where two pieces overlap the top one
     //     covers the other (user 2026-12-11: overlapping see-through pieces made a third colour)
-    if ((m.stickers || []).length) {
-      const FA = 0.18;   // the brightest tone's opacity on the map
-      if (!layerCv) layerCv = document.createElement('canvas');
-      if (layerCv.width !== cv.width || layerCv.height !== cv.height) { layerCv.width = cv.width; layerCv.height = cv.height; }
-      const L = layerCv.getContext('2d'); L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, layerCv.width, layerCv.height); L.setTransform(dpr, 0, 0, dpr, ox * dpr, 0);
-      m.stickers.forEach((s) => { const b = stickerBox(m, s, px); L.save(); L.translate(b.cx, b.cy - r0 * px); L.rotate((s.rot || 0) * Math.PI / 2); sticker(L, s.kind, b.w, b.h, false, 1, FA); L.restore(); });
-      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = FA * (o.focus != null ? 0.6 : 1); c.drawImage(layerCv, 0, 0); c.restore();
-    }
+    if (furnLayer) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = FA * (o.focus != null ? 0.6 : 1); c.drawImage(furnLayer, 0, 0); c.restore(); }
     // the rectangle while drawing a new zone
     if (o.draft) { const d = o.draft, x0 = X(Math.min(d.c0, d.c1)), y0 = Y(Math.min(d.r0, d.r1)), w = (Math.abs(d.c1 - d.c0) + 1) * px, h = (Math.abs(d.r1 - d.r0) + 1) * px;
       c.fillStyle = rgba('blue', 0.28); c.fillRect(x0, y0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);

@@ -2488,3 +2488,10 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .field.float:not(:focus-within):has(input:placeholder-shown) .field-label { transform: translateY(11px) scale(1.3077); color: var(--label-tertiary); }
 .field.float input::placeholder { opacity: 0; }   /* no hint text while typing — the risen label says what goes here */
 @media (prefers-reduced-motion: reduce) { .field.float .field-label { transition: color 120ms linear; } }
+/* the zone page's map: a window you can zoom and move (Aqara) — + / − in its corner */
+.pr-zoomwrap { position: relative; }
+.pr-zoomvp { position: relative; overflow: hidden; border-radius: 16px; }
+.pr-zoomvp canvas { width: 100%; }
+.pr-zoombtns { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
+.pr-zbtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+.pr-zbtn .icon { width: 20px; height: 20px; }

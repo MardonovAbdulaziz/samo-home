@@ -55,12 +55,26 @@
 
   /* ---------- pages ---------- */
   const mapHTML = (cls = '') => `<div class="pad pr-edit ${cls}"><canvas id="prMap" data-keep></canvas></div>`;
+  // the zone page: the map in a window you can zoom (pinch, or + / −) and move (two fingers) — one finger still draws
+  const zoomMapHTML = () => `<div class="pad pr-edit"><div class="pr-zoomwrap"><div class="pr-zoomvp" data-keep><canvas id="prMap" data-keep></canvas></div>
+    <div class="pr-zoombtns"><button class="glass-btn pr-zbtn" data-action="pz-zoom" data-d="1" aria-label="Zoom in">${icon('plus')}</button><button class="glass-btn pr-zbtn" data-action="pz-zoom" data-d="-1" aria-label="Zoom out"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="5" y="11" width="14" height="2" rx="1" fill="currentColor"/></svg></button></div></div></div>`;
+  let zoom = 1, baseH = 0;
+  function setZoom(next, cx, cy) {
+    const vp = document.querySelector('.pr-zoomvp'), cv = document.getElementById('prMap'); if (!vp || !cv) return;
+    next = Math.max(1, Math.min(3, next)); if (Math.abs(next - zoom) < 0.001) return;
+    const r = vp.getBoundingClientRect(), fx = cx == null ? r.width / 2 : cx - r.left, fy = cy == null ? r.height / 2 : cy - r.top;
+    const mx = (vp.scrollLeft + fx) / zoom, my = (vp.scrollTop + fy) / zoom;   // the point under the fingers stays put
+    zoom = next; cv.style.width = `${zoom * 100}%`; draw();
+    vp.scrollLeft = mx * zoom - fx; vp.scrollTop = my * zoom - fy;
+  }
   function listPage() {
     d.zones = d.zones.filter((z) => !z.draft);
     let h = UI.toolbar({ title: 'Zones and furniture', back, plain: true });
     h += '<div style="height:12px"></div>' + mapHTML();
     // one quiet line that never changes — the controls on a chosen piece speak for themselves (user 2026-12-09)
-    h += `<div class="list-footer" data-key="tools">Tap a zone to change it${full ? ', tap furniture to move it' : ''}.</div>`;
+    const anyZone = d.zones.some((z) => z.cells.length && !z.draft), chosen = sel && (d.stickers || []).some((q) => q.id === sel);
+    const tip = chosen ? '' : !anyZone ? 'Tap New zone, then draw where people sit, sleep or work.' : `Touch and hold a zone to change it.${full ? ' Drag furniture to move it.' : ''}`;
+    if (tip) h += `<div class="list-footer" data-key="tools">${tip}</div>`;
     const Z = d.zones.filter((z) => z.cells.length);
     if (Z.length) h += `<div class="list" style="margin-top:24px">${Z.map((z) => `<a class="cell has-icon" href="${listUrl}&z=${z.n}"><span class="cell-icon">${dotHTML(z)}</span><span class="cell-main"><span class="cell-title" style="display:block">${esc(z.name)}</span><span class="cell-sub" style="display:block">${esc(sizeText(z))}</span></span>${icon('chevron-right', 'chev')}</a>`).join('')}</div>
       ${Z.length >= MAX ? `<div class="list-footer">This sensor keeps up to ${MAX} zones.</div>` : ''}`;
@@ -71,7 +85,7 @@
     let h = UI.toolbar({ title: isNew ? 'New zone' : z.name, back: listUrl, plain: true });
     // the map first — drawing the zone is the job here; then its name (the tips say the same order: draw, then name)
     // (user 2026-12-11)
-    h += `<div style="height:12px"></div>${mapHTML()}
+    h += `<div style="height:12px"></div>${zoomMapHTML()}
       <div class="list-footer">${unseen(z) ? `Part of ${esc(z.name || 'this zone')} is outside what the sensor sees — people there won’t be noticed. ` : ''}${z.cells.length ? `Drag over the squares to add them to ${esc(z.name || 'the zone')} or take them away.` : 'Drag your finger across the squares where it is.'}</div>
       <div style="height:24px"></div>
       <label class="field float"><span class="field-label">Zone name</span>
@@ -278,6 +292,8 @@
       const px = cm.cover.x + (stepName() === 'dir' && flipped ? -wk.x : wk.x);
       info = RM.draw(cv, cm, { t: now, edit: true, people: sub === 4 && stepName() === 'edges' ? [] : [{ x: px / cm.cell, y: wk.y / cm.cell, a: 1 }], edges: stepName() === 'edges' && sub === 4 ? edgeOf() : null });
     } else info = RM.draw(cv, m, { t: now, sel: { zone: zi, sticker: sel }, focus: z ? zi : null, draft: rect, edit: true, labels: false });
+    const vp = cv.parentElement && cv.parentElement.classList.contains('pr-zoomvp') ? cv.parentElement : null;
+    if (vp) { if (zoom === 1) baseH = cv.offsetHeight; if (baseH && vp.style.height !== baseH + 'px') vp.style.height = baseH + 'px'; }
     if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); });
   }
   function drawMinis() {
@@ -294,15 +310,33 @@
     if (guide && stepName() === 'edges' && sub === 4) { bindEdgeDrag(cv); return; }
     if (guide) { cv.style.touchAction = 'auto'; return; }   // the guide's other maps only show
     cv.style.touchAction = 'none';
+    const vp = cv.closest('.pr-zoomvp'), fingers = new Map(); let two = null, holdT = 0;
+    if (vp) vp.addEventListener('wheel', (e) => { e.preventDefault(); if (e.ctrlKey) setZoom(zoom * Math.exp(-e.deltaY / 200), e.clientX, e.clientY); else { vp.scrollLeft += e.deltaX; vp.scrollTop += e.deltaY; } }, { passive: false });
     cv.addEventListener('pointerdown', (e) => {
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (vp && fingers.size === 2) {   // a second finger: stop drawing, move / pinch instead
+        g = null; const [a, b] = [...fingers.values()];
+        two = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, z: zoom }; return;
+      }
       if (!info) return; const [x, y] = pt(e, cv), h = RM.hit(model(), info, x, y), z = zone();
       g = { x0: x, y0: y, h, moved: false }; cv.setPointerCapture(e.pointerId);
+      // the list map: touch and hold a zone to change it (Aqara); a quick tap only says so
+      clearTimeout(holdT);
+      if (!z && !guide && h.zone != null && !(sel && d.stickers.find((q) => q.id === sel))) {
+        const hz = d.zones[h.zone];
+        holdT = setTimeout(() => { if (g && !g.moved) { g = null; UI.haptic('medium'); UI.go(`${listUrl}&z=${hz.n}`); } }, 480);
+      }
       const chosen = !z && sel && d.stickers.find((q) => q.id === sel), hd = chosen && RM.handleAt(model(), info, chosen, x, y);
       if (hd) { g.handle = hd; g.st0 = chosen; g.s0 = chosen.s || 1; const H = RM.handles(model(), chosen, info.px, info.r0); g.c = H.c; g.dist0 = Math.hypot(x - H.c[0], y - H.c[1]); return; }
       if (z) { g.paint = z.cells.includes(RM.cellKey(...h.cell)) ? 'erase' : 'add'; g.done = new Set(); }
       else if (h.sticker) { const s = d.stickers.find((q) => q.id === h.sticker); g.st = s; g.sx = s.x; g.sy = s.y; }
     });
     cv.addEventListener('pointermove', (e) => {
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (two && fingers.size === 2) {
+        const [a, b] = [...fingers.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+        setZoom(two.z * dd / two.d, mx, my); vp.scrollLeft -= mx - two.mx; vp.scrollTop -= my - two.my; two.mx = mx; two.my = my; return;
+      }
       if (!g || !info) return; const [x, y] = pt(e, cv);
       if (!g.moved && Math.hypot(x - g.x0, y - g.y0) > 6) g.moved = true;
       if (!g.moved) return;
@@ -313,7 +347,9 @@
       else if (g.st) { const m = model(); g.st.x = Math.max(0, Math.min(m.cols, g.sx + (x - g.x0) / info.px)); g.st.y = Math.max(0, Math.min(m.rows, g.sy + (y - g.y0) / info.px)); sel = g.st.id; }
 
     });
-    const end = () => {
+    const end = (e) => {
+      clearTimeout(holdT);
+      if (e) fingers.delete(e.pointerId); if (fingers.size < 2) two = null;
       if (!g) return; const G = g; g = null; const z = zone();
       if (G.handle === 'del') { d.stickers = d.stickers.filter((q) => q !== G.st0); sel = null; save(); render(); return; }
       if (G.handle === 'rot') { G.st0.rot = ((G.st0.rot || 0) + 1) % 4; save(); render(); return; }
@@ -324,7 +360,7 @@
         const hz = G.h.zone != null ? d.zones[G.h.zone] : null;
         if (guide) { if (hz && hz.kind === 'edge') { d.zones.splice(d.zones.indexOf(hz), 1); save(); render(); } else UI.toast('Drag across the squares outside your room'); return; }
         if (sel) { sel = null; render(); return; }
-        if (hz) UI.go(`${listUrl}&z=${hz.n}`); else UI.toast('To add a zone, tap New zone');
+        if (hz) UI.toast(`Touch and hold ${hz.name || 'the zone'} to change it`); else UI.toast('To add a zone, tap New zone');
         return;
       }
       const r = rect; rect = null; if (!r) return;
@@ -334,7 +370,7 @@
       if (guide) { d.zones.push({ n: T.nextN(d), name: 'Beyond the wall', kind: 'edge', color: 'gray', cells }); save(); render(); return; }
       newZone('zone', cells);
     };
-    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', () => { g = null; rect = null; });
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', (e) => { clearTimeout(holdT); fingers.delete(e.pointerId); two = null; g = null; rect = null; });
   }
   // the marked room: drag the right, left or back edge (0.5 m steps) — Aqara: “adjust the edge by sliding the grid”
   function bindEdgeDrag(cv) {
@@ -364,7 +400,9 @@
   function newZone(kind, cells = []) {
     if (d.zones.filter((q) => q.cells.length).length >= MAX) { UI.toast(`This sensor keeps up to ${MAX} zones`); render(); return; }
     const n = T.nextN(d);
-    d.zones.push({ n, name: '', kind, color: kind === 'zone' ? RM.ZONE_COLORS[d.zones.filter((q) => kindOf(q) === 'zone').length % RM.ZONE_COLORS.length] : 'gray', cells, draft: true });
+    const base = kind === 'zone' ? 'Zone' : kind === 'door' ? 'Door' : KIND_NAME(kind), used = new Set(d.zones.map((q) => q.name));
+    let k = 1; while (used.has(`${base} ${k}`)) k++;
+    d.zones.push({ n, name: `${base} ${k}`, kind, color: kind === 'zone' ? RM.ZONE_COLORS[d.zones.filter((q) => kindOf(q) === 'zone').length % RM.ZONE_COLORS.length] : 'gray', cells, draft: true });
     save(); UI.go(`${listUrl}&z=${n}&new=1`);
   }
   // how to draw a zone — the first time only, unless they want it again
@@ -410,6 +448,7 @@
     'pz-newkind': ({ v }) => { UI.closeSheet(); newZone(v); },
     'pz-kinds': () => UI.sheet({ title: 'What is it', render: () => `<div class="list">${Kit.radio('pz-kind', kindOf(zone()), kinds())}</div>` }),
     'pz-kind': ({ v }) => { UI.closeSheet(); const z = zone(); const was = kindOf(z); z.kind = v; if (z.name === KIND_NAME(was) || (v !== 'zone' && T.NAMES.includes(z.name) && v !== 'nofall')) z.name = v === 'door' ? 'Door' : v === 'zone' ? 'Zone' : KIND_NAME(v); save(); render(); },
+    'pz-zoom': ({ d: dir }) => setZoom(zoom + 0.5 * +dir),
     'pz-color': ({ c }) => { zone().color = c; save(); render(); },
     'pz-del': () => {
       const z = zone(); if (!z) return;
