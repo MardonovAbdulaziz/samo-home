@@ -70,7 +70,7 @@
     const k = kindOf(z);
     let h = UI.toolbar({ title: isNew ? 'New zone' : z.name, back: listUrl, plain: true });
     h += `<div style="height:12px"></div>
-      <label class="field"><span class="field-label">Zone name</span>
+      <label class="field float"><span class="field-label">Zone name</span>
         <input id="plName" value="${esc(z.name)}" maxlength="24" autocomplete="off" placeholder="For example, Sofa">
         <button class="field-clear" data-action="pl-clear" aria-label="Clear">${icon('close-circle', 'icon icon-sm')}</button></label>
       ${k === 'zone' || k === 'door' || k === 'nofall' ? `<div class="pad name-chips">${(k === 'door' ? ['Door', 'Hall', 'Balcony', 'Kitchen door'] : k === 'nofall' ? ['Sofa', 'Bed', 'Armchair'] : T.NAMES).map((n) => `<button class="name-chip" data-action="pl-name" data-n="${n}">${n}</button>`).join('')}</div>` : ''}
