@@ -287,8 +287,11 @@ const RoomMap = (() => {
       const R = o.distance * M, v = VIEW[m.mount] || VIEW.wall, a0 = v[0] * Math.PI / 180, a1 = v[1] * Math.PI / 180;
       const mid = ceil ? Math.PI / 2 : (a0 + a1) / 2, px1 = SX + Math.cos(mid) * R, py1 = SY + Math.sin(mid) * R, sy0 = ceil ? SY : Math.max(7, SY + 7);
       c.save(); view(); c.clip();
-      c.setLineDash([2, 6]); c.lineCap = 'round'; c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.5;
-      c.beginPath(); c.arc(SX, SY, R, ceil ? 0 : a0, ceil ? TAU : a1); c.stroke();
+      c.lineCap = 'round'; c.lineWidth = 1.5;
+      const span = ceil ? Math.PI : (a1 - a0) / 2, step = 7 / Math.max(R, 1);   // one dot every 7 px
+      for (let da = 0; da <= span; da += step) [mid + da, mid - da].forEach((ang, q) => { if (q && !da) return;
+        const al = 0.45 * Math.pow(1 - da / span, 1.6); if (al < 0.02) return;
+        c.strokeStyle = rgba('blue', al); c.beginPath(); c.arc(SX, SY, R, ang - step * 0.18, ang + step * 0.18); c.stroke(); });
       c.restore();
       // the ruler: sensor → person, with a short tick at each end
       const ux = Math.cos(mid), uy = Math.sin(mid), nx = -uy, ny = ux, sx0 = SX + ux * (sy0 - SY + 10), syy = sy0 + 10 * uy, ex = px1 - ux * 18, ey = py1 - uy * 18;
