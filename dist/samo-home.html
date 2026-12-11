@@ -13935,8 +13935,9 @@ if (typeof Store !== 'undefined') Scenarios.start();
       ${k === 'zone' || k === 'door' || k === 'nofall' ? `<div class="pad name-chips">${(k === 'door' ? ['Door', 'Hall', 'Balcony', 'Kitchen door'] : k === 'nofall' ? ['Sofa', 'Bed', 'Armchair'] : T.NAMES).map((n) => `<button class="name-chip" data-action="pl-name" data-n="${n}">${n}</button>`).join('')}</div>` : ''}
       <div style="height:32px"></div>${mapHTML()}
       <div class="list-footer">${unseen(z) ? `Part of ${esc(z.name || 'this zone')} is outside what the sensor sees — people there won’t be noticed. ` : ''}${z.cells.length ? `Drag over the squares to add them to ${esc(z.name || 'the zone')} or take them away.` : 'Drag your finger across the squares where it is.'}</div>`;
-    if (full) h += `<div class="list" style="margin-top:32px"><button class="cell" data-action="pz-kinds"><span class="cell-main cell-title">What is it</span><span class="cell-value">${esc(KIND_NAME(k))}</span>${icon('chevron-right', 'chev')}</button></div>`;
-    if (k === 'zone') h += `<div class="list-header" style="margin-top:32px">Colour</div><div class="list"><div class="swatches pr-swatches">${RM.ZONE_COLORS.map((c) => `<button class="swatch" style="background:${RM.rgba(c, 1)}" aria-pressed="${(z.color || 'blue') === c}" aria-label="${c}" data-action="pz-color" data-c="${c}"></button>`).join('')}</div></div>`;
+    // the colour first (it is what you see on the map), then what kind of place it is — 24 px apart (user 2026-12-11)
+    if (k === 'zone') h += `<div class="list-header" style="margin-top:24px">Colour</div><div class="list"><div class="swatches pr-swatches">${RM.ZONE_COLORS.map((c) => `<button class="swatch" style="background:${RM.rgba(c, 1)}" aria-pressed="${(z.color || 'blue') === c}" aria-label="${c}" data-action="pz-color" data-c="${c}"></button>`).join('')}</div></div>`;
+    if (full) h += `<div class="list" style="margin-top:24px"><button class="cell" data-action="pz-kinds"><span class="cell-main cell-title">What is it</span><span class="cell-value">${esc(KIND_NAME(k))}</span>${icon('chevron-right', 'chev')}</button></div>`;
     if (!isNew) h += '<div class="pad" style="margin-top:32px"><button class="btn btn-danger btn-block" data-action="pz-del">Remove zone</button></div>';
     return h + '<div style="height:32px"></div>';
   }
