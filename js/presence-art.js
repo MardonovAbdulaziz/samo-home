@@ -418,7 +418,7 @@ const PresenceArt = (() => {
       <rect x="96" y="97.5" width="28" height="5" rx="2.5" fill="#AEAEB2"/><circle cx="110" cy="118" r="2.2" fill="${BLUE}"/>`, 'pa-photo');
   }
   // all set — the app's success mark (Figma “Success”, Add Device 5825:19045): a green circle with a white tick
-  const done = () => `<svg viewBox="0 0 80 80" class="pa pa-ok" aria-hidden="true"><circle cx="40" cy="40" r="40" fill="${GREEN}"/><path d="M24.5 41 L35 51.5 L56 29.5" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const done = () => `<svg viewBox="0 0 80 80" class="pa pa-ok" aria-hidden="true"><circle cx="40" cy="40" r="40" fill="${GREEN}"/><path class="pa-tick" pathLength="1" d="M24.5 41 L35 51.5 L56 29.5" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
   return { FIG, ok, no, me, height, coverage, bedHeight, device, ceilingDevice, fallSide, fallPlan, modeZones, modeFall, markRoom, learnRoom, layout, sensorPhoto, done, W, B, BLUE, GREEN, RED };
 })();

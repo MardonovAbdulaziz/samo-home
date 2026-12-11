@@ -115,7 +115,7 @@
     const prev = name === 'edges' && sub > 1 && sub <= 3 ? `${listUrl}&guide=1&step=${step}&e=${sub - 1}` : step > 1 ? `${listUrl}&guide=1&step=${step - 1}` : back;
     let h = UI.toolbar({ title: 'Set up the room', back: one ? setupUrl : prev, plain: true });
     const doneNow = name === 'learn' && UI.param('learned') === '1';
-    h += `<div class="pr-step">${one || doneNow ? '' : `<span>Step ${step} of ${N}${name === 'edges' && sub <= 3 ? ` · wall ${sub} of 3` : ''}</span>`}<h2>${esc(title)}</h2>${subT ? `<p>${esc(subT)}</p>` : ''}</div>`;
+    if (!doneNow) h += `<div class="pr-step">${one ? '' : `<span>Step ${step} of ${N}${name === 'edges' && sub <= 3 ? ` · wall ${sub} of 3` : ''}</span>`}<h2>${esc(title)}</h2>${subT ? `<p>${esc(subT)}</p>` : ''}</div>`;
     h += `<div class="pad pr-gd">${stepBody(name, fall)}</div>`;
     return h + '<div style="height:32px"></div>';
   }
@@ -182,14 +182,16 @@
     const left = d.st.learnUntil ? Math.max(0, Math.ceil((d.st.learnUntil - Date.now()) / 1000)) : null, done = UI.param('learned') === '1';
     if (done) return `<div class="pr-success">${A.done()}<b>The room is set up</b><p>${esc(d.st.learnFound ? 'It found a fan by the window and will not take it for a person. ' : '')}Don\u2019t move the sensor now. If you move it, set up the room again.</p></div>`;
     if (left == null) return card(A.learnRoom(), 'Leave the room and close the door. Nobody — no pets, nothing moving — for half a minute.');
-    const L = 2 * Math.PI * 52;
-    return `<div class="pr-ring" data-key="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="pr-ring-bg"/><circle cx="60" cy="60" r="52" class="pr-ring-fg" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - left / LEARN_S)).toFixed(1)}"/></svg><div class="pr-ring-n"><div><b data-num>${left}</b><span>s</span></div></div></div>
+    const L = 2 * Math.PI * 52, gone = Math.max(0, LEARN_S - (d.st.learnUntil - Date.now()) / 1000);
+    // the blue ring empties smoothly and evenly (user 2026-12-11: it jumped once a second) — one linear CSS animation
+    // started where it is now; the page re-renders every second but leaves it alone (data-keep)
+    return `<div class="pr-ring" data-key="ring"><div class="pr-ring-svg" data-keep><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="pr-ring-bg"/><circle cx="60" cy="60" r="52" class="pr-ring-fg" style="--L:${L.toFixed(1)};stroke-dasharray:${L.toFixed(1)};animation-duration:${LEARN_S}s;animation-delay:-${gone.toFixed(2)}s"/></svg></div><div class="pr-ring-n"><div><b data-num>${left}</b><span>s</span></div></div></div>
       <p class="pr-learn-t">Learning… keep the room empty</p>`;
   }
   function learnPage() {
     const done = UI.param('learned') === '1';
     let h = UI.toolbar({ title: 'Learn the empty room', back, plain: true });
-    h += `<div class="pr-step"><h2>Learn the empty room</h2>${done ? '' : '<p>The sensor learns what moves by itself — a fan, a curtain, a robot vacuum — so it never takes them for a person.</p>'}</div>`;
+    if (!done) h += '<div class="pr-step"><h2>Learn the empty room</h2><p>The sensor learns what moves by itself — a fan, a curtain, a robot vacuum — so it never takes them for a person.</p></div>';
     return h + `<div class="pad pr-gd">${learnView()}</div><div style="height:32px"></div>`;
   }
 
