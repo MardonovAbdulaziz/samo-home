@@ -2316,7 +2316,7 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-hist-z + .pr-hist-z { margin-top: 16px; }
 .pr-hist-z > span { display: block; margin-bottom: 6px; font: var(--body-sm); color: var(--label-secondary); }
 /* How to draw a zone */
-.pr-tips + .list { margin-top: 24px; }
+.pr-tips + .chk-row { margin-top: 16px; }
 .pr-tipn { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: #fff; font: var(--body-xs-accent); }
 .pr-learn-t { text-align: center; margin: 20px 32px 0; font: var(--body-md); color: var(--label-secondary); }
 .pr-zdot.lg[data-k="nofall"] { background: none !important; box-shadow: inset 0 0 0 2px var(--orange); }
@@ -2468,3 +2468,13 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
   .pr-ring-fg { animation-timing-function: steps(30); }
 }
 @keyframes pr-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* A checkbox with its words (no card): a rounded square that fills blue, the tick draws itself and pops */
+.chk-row { display: flex; align-items: center; gap: 12px; margin: 20px var(--screen-pad) 0; padding: 6px 0; border: 0; background: none; color: var(--label-primary); font: var(--body-md); text-align: left; cursor: pointer; }
+.chk { position: relative; width: 24px; height: 24px; flex: none; border-radius: 7px; box-shadow: inset 0 0 0 2px var(--label-tertiary); transition: background-color 200ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+.chk svg { position: absolute; inset: 3px; width: 18px; height: 18px; }
+.chk path { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; stroke-dashoffset: 1.2; }
+.chk-row[aria-checked="true"] .chk { background: var(--primary); box-shadow: inset 0 0 0 2px var(--primary); animation: pr-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.chk-row[aria-checked="true"] .chk path { animation: pr-draw 260ms cubic-bezier(0.23, 1, 0.32, 1) 80ms both; }
+.chk-row:active .chk { transform: scale(.92); }
+@media (prefers-reduced-motion: reduce) { .chk-row[aria-checked="true"] .chk { animation: none; } .chk-row[aria-checked="true"] .chk path { animation: none; stroke-dashoffset: 0; } }

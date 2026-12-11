@@ -374,7 +374,7 @@
         ['2', 'Drag over a coloured square to take it away', 'The zone can be any shape'],
         ['3', 'Give it a name', 'Then you see who is there, and use it in scenarios'],
       ].map(([n, t, sub]) => `<div class="cell has-icon"><span class="cell-icon"><b class="pr-tipn">${n}</b></span><span class="cell-main"><span class="cell-title" style="display:block">${t}</span><span class="cell-sub" style="display:block">${sub}</span></span></div>`).join('')}</div>
-        <div class="list"><button class="option" role="checkbox" aria-checked="${tipOff}" data-action="pz-tipoff"><span class="option-main"><span class="option-title">Don't show this again</span></span><span class="radio">${icon('radio-on')}</span></button></div>`,
+        <button class="chk-row" role="checkbox" aria-checked="${tipOff}" data-action="pz-tipoff"><span class="chk" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4 L6.6 11.4 L12.6 4.8" pathLength="1"/></svg></span>Don't show this again</button>`,
       footer: '<button class="btn btn-primary btn-block" data-action="pz-tipok">OK</button>',
     });
     UI.on({ 'pz-tipoff': () => { tipOff = !tipOff; s2.refresh(); }, 'pz-tipok': () => { if (tipOff) { Store.state.zoneTipsOff = true; Store.save(); } UI.closeSheet(); } });
