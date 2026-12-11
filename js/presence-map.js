@@ -279,19 +279,32 @@ const RoomMap = (() => {
       c.fillStyle = rgba('blue', 0.28); c.fillRect(x0, y0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
       c.font = FONT(600, 11); c.fillStyle = '#fff'; c.textBaseline = 'top'; c.fillText(`${+(w / M).toFixed(1)} × ${+(h / M).toFixed(1)} m`, x0 + 6, y0 + 6); }
     // 7 · distance-only sensors: a soft band at the distance it reports; presence-only: the view glows
-    // (user 2026-12-11: the hard blue stroke looked broken, then the blurred glow looked rough) — a flat see-through band,
-    // only inside what the sensor sees, and “About 2 m” on it straight ahead. No person icon: the sensor knows how far,
-    // not where on that line
+    // 7 · distance-only sensors (FP1E…): the person, and how far they are from the sensor. The sensor knows only the
+    //     distance, so a faint dashed arc says “somewhere on this line”; the person sits on it straight ahead, a dotted
+    //     ruler runs from the sensor to them with “4 m” beside it (user 2026-12-11: a hard band, a blurred glow and a
+    //     flat band were all rejected — say it the way a child reads it: a person, this far away)
     if (o.distance != null) {
-      const R = o.distance * M, w = 0.25 * M, v = VIEW[m.mount] || VIEW.wall, a0 = v[0] * Math.PI / 180, a1 = v[1] * Math.PI / 180;
+      const R = o.distance * M, v = VIEW[m.mount] || VIEW.wall, a0 = v[0] * Math.PI / 180, a1 = v[1] * Math.PI / 180;
+      const mid = ceil ? Math.PI / 2 : (a0 + a1) / 2, px1 = SX + Math.cos(mid) * R, py1 = SY + Math.sin(mid) * R, sy0 = ceil ? SY : Math.max(7, SY + 7);
       c.save(); view(); c.clip();
-      c.fillStyle = rgba('blue', 0.12); c.beginPath(); c.arc(SX, SY, R + w, 0, TAU); c.arc(SX, SY, Math.max(0, R - w), 0, TAU, true); c.fill('evenodd');
-      c.strokeStyle = rgba('blue', 0.7); c.lineWidth = 1.5; c.beginPath(); c.arc(SX, SY, R, ceil ? 0 : a0, ceil ? TAU : a1); c.stroke();
+      c.setLineDash([2, 6]); c.lineCap = 'round'; c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(SX, SY, R, ceil ? 0 : a0, ceil ? TAU : a1); c.stroke();
       c.restore();
-      const mid = ceil ? Math.PI / 2 : (a0 + a1) / 2, lx = SX + Math.cos(mid) * R, ly = SY + Math.sin(mid) * R;
-      const txt = `About ${+o.distance.toFixed(1)} m`; c.font = FONT(600, 12); const tw = c.measureText(txt).width;
-      c.fillStyle = rgba('blue', 1); rr(c, lx - tw / 2 - 10, ly - 12, tw + 20, 24, 12); c.fill();
-      c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(txt, lx - tw / 2, ly + 0.5);
+      // the ruler: sensor → person, with a short tick at each end
+      const ux = Math.cos(mid), uy = Math.sin(mid), nx = -uy, ny = ux, sx0 = SX + ux * (sy0 - SY + 10), syy = sy0 + 10 * uy, ex = px1 - ux * 18, ey = py1 - uy * 18;
+      // the line breaks around “4 m”, which sits on it in the middle
+      const txt = `${+o.distance.toFixed(1)} m`; c.font = FONT(600, 13); const L = Math.hypot(ex - sx0, ey - syy), gap = 14;
+      const mx = (sx0 + ex) / 2, my = (syy + ey) / 2;
+      c.setLineDash([]); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 1; c.beginPath();
+      if (L > 2 * gap + 16) { c.moveTo(sx0, syy); c.lineTo(mx - ux * gap, my - uy * gap); c.moveTo(mx + ux * gap, my + uy * gap); c.lineTo(ex, ey); } else { c.moveTo(sx0, syy); c.lineTo(ex, ey); }
+      c.stroke();
+      c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.9)';
+      if (L > 2 * gap + 16) c.fillText(txt, mx, my + 0.5); else c.fillText(txt, mx + nx * 22, my + ny * 22);
+      c.textAlign = 'left';
+      // the person: the same blue disc as on the room map, with one slow ring going out from it
+      const k = o.t ? (o.t % 2.4) / 2.4 : 1;
+      if (k < 1) { c.strokeStyle = rgba('blue', 0.5 * (1 - k)); c.lineWidth = 2; c.beginPath(); c.arc(px1, py1, 14 + 16 * k, 0, TAU); c.stroke(); }
+      o.people = [{ x: px1, y: py1, a: 1, raw: true }].concat(o.people || []);
     }
     if (o.glow) { c.save(); view(); c.clip(); const g = c.createRadialGradient(SX, SY, 0, SX, SY, ceil ? 2 * M : 8 * M); g.addColorStop(0, rgba('blue', 0.3 * o.glow)); g.addColorStop(1, rgba('blue', 0.04 * o.glow)); c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore(); }
     // 8 · zone names, in plain text 8 px in from the zone's top-left corner (after the furniture so they stay readable)
@@ -310,7 +323,7 @@ const RoomMap = (() => {
     });
     // 9 · people
     (o.people || []).forEach((p) => {
-      if (p.a < 0.02) return; const x = X(p.x), y = Y(p.y);
+      if (p.a < 0.02) return; const x = p.raw ? p.x : X(p.x), y = p.raw ? p.y : Y(p.y);
       // a person = a blue disc with a white person in it (user 2026-12-09: “a user icon, not a dot”); red when they fell
       const R = 11;
       c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 5; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fillStyle = `rgba(255,255,255,${0.97 * p.a})`; c.fill(); c.shadowColor = 'transparent'; c.shadowBlur = 0;
