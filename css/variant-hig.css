@@ -385,3 +385,9 @@ html.hig .phone.ambient.scrolled .home-header::before, html.hig .phone.ambient.s
 /* segmented control on device pages: the chosen segment is app blue with a white label — the same "chosen" as the
    curtain's Position chips (user, 2026-11-19: the grey thumb didn't fit the system) */
 html.hig .phone.ambient .segmented button.on { background: var(--primary); color: #fff; box-shadow: none; }
+
+/* Presence set-up (2026-12-11), iOS version */
+/* a disabled footer button floats with no backing here — give it a solid fill so the page never shows through it */
+html.hig .footer-cta .btn:disabled, html.hig .footer-cta .btn[disabled] { background: #2C2C2E; background-image: none; }
+/* the zone map's + / − sit beside the hint under the map — keep the hint clear of them */
+html.hig .pr-edit:has(.pr-zoombtns) + .list-footer { padding-right: 116px; }
