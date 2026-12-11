@@ -20,35 +20,22 @@ const PresenceArt = (() => {
   // solid greys (Apple's dark system greys): a person, their far limbs, someone the sensor does NOT see, furniture
   const P = '#AEAEB2', P2 = '#8E8E93', D = '#636366', D2 = '#545458', CH = '#48484A', CH2 = '#3A3A3C';
   const n1 = (v) => (+v).toFixed(1);
-  // the near arm is one step lighter than the body it belongs to (user 2026-12-11: a dark person with a white arm)
-  const ARM = { '#AEAEB2': '#BDBDC2', '#636366': '#6E6E73' };
-  const arm = (f) => ARM[f] || f;
 
-  /* ---------- people and things, side view (feet / floor at y = 0, facing left; 1 m ≈ 56 px) ---------- */
+  /* ---------- people and things, side view (feet / floor at y = 0; 1 m ≈ 56 px) ----------
+     People are Google's Material Symbols pictograms (Apache License 2.0, fonts.google.com/icons) — clean figures anyone
+     reads at a glance (user 2026-12-11: our own hand-drawn silhouettes looked wrong: “a hunchback”, “a broken leg”).
+     Each is one shape in one colour, drawn in the icon's 960-unit box (feet at y = −80) and scaled into the scene. */
+  const MS = {"man": "M420-110v-250h-50q-12.75 0-21.37-8.63Q340-377.25 340-390v-223q0-24.75 17.63-42.38Q375.25-673 400-673h160q24.75 0 42.38 17.62Q620-637.75 620-613v223q0 12.75-8.62 21.37Q602.75-360 590-360h-50v250q0 12.75-8.65 21.37Q522.71-80 509.93-80h-60.15Q437-80 428.5-88.63 420-97.25 420-110Zm60.08-624q-30.08 0-51.58-21.42t-21.5-51.5q0-30.08 21.42-51.58t51.5-21.5q30.08 0 51.58 21.42t21.5 51.5q0 30.08-21.42 51.58t-51.5 21.5Z", "boy": "M479.9-680q-24.9 0-42.4-17.6T420-740.1q0-24.9 17.6-42.4t42.5-17.5q24.9 0 42.4 17.6t17.5 42.5q0 24.9-17.6 42.4T479.9-680ZM420-190v-170h-10q-12.75 0-21.37-8.63Q380-377.25 380-390v-170q0-24.75 17.63-42.38Q415.25-620 440-620h80q24.75 0 42.38 17.62Q580-584.75 580-560v170q0 12.75-8.62 21.37Q562.75-360 550-360h-10v170q0 12.75-8.65 21.37-8.64 8.63-21.42 8.63h-60.15q-12.78 0-21.28-8.63-8.5-8.62-8.5-21.37Z", "airline_seat_recline_normal": "M590-171H300q-24.75 0-42.37-17.63Q240-206.25 240-231v-431q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v431h290q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5ZM438-718q-34 0-57.5-23.5T357-799q0-34 23.5-57.5T438-880q34 0 57.5 23.5T519-799q0 34-23.5 57.5T438-718Zm222 608v-161H415q-30.94 0-52.97-21.74Q340-314.48 340-345v-228q0-40.74 28.39-68.87Q396.77-670 437.89-670q41.11 0 69.61 28.13T536-573v202h109q30.94 0 52.97 21.74Q720-327.52 720-297v187q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Q660-97.25 660-110Z", "falling": "m503-242-128-97q-8-7-14.5-15t-8.5-19l-50-219-105 90 25 118q2 13-4.5 23.5T198-348q-13 2-23.5-4.5T162-372l-24-117q-3-16 2-30.5t17-25.5l148-132q21-19 49-15t55 15q34 14 70 20.5t72 1.5q26-4 48-15t43-26q11-8 23.5-7t20.5 11q8 10 6.5 22T680-650q-22 16-44.5 28.5T587-601q-35 10-72 8t-72-11l33 150 129-25q12-2 23.5.5T650-469l151 107q11 8 12.5 20t-6.5 23q-8 10-19.5 12t-21.5-5L622-413l-170 34 91 67q14 11 20 26.5t3 32.5L537-92q-2 13-12.5 19.5T501-68q-13-2-19.5-12.5T477-104l26-138ZM320-760q-29 0-49.5-20.5T250-830q0-29 20.5-49.5T320-900q29 0 49.5 20.5T390-830q0 29-20.5 49.5T320-760Z"};
+  const glyph = (d, k, by, f, flip) => `<g transform="scale(${flip ? -k : k} ${k}) translate(-480 ${-by})"><path fill="${f}" d="${d}"/></g>`;
   const FIG = {
-    // a standing adult, 1.75 m, side view facing left: ONE smooth outline in one colour, the near arm only drawn by a
-    // thin darker edge (user 2026-12-11: the blocky figure looked ugly; then the hair cap and a lighter arm over the belly looked odd)
-    stand: (f = P, f2 = P2) => `<g>
-      <path fill="${f}" d="M3 -83.5 C4 -81 7 -80 9 -78.5 C11 -76 11.5 -70 10.6 -64 C9.8 -58 9 -54 9.4 -49 C10 -46 10.4 -43 9.6 -40 C9 -33 8 -26 7.6 -22 C8.4 -17 8.2 -10 6.4 -4 L6.6 -1 C6.6 0.2 5.8 0.8 4.6 0.8 L-7 0.8 C-9 0.8 -9.4 -1.6 -7.6 -2.4 L-1.6 -4.4 C-1.2 -10 -0.8 -16 -1.6 -22 C-2.6 -27 -3.4 -33 -3.6 -40 C-3.8 -44 -4.4 -47 -5.4 -49 C-7.4 -53 -8.4 -58 -8.2 -63 C-8 -70 -7.4 -75 -5 -78.6 C-3.6 -80.2 -2.4 -81.4 -2.2 -83.5 Z"/>
-      <ellipse fill="${f}" cx="0.4" cy="-90.6" rx="6.6" ry="7.6"/>
-      <path fill="${f}" stroke="${f2}" stroke-width=".8" stroke-linejoin="round" d="M4.6 -77.6 C7.6 -76.4 8.4 -72 7.6 -67 C7 -61 6 -55 4.4 -49.6 C3.8 -47.4 3.4 -45 2.2 -43.6 C1 -42.2 -1.4 -42.6 -1.4 -44.8 C-1.2 -47 -0.2 -50 0.2 -55 C0.4 -61 0 -67 -0.6 -71 C-1 -75 1 -78.6 4.6 -77.6 Z"/>
-    </g>`,
-    // an adult sitting in an armchair, a phone in the hands (the head at ~1.25 m) — one outline, the near arm lighter
-    sit: (f = P, f2 = P2, chair = CH, chair2 = CH2) => `<g>
-      <path fill="${chair2}" d="M-17 -21 L-19.6 0 L-16.4 0 L-13 -21 Z M12 -21 L15.4 0 L18.6 0 L16 -21 Z"/>
-      <path fill="${chair}" d="M9.6 -62 C13 -63 16 -61 16.4 -57.4 L17.6 -24 L10.4 -24 L7.4 -56.6 C7.2 -59.4 7.8 -61.4 9.6 -62 Z"/>
-      <path fill="${chair}" d="M-18.6 -27.6 L16.6 -27.6 C18.8 -27.6 19.6 -26 19.2 -24 L18.6 -20.6 L-18.4 -20.6 C-20.2 -20.6 -21 -22.4 -20.6 -24.4 L-20.2 -26.2 C-20 -27.2 -19.4 -27.6 -18.6 -27.6 Z"/>
-      <path fill="${f}" d="M2.6 -57 C5 -55 7.6 -53 8.4 -50 C9.6 -45 9.6 -38 8.6 -32 C8.2 -29 6.6 -27.4 3.6 -27.4 L-14 -27.8 C-15.6 -26.4 -16 -23 -15.8 -20 C-15.6 -14 -15 -8 -14.6 -4 L-14.4 -1 C-14.4 0.4 -15.2 0.8 -16.4 0.8 L-25 0.8 C-27 0.8 -27.2 -1.8 -25.4 -2.4 L-20.4 -4 C-20.6 -10 -21 -17 -21.4 -24 C-21.8 -29 -20 -32.4 -16 -32.6 L-4 -33.4 C-6.4 -36 -7.4 -40 -7.4 -44 C-7.4 -50 -6 -54 -3.6 -56 C-2.6 -56.8 -2 -58 -2 -59.6 L2.4 -59.6 Z"/>
-      <ellipse fill="${f}" cx="-0.4" cy="-65.6" rx="6.4" ry="7.2"/>
-      <rect fill="#3A3A3C" x="-15.6" y="-49" width="3.4" height="7.4" rx="1" transform="rotate(-28 -13.9 -45.3)"/>
-      <path fill="${f}" stroke="${f2}" stroke-width=".8" stroke-linejoin="round" d="M4.4 -54.4 C7 -53 7.2 -48 6.4 -44 C5.8 -41 4.8 -38.6 3.4 -37.4 C0 -35.4 -6 -36.4 -11 -38.8 C-12.6 -39.6 -13 -42 -11.4 -42.6 C-7 -41.4 -2.6 -41.2 -0.6 -42.4 C-0.4 -46 -0.6 -50 0.4 -53 C1 -55 2.6 -55.4 4.4 -54.4 Z"/>
-    </g>`,
-    // a child, ~1 m — the adult's outline, shorter legs and body, a bigger head
-    child: (f = P, f2 = P2) => `<g>
-      <path fill="${f}" d="M2 -46 C3 -44.6 5 -44 6.4 -43 C8 -41.4 8.4 -37.6 7.8 -34 C7.2 -30.6 7 -28 7.2 -25.6 C7.6 -23.8 7.6 -21.6 7 -20 C6.6 -15.6 6 -11.6 5.6 -9 C6 -6.6 5.8 -4.4 4.6 -2.4 L4.8 -0.8 C4.8 0.2 4.2 0.8 3.2 0.8 L-5.4 0.8 C-7 0.8 -7.2 -1.2 -5.8 -1.8 L-1.4 -3 C-1.2 -6 -1 -9 -1.6 -12 C-2.2 -15 -2.6 -18 -2.6 -21 C-2.8 -23 -3.2 -24.6 -3.8 -25.8 C-5.4 -28.6 -6.2 -31.6 -6 -34.6 C-5.8 -38.6 -5 -41.6 -3.4 -43.4 C-2.6 -44.4 -1.8 -45 -1.6 -46 Z"/>
-      <ellipse fill="${f}" cx="0.2" cy="-52.2" rx="6.6" ry="7"/>
-      <path fill="${f}" stroke="${f2}" stroke-width=".8" stroke-linejoin="round" d="M3.4 -42.6 C5.6 -41.6 6 -38.4 5 -35.6 L2.6 -30.2 C0.4 -29.4 -3.6 -30.8 -8 -33.4 C-9.4 -34.2 -9.2 -36.4 -7.6 -36.4 C-4.6 -35.4 -2 -34.4 -0.4 -34 L0.6 -39.6 C1 -41.8 2 -43 3.4 -42.6 Z"/>
-    </g>`,
+    // a standing adult, 1.75 m
+    stand: (f = P) => glyph(MS.man, 0.125, -80, f),
+    // an adult sitting in a chair, facing the sensor on the left wall
+    sit: (f = P) => glyph(MS.airline_seat_recline_normal, 0.088, -80, f, true),
+    // a child, ~1 m
+    child: (f = P) => glyph(MS.boy, 0.09, -160, f),
+    // someone falling (the universal pictogram), feet on the floor
+    lying: (f = P) => glyph(MS.falling, 0.075, -68, f),
     // a cat lying on the floor, its tail curled
     cat: (f = P) => `<g fill="${f}">
       <path d="M-15 -11.6 L-13.2 -19.6 L-9.6 -14.6 L-5.4 -15 L-2.4 -19.8 L-1.2 -11.4 C-0.6 -8.2 -1.4 -6.6 -3.4 -5.8 C3 -9.6 14 -10.4 19.4 -6.4 C22 -4.4 22.6 -1.4 21.6 0.6 L-14.4 0.6 C-17 0.6 -18 -2 -17.2 -4.6 C-16.6 -6.8 -15.4 -8.4 -15 -11.6 Z"/>
@@ -59,13 +46,6 @@ const PresenceArt = (() => {
       <path d="M-17 -7 L-17 -2.6 C-17 -0.6 -9.4 1 0 1 C9.4 1 17 -0.6 17 -2.6 L17 -7 Z" fill="${f}"/>
       <ellipse cx="0" cy="-7" rx="17" ry="4.4" fill="${top}"/>
       <ellipse cx="4" cy="-7.8" rx="4.4" ry="1.5" fill="${f}"/>
-    </g>`,
-    // someone lying on the floor after a fall: simply on their back, legs straight and together, toes up, the arm along
-    // the body — one smooth outline like the standing person (user 2026-12-11: the bent leg looked broken, the shape ugly)
-    lying: (f = P, f2 = P2) => `<g>
-      <path fill="${f}" d="M-41 -3 C-39 -1 -36 -0.4 -32 -0.4 L-6 -0.4 C-2 -0.4 2 -0.8 4 -0.8 L35.4 -0.6 C37.6 -0.6 38.8 -1.4 39 -2.8 L39.8 -8.6 C40 -10.4 38 -11 37.2 -9.6 L35.4 -5.8 C26 -6 14 -6.4 6 -7.8 C2 -8.6 -4 -11 -10 -11.8 C-18 -12.6 -26 -12.8 -31 -12 C-33.4 -11.6 -35 -10.4 -36.4 -9.4 C-38 -8.6 -39.6 -8.4 -41 -8.6 Z"/>
-      <circle fill="${f}" cx="-45.6" cy="-7.6" r="7.4"/>
-      <path fill="${f}" stroke="${f2}" stroke-width=".8" stroke-linejoin="round" d="M-33 -10 C-26 -10.6 -16 -10.4 -8 -9 C-5.6 -8.6 -5.4 -5.6 -7.8 -5.4 C-16 -5 -26 -5.4 -32.4 -5.8 C-35 -6 -35.4 -9.6 -33 -10 Z"/>
     </g>`,
   };
   const ok = (x, y, r = 11) => `<g transform="translate(${x} ${y})"><circle r="${r}" fill="${GREEN}"/><path d="M${n1(-r * 0.42)} ${n1(r * 0.02)} L${n1(-r * 0.1)} ${n1(r * 0.34)} L${n1(r * 0.46)} ${n1(-r * 0.3)}" fill="none" stroke="#fff" stroke-width="${n1(r * 0.2)}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
@@ -222,8 +202,8 @@ const PresenceArt = (() => {
         <g transform="translate(278 ${floor})">${FIG.stand()}</g>
         ${ok(216, floor - 102, 10)}${ok(292, floor - 120, 10)}`
       : kind === 'high' ? `
-        <g transform="translate(78 ${floor}) scale(.8)">${FIG.sit(D, D2, CH, CH2)}</g>
-        <g transform="translate(128 ${floor}) scale(.86)">${FIG.child(D, D2)}</g>`
+        <g transform="translate(78 ${floor}) scale(.8)">${FIG.sit(D)}</g>
+        <g transform="translate(128 ${floor}) scale(.86)">${FIG.child(D)}</g>`
       : `
         <g transform="translate(82 ${floor}) scale(.95)">${FIG.cat(P)}</g>
         <g transform="translate(128 ${floor})">${FIG.robot()}</g>`}
