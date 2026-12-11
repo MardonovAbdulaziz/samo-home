@@ -10119,7 +10119,6 @@ const RoomMap = (() => {
       for (let j = Math.ceil(r0) + 1; j < r1; j++) oys.push(sn((j - r0) * px));
       c.save(); rr(c, 0, 0, CW, H, 16); c.clip(); c.fillStyle = 'rgba(118,118,128,.05)'; c.fillRect(0, 0, CW, H);
       c.drawImage(crossGrid(CW, H, dpr, oxs, oys, 'o'), 0, 0, CW, H); c.restore();
-      c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = 1 / dpr; rr(c, 0.5 / dpr, 0.5 / dpr, CW - 1 / dpr, H - 1 / dpr, 16); c.stroke();
       c.save(); rr(c, ox, 0, W, H, 0); c.clip(); c.clearRect(ox, 0, W, H); c.restore();   // the room itself is clear again
     }
     c.setTransform(dpr, 0, 0, dpr, ox * dpr, 0);
@@ -10290,6 +10289,9 @@ const RoomMap = (() => {
     c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = hair;   // the room's edge: a hairline wall (in the wider card only its left and right walls)
     if (RR) { rr(c, hair / 2, hair / 2, W - hair, H - hair, RR); c.stroke(); } else { c.beginPath(); c.moveTo(hair / 2, 0); c.lineTo(hair / 2, H); c.moveTo(W - hair / 2, 0); c.lineTo(W - hair / 2, H); c.stroke(); }
     if (o.off) { c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, 0, 0, W, H, RR); c.fill(); }
+    // the card's own edge, drawn last — the room is cleared over the card earlier, which used to wipe its top and
+    // bottom line (user 2026-12-11)
+    if (ox > 0) { c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = 1 / dpr; rr(c, 0.5 / dpr, 0.5 / dpr, CW - 1 / dpr, H - 1 / dpr, 16); c.stroke(); c.restore(); }
     return { px, r0, W, H, ox };
   }
 
