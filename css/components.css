@@ -2483,9 +2483,8 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .field .field-clear { transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1); }
 .field:has(input:placeholder-shown) .field-clear { opacity: 0; pointer-events: none; }
 /* .float — the label sits in the field like a placeholder while it is empty; tap it and the label rises to the top
-   (blue), the hint shows; type and the ✕ appears (user 2026-12-11) */
+   (blue), the field stays empty; type and the ✕ appears (user 2026-12-11) */
 .field.float .field-label { transform-origin: 0 0; transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), color 220ms cubic-bezier(0.23, 1, 0.32, 1); }
 .field.float:not(:focus-within):has(input:placeholder-shown) .field-label { transform: translateY(11px) scale(1.3077); color: var(--label-tertiary); }
-.field.float input::placeholder { opacity: 0; transition: opacity 160ms ease; }
-.field.float:focus-within input::placeholder { opacity: 1; transition-delay: 80ms; }
+.field.float input::placeholder { opacity: 0; }   /* no hint text while typing — the risen label says what goes here */
 @media (prefers-reduced-motion: reduce) { .field.float .field-label { transition: color 120ms linear; } }
