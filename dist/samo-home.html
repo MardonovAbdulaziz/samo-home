@@ -10239,7 +10239,7 @@ const RoomMap = (() => {
       c.textAlign = 'left';
       // the person: the same blue disc as on the room map, with one slow ring going out from it
       const k = o.t ? (o.t % 2.4) / 2.4 : 1;
-      if (k < 1) { c.strokeStyle = rgba('blue', 0.5 * (1 - k)); c.lineWidth = 2; c.beginPath(); c.arc(px1, py1, 14 + 16 * k, 0, TAU); c.stroke(); }
+      if (k < 1) { const e = 1 - Math.pow(1 - k, 2); c.strokeStyle = rgba('blue', 0.6 * (1 - e)); c.lineWidth = Math.max(0.4, 2.2 * (1 - e)); c.beginPath(); c.arc(px1, py1, 14 + 18 * e, 0, TAU); c.stroke(); }
       o.people = [{ x: px1, y: py1, a: 1, raw: true }].concat(o.people || []);
     }
     if (o.glow) { c.save(); view(); c.clip(); const g = c.createRadialGradient(SX, SY, 0, SX, SY, ceil ? 2 * M : 8 * M); g.addColorStop(0, rgba('blue', 0.3 * o.glow)); g.addColorStop(1, rgba('blue', 0.04 * o.glow)); c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore(); }
