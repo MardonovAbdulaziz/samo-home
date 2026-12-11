@@ -69,13 +69,15 @@
   function zonePage(z) {
     const k = kindOf(z);
     let h = UI.toolbar({ title: isNew ? 'New zone' : z.name, back: listUrl, plain: true });
-    h += `<div style="height:12px"></div>
+    // the map first — drawing the zone is the job here; then its name (the tips say the same order: draw, then name)
+    // (user 2026-12-11)
+    h += `<div style="height:12px"></div>${mapHTML()}
+      <div class="list-footer">${unseen(z) ? `Part of ${esc(z.name || 'this zone')} is outside what the sensor sees — people there won’t be noticed. ` : ''}${z.cells.length ? `Drag over the squares to add them to ${esc(z.name || 'the zone')} or take them away.` : 'Drag your finger across the squares where it is.'}</div>
+      <div style="height:24px"></div>
       <label class="field float"><span class="field-label">Zone name</span>
         <input id="plName" value="${esc(z.name)}" maxlength="24" autocomplete="off" placeholder=" ">
         <button class="field-clear" data-action="pl-clear" aria-label="Clear">${icon('close-circle', 'icon icon-sm')}</button></label>
-      ${k === 'zone' || k === 'door' || k === 'nofall' ? `<div class="pad name-chips">${(k === 'door' ? ['Door', 'Hall', 'Balcony', 'Kitchen door'] : k === 'nofall' ? ['Sofa', 'Bed', 'Armchair'] : T.NAMES).map((n) => `<button class="name-chip" data-action="pl-name" data-n="${n}">${n}</button>`).join('')}</div>` : ''}
-      <div style="height:32px"></div>${mapHTML()}
-      <div class="list-footer">${unseen(z) ? `Part of ${esc(z.name || 'this zone')} is outside what the sensor sees — people there won’t be noticed. ` : ''}${z.cells.length ? `Drag over the squares to add them to ${esc(z.name || 'the zone')} or take them away.` : 'Drag your finger across the squares where it is.'}</div>`;
+      ${k === 'zone' || k === 'door' || k === 'nofall' ? `<div class="pad name-chips">${(k === 'door' ? ['Door', 'Hall', 'Balcony', 'Kitchen door'] : k === 'nofall' ? ['Sofa', 'Bed', 'Armchair'] : T.NAMES).map((n) => `<button class="name-chip" data-action="pl-name" data-n="${n}">${n}</button>`).join('')}</div>` : ''}`;
     // the colour first (it is what you see on the map), then what kind of place it is — 24 px apart (user 2026-12-11)
     if (k === 'zone') h += `<div class="list-header" style="margin-top:24px">Colour</div><div class="list"><div class="swatches pr-swatches">${RM.ZONE_COLORS.map((c) => `<button class="swatch" style="background:${RM.rgba(c, 1)}" aria-pressed="${(z.color || 'blue') === c}" aria-label="${c}" data-action="pz-color" data-c="${c}"></button>`).join('')}</div></div>`;
     if (full) h += `<div class="list" style="margin-top:24px"><button class="cell" data-action="pz-kinds"><span class="cell-main cell-title">What is it</span><span class="cell-value">${esc(KIND_NAME(k))}</span>${icon('chevron-right', 'chev')}</button></div>`;
