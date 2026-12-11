@@ -10231,7 +10231,8 @@ const RoomMap = (() => {
       // the line breaks around “4 m”, which sits on it in the middle
       const txt = `${+o.distance.toFixed(1)} m`; c.font = FONT(600, 13); const L = Math.hypot(ex - sx0, ey - syy), gap = 14;
       const mx = (sx0 + ex) / 2, my = (syy + ey) / 2;
-      c.setLineDash([]); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 1; c.beginPath();
+      const rg = c.createLinearGradient(sx0, syy, ex, ey); rg.addColorStop(0, rgba('blue', 0.12)); rg.addColorStop(1, rgba('blue', 0.6));
+      c.setLineDash([]); c.strokeStyle = rg; c.lineWidth = 1.5; c.beginPath();
       if (L > 2 * gap + 16) { c.moveTo(sx0, syy); c.lineTo(mx - ux * gap, my - uy * gap); c.moveTo(mx + ux * gap, my + uy * gap); c.lineTo(ex, ey); } else { c.moveTo(sx0, syy); c.lineTo(ex, ey); }
       c.stroke();
       c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.9)';
