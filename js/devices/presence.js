@@ -367,8 +367,8 @@ Devices.presence = (() => {
     const wave = reduce || off ? null : (t - A.wave) / 3.8;
     const F2 = isFull(d) ? fullModel(d) : null;
     if (F2) people.forEach((p) => { p.x += F2.ox; });
-    M().draw(cv, F2 ? F2.m : Object.assign({}, m, has(d, 'zones') ? {} : { zones: [], stickers: [] }), {
-      t: reduce ? 0 : t, r1: F2 ? F2.m.rows : viewRows(d), occ, off, wave,
+    cv._info = M().draw(cv, F2 ? F2.m : Object.assign({}, m, has(d, 'zones') ? {} : { zones: [], stickers: [] }), {
+      t: reduce ? 0 : t, r1: F2 ? F2.m.rows : viewRows(d), occ, off, wave, maxH: 380,   // never taller than this — the word and the cards under it stay in view
       people: has(d, 'zones') || has(d, 'people') ? people : [],
       distance: dist, glow: !has(d, 'zones') && !has(d, 'distance') && st.occ ? (leaving ? 0.4 : 1) : 0,
     });
@@ -468,8 +468,8 @@ Devices.presence = (() => {
       'pr-fallok': () => { d.st.fall = null; d.phys.people.forEach((p) => { p.fall = false; }); Kit.logEv(d, 'fallok'); Store.save(); ctx.render(); },
       'pr-maptap': (a, el, e) => {   // tap a zone on the map = its day
         if (!has(d, 'zones') || !e || el.dataset.held) { delete el.dataset.held; return; }
-        const F2 = isFull(d) ? fullModel(d) : null, cv = el.querySelector('canvas'), r = cv.getBoundingClientRect(), m = room(d), px = r.width / (F2 ? F2.m.cols : m.cols);
-        const k = `${Math.floor((e.clientX - r.left) / px) + 1 - (F2 ? F2.ox : 0)},${Math.floor((e.clientY - r.top) / px) + 1}`, z = zonesOf(d).find((q) => q.cells.includes(k));
+        const F2 = isFull(d) ? fullModel(d) : null, cv = el.querySelector('canvas'), r = cv.getBoundingClientRect(), I = cv._info || { px: r.width / room(d).cols, ox: 0 }, px = I.px;
+        const k = `${Math.floor((e.clientX - r.left - I.ox) / px) + 1 - (F2 ? F2.ox : 0)},${Math.floor((e.clientY - r.top) / px) + 1}`, z = zonesOf(d).find((q) => q.cells.includes(k));
         if (z) zoneSheet(d, z.n);
       },
     });

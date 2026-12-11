@@ -156,12 +156,16 @@ const RoomMap = (() => {
   /* ---------- the whole room ---------- */
   // o: { t, r0, r1 (rows shown), sel: { zone, sticker }, focus (zone index), draft, people, occ: { zoneIndex: count }, distance, glow, off, noNames, edit, noScale, wave (0–1) }
   function draw(cv, m, o = {}) {
-    const W = cv.clientWidth; if (!W) return null;
-    const r0 = o.r0 || 0, r1 = o.r1 || m.rows, px = W / m.cols, H = Math.round((r1 - r0) * px);
+    const CW = cv.clientWidth; if (!CW) return null;
+    // o.maxH: a deep room is scaled down to fit this height and centred (user 2026-12-11: a 10 m room filled the
+    // whole device page and nothing under it showed)
+    const r0 = o.r0 || 0, r1 = o.r1 || m.rows;
+    let px = CW / m.cols; if (o.maxH && (r1 - r0) * px > o.maxH) px = o.maxH / (r1 - r0);
+    const W = Math.round(m.cols * px), ox = Math.round((CW - W) / 2), H = Math.round((r1 - r0) * px);
     if (cv.style.height !== H + 'px') cv.style.height = H + 'px';
     const dpr = window.devicePixelRatio || 1;
-    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    if (cv.width !== Math.round(CW * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(CW * dpr); cv.height = Math.round(H * dpr); }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, CW, H); c.setTransform(dpr, 0, 0, dpr, ox * dpr, 0);
     const t = o.t || 0, Y = (y) => (y - r0) * px, X = (x) => x * px, M = 1 / m.cell * px;   // M = px per metre
     const [sx, sy] = sensorAt(m), SX = X(sx), SY = Y(sy), ceil = m.mount === 'ceiling';
     c.save(); rr(c, 0, 0, W, H, 16); c.clip();
@@ -312,7 +316,7 @@ const RoomMap = (() => {
     c.restore();
     c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = hair; rr(c, hair / 2, hair / 2, W - hair, H - hair, 16); c.stroke();   // the room's edge: a hairline wall
     if (o.off) { c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, 0, 0, W, H, 16); c.fill(); }
-    return { px, r0, W, H };
+    return { px, r0, W, H, ox };
   }
 
   // the controls of a chosen piece of furniture (CSS px): × top right, ↻ bottom left, ⤡ bottom right
@@ -322,11 +326,13 @@ const RoomMap = (() => {
     return { box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, del: [x1, y0], rot: [x0, y1], size: [x1, y1], c: [b.cx, cy] };
   }
   function handleAt(m, info, s, x, y) {
+    x -= info.ox || 0;
     const H = handles(m, s, info.px, info.r0);
     return ['del', 'rot', 'size'].find((k) => Math.hypot(x - H[k][0], y - H[k][1]) <= HANDLE + 6) || null;
   }
   /* what is under a point (CSS px inside the canvas) */
   function hit(m, info, x, y) {
+    x -= info.ox || 0;
     const px = info.px, gx = x / px, gy = y / px + info.r0;
     const st = (m.stickers || []).slice().reverse().find((s) => { const b = stickerBox(m, s, px); return Math.abs(x - b.cx) <= b.bw / 2 + 4 && Math.abs(gy * px - b.cy) <= b.bh / 2 + 4; });
     const cell = [Math.min(m.cols, Math.max(1, Math.floor(gx) + 1)), Math.min(m.rows, Math.max(1, Math.floor(gy) + 1))];
