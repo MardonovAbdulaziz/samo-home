@@ -2323,7 +2323,7 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 /* the height of the sensor: one row with − value + (user 2026-12-09: heights differ in every home) */
 .pr-height { margin-top: 24px; }
 /* zone colours: 10 in one row that scrolls sideways, closer together (user 2026-12-09) */
-.swatches.pr-swatches { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; gap: 16px 0; padding: 16px 0; }   /* two rows of five — none cut at the edge (user 2026-12-10) */
+.swatches.pr-swatches { display: flex; flex-wrap: nowrap; gap: 12px; margin: 0 -16px; padding: 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 16px; clip-path: inset(0 2px 0 0); }   /* one row that slides; cut 2 px before the card edge; 16 px left at the end (user 2026-12-11) */
 .swatches.pr-swatches::-webkit-scrollbar { display: none; }
 .swatches.pr-swatches .swatch { flex: 0 0 36px; scroll-snap-align: start; }
 /* the height row inside a padded block (guide, sheets) takes the full width like the cards above it (user 2026-12-09) */
