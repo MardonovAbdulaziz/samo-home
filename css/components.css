@@ -2352,7 +2352,7 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 /* ==========================================================================
    Presence set-up pictures (js/presence-art.js) — read from the real Aqara Home screens (2026-12-11)
    ========================================================================== */
-.pa { display: block; width: 100%; height: auto; overflow: visible; }
+.pa { display: block; width: 100%; height: auto; overflow: hidden; }   /* nothing ever runs out of its card (user 2026-12-11) */
 .pa-t { font: 600 11px/1 var(--font); fill: var(--label-secondary); }
 .pa-tb { font-size: 12px; font-weight: 700; }
 .pa-blue { fill: var(--primary); }
@@ -2405,7 +2405,7 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 /* the live check: checking → level / not level */
 .pr-check { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--fill-tertiary); font: var(--body-md-accent); color: var(--label-primary); transition: background-color 240ms var(--ease-out); }
 .pr-check .icon { width: 22px; height: 22px; flex: none; }
-.pr-check[data-st="ok"] { background: var(--green-soft); } .pr-check[data-st="ok"] .icon { color: var(--green); }
+.pr-check[data-st="ok"] { background: var(--blue-soft); } .pr-check[data-st="ok"] .icon { color: var(--primary); }   /* the blue tick on a blue tint (user 2026-12-11: not on green) */
 .pr-check[data-st="bad"] { background: var(--red-soft); } .pr-check[data-st="bad"] .icon { color: var(--red); }
 .pr-spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--fill-secondary); border-top-color: var(--primary); animation: pr-spin 800ms linear infinite; flex: none; }
 @keyframes pr-spin { to { transform: rotate(360deg); } }
@@ -2439,3 +2439,11 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-side { position: absolute; top: 34%; display: inline-flex; align-items: center; gap: 2px; padding: 4px 10px; border-radius: var(--radius-pill); background: rgba(28, 28, 30, .82); font: var(--body-xs-accent); color: var(--label-secondary); pointer-events: none; }
 .pr-side .icon { width: 14px; height: 14px; }
 .pr-side-l { left: 10px; padding-left: 6px; } .pr-side-r { right: 10px; padding-right: 6px; }
+
+/* Success (Figma “Success”, Add Device 5825:19045): the green mark in the middle, one bold line, one grey line */
+.pr-success { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 72px 12px 0; }
+.pr-success .pa-ok { width: 80px; height: 80px; margin-bottom: 32px; }
+.pr-success b { font: var(--body-lg-accent); color: var(--label-primary); }
+.pr-success p { margin: 8px 0 0; font: var(--body-md); color: var(--label-secondary); max-width: 300px; }
+.sheet-pic .pa { border-radius: var(--radius-md); background: var(--fill-quaternary); padding: 12px; box-sizing: border-box; }
+.sheet .pad.sheet-pic { margin-bottom: 20px; }

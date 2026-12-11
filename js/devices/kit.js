@@ -126,7 +126,7 @@ const Kit = (() => {
         const v = d.settings[k];
         if (f.sheet) return f.sheet(d, v);
         if (f.type === 'choice') return `<div class="list">${radio('kt-opt', v, f.opts)}</div>${f.foot ? `<div class="list-footer">${esc(f.foot)}</div>` : ''}`;
-        if (f.type === 'number') return `<div class="list"><div class="cell"><span class="cell-main cell-title">${esc(f.label || f.name)}</span>${stepper('kt-n', 'v', fmtNum(f, v), v <= f.min, v >= f.max)}</div></div>${f.foot ? `<div class="list-footer">${esc(f.foot)}</div>` : ''}`;
+        if (f.type === 'number') return `${f.pic ? `<div class="pad sheet-pic">${f.pic(d, v)}</div>` : ''}<div class="list"><div class="cell"><span class="cell-main cell-title">${esc(f.label || f.name)}</span>${stepper('kt-n', 'v', fmtNum(f, v), v <= f.min, v >= f.max)}</div></div>${f.foot ? `<div class="list-footer">${esc(f.foot)}</div>` : ''}`;
         if (f.type === 'fields') return fieldsHTML(f.fields, v, 'kt-f') + (f.foot ? `<div class="list-footer">${esc(f.foot)}</div>` : '');
         return '';
       },

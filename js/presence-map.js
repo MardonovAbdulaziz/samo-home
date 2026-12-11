@@ -245,7 +245,11 @@ const RoomMap = (() => {
       const kind = z.kind || 'zone', n = o.occ && o.occ[zi], dim = o.focus != null && o.focus !== zi ? 0.4 : 1;
       c.font = FONT(600, 12); c.textBaseline = 'alphabetic';
       c.fillStyle = `rgba(255,255,255,${((n || (o.sel && o.sel.zone === zi) ? 1 : kind === 'zone' ? 0.64 : 0.5) * dim).toFixed(2)})`;
-      c.fillText(n > 1 ? `${z.name} · ${n}` : z.name, GX(a0 - 1) + 8, Math.max(16, GY(b0 - 1) + 18), Math.max(20, W - GX(a0 - 1) - 12));
+      // a name never sits under the sensor (a zone in the sensor's corner): it moves below it
+      const lx = GX(a0 - 1) + 8; let ly = Math.max(16, GY(b0 - 1) + 18);
+      const spx = Math.min(W - 12, Math.max(12, SX)), spy = ceil ? SY : Math.max(7, SY + 7);
+      if (!o.noSensor && Math.abs(ly - 5 - spy) < 16 && lx < spx + 20 && lx + c.measureText(z.name).width > spx - 20) ly = spy + 26;
+      c.fillText(n > 1 ? `${z.name} · ${n}` : z.name, lx, ly, Math.max(20, W - GX(a0 - 1) - 12));
     });
     // 9 · people
     (o.people || []).forEach((p) => {

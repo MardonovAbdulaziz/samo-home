@@ -55,7 +55,7 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   const ringN = await ev(() => ({ ring: !!document.querySelector('.pr-ring .pr-ring-fg'), left: Math.ceil((Store.device('d-fp2').st.learnUntil - Date.now()) / 1000) }));
   ok('A 30 s ring counts down', ringN.ring && ringN.left >= 26 && ringN.left <= 30, JSON.stringify(ringN));
   await ev(() => { Store.device('d-fp2').st.learnUntil = Date.now() + 300; }); await sl(2200);
-  ok('Then “All set — don’t move the sensor”', await ev(() => /All set/.test(document.querySelector('.pr-step').textContent) && /move the sensor/.test(document.querySelector('.pr-step').textContent)));
+  ok('Then the success screen (Figma “Success”): the green mark, “The room is set up”, don’t move the sensor, a grey Done', await ev(() => !!document.querySelector('.pr-success .pa-ok') && /The room is set up/.test(document.querySelector('.pr-success').textContent) && /move the sensor/.test(document.querySelector('.pr-success').textContent) && document.querySelector('[data-action="pz-finish"]').classList.contains('btn-glass')));
   await click('[data-action="pz-finish"]'); await sl(800);
   ok('Done goes back to Device Settings', await ev(() => /device-settings\.html/.test(location.href)));
   await pg.goto(root + 'device.html?id=d-fp2'); await sl(1200);

@@ -103,16 +103,19 @@
     learn: ['Learn the empty room', 'The sensor learns what moves by itself — a fan, a curtain, a robot vacuum — so it never takes them for a person'],
   };
   let learnT = 0, chk = null, chkT = 0;
+  // has the place on the wall been chosen in this set-up? (Aqara starts with none, Next waits)
+  const picked = () => one || d.st.pickedMount === true || (d.setupDone && d.st.pickedMount !== false);
   function guidePage() {
     const name = stepName(), fall = modeOf() === 'fall', N = STEPS().length;
     const key = name === 'where' && fall ? 'whereFall' : name === 'height' && fall ? 'heightFall' : name === 'mount' && fall ? 'mountFall' : name;
     let [title, subT] = TXT[key] || ['', ''];
     if (name === 'edges' && sub <= 3) { title = EDGE[sub][1]; subT = `Stand where your room ends on your ${EDGE[sub][0] === 'back' ? 'far side' : EDGE[sub][0]}. Keep others out of the room while you walk.`; }
     if (name === 'edges' && sub === 4) { title = 'Your room is marked'; subT = 'The grey part is outside your room — it is not watched. Drag an edge to move it.'; }
-    if (name === 'learn' && UI.param('learned') === '1') { title = 'All set'; subT = 'Don’t move the sensor now. If you move it, set up the room again.'; }
+    if (name === 'learn' && UI.param('learned') === '1') subT = '';
     const prev = name === 'edges' && sub > 1 && sub <= 3 ? `${listUrl}&guide=1&step=${step}&e=${sub - 1}` : step > 1 ? `${listUrl}&guide=1&step=${step - 1}` : back;
     let h = UI.toolbar({ title: 'Set up the room', back: one ? setupUrl : prev, plain: true });
-    h += `<div class="pr-step">${one ? '' : `<span>Step ${step} of ${N}${name === 'edges' && sub <= 3 ? ` · wall ${sub} of 3` : ''}</span>`}<h2>${esc(title)}</h2><p>${esc(subT)}</p></div>`;
+    const doneNow = name === 'learn' && UI.param('learned') === '1';
+    h += `<div class="pr-step">${one || doneNow ? '' : `<span>Step ${step} of ${N}${name === 'edges' && sub <= 3 ? ` · wall ${sub} of 3` : ''}</span>`}<h2>${esc(title)}</h2>${subT ? `<p>${esc(subT)}</p>` : ''}</div>`;
     h += `<div class="pad pr-gd">${stepBody(name, fall)}</div>`;
     return h + '<div style="height:32px"></div>';
   }
@@ -123,9 +126,9 @@
     if (name === 'mode') return T.modeHTML(modeOf());
     if (name === 'where' && fall) return card(A.fallPlan(), 'Seen from above: the sensor over where the person usually walks') + card(A.fallSide('where'), 'It sees a circle of 2 m around the spot under it · one person');
     if (name === 'where') {
-      const at = mt.at === 'ceiling' ? 'wall' : mt.at;
-      return `<div class="pr-chips" role="radiogroup">${[['left', 'Left corner'], ['wall', 'On the wall'], ['right', 'Right corner']].map(([k, l]) => `<button class="name-chip" role="radio" data-action="pr-mount" data-v="${k}" aria-pressed="${at === k}">${l}</button>`).join('')}</div>`
-        + card(A.coverage(at), at === 'wall' ? 'From the middle of a wall it sees 120° — up to 8 m across and 10 m ahead. The red corners are not seen.' : 'From a corner it sees 90° — up to 7 × 7 m. The red part is not seen.');
+      const at = mt.at === 'ceiling' ? 'wall' : mt.at, pk = picked();
+      return `<div class="pr-chips" role="radiogroup">${[['left', 'Left corner'], ['wall', 'On the wall'], ['right', 'Right corner']].map(([k, l]) => `<button class="name-chip" role="radio" data-action="pr-mount" data-v="${k}" aria-pressed="${pk && at === k}">${l}</button>`).join('')}</div>`
+        + card(A.coverage(at, pk), !pk ? 'The grey rings are where it can go. Choose the one that is yours.' : at === 'wall' ? 'From the middle of a wall it sees 120° — up to 8 m across and 10 m ahead. The red corners are not seen.' : 'From a corner it sees 90° — up to 7 × 7 m. The red part is not seen.');
     }
     if (name === 'height' && fall) return card(A.fallSide('height'))
       + `<div class="list pr-height"><div class="cell"><span class="cell-main"><span class="cell-title" style="display:block">Ceiling height</span><span class="cell-sub" style="display:block">Measure from the floor to the sensor</span></span>${Kit.stepper('pr-mh', 'h', `${(+mt.h).toFixed(1)} m`, mt.h <= 2.2, mt.h >= 4)}</div></div>`;
@@ -177,7 +180,7 @@
   const LEARN_S = 30;
   function learnView() {
     const left = d.st.learnUntil ? Math.max(0, Math.ceil((d.st.learnUntil - Date.now()) / 1000)) : null, done = UI.param('learned') === '1';
-    if (done) return `${card(A.done(), '', 'pr-art-plain')}<p class="pr-learn-t">${esc(d.st.learnFound ? 'It found something moving by the window — it is ignored now.' : 'Nothing moves by itself here.')}</p>`;
+    if (done) return `<div class="pr-success">${A.done()}<b>The room is set up</b><p>${esc(d.st.learnFound ? 'It found a fan by the window and will not take it for a person. ' : '')}Don\u2019t move the sensor now. If you move it, set up the room again.</p></div>`;
     if (left == null) return card(A.learnRoom(), 'Leave the room and close the door. Nobody — no pets, nothing moving — for half a minute.');
     const L = 2 * Math.PI * 52;
     return `<div class="pr-ring" data-key="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="pr-ring-bg"/><circle cx="60" cy="60" r="52" class="pr-ring-fg" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - left / LEARN_S)).toFixed(1)}"/></svg><div class="pr-ring-n"><div><b data-num>${left}</b><span>s</span></div></div></div>
@@ -186,7 +189,7 @@
   function learnPage() {
     const done = UI.param('learned') === '1';
     let h = UI.toolbar({ title: 'Learn the empty room', back, plain: true });
-    h += `<div class="pr-step"><h2>${done ? 'All set' : 'Learn the empty room'}</h2><p>${done ? 'It will not take these things for a person any more.' : 'The sensor learns what moves by itself — a fan, a curtain, a robot vacuum — so it never takes them for a person.'}</p></div>`;
+    h += `<div class="pr-step"><h2>Learn the empty room</h2>${done ? '' : '<p>The sensor learns what moves by itself — a fan, a curtain, a robot vacuum — so it never takes them for a person.</p>'}</div>`;
     return h + `<div class="pad pr-gd">${learnView()}</div><div style="height:32px"></div>`;
   }
 
@@ -238,13 +241,14 @@
     let cta = '';
     const learning = !!d.st.learnUntil, learned = UI.param('learned') === '1';
     const btn = (act, text, dis, cls = 'btn-primary') => `<button class="btn ${cls} btn-block" data-action="${act}" ${dis ? 'disabled' : ''}>${text}</button>`;
-    const learnCta = () => (learned ? btn(one || learnOnly ? 'pz-learndone' : 'pz-finish', 'Done') : btn('pz-learn', learning ? 'Learning…' : 'Start learning', learning));
+    const learnCta = () => (learned ? btn(one || learnOnly ? 'pz-learndone' : 'pz-finish', 'Done', false, 'btn-glass') : btn('pz-learn', learning ? 'Learning…' : 'Start learning', learning));
     if (setupList) cta = btn('pz-again', 'Set up everything again');
     else if (learnOnly) cta = learnCta();
     else if (guide) {
       const n = stepName(), last = step === STEPS().length, modeChanged = one && n === 'mode' && modeOf() !== UI.param('m0');
       const next = one && !modeChanged ? btn('pz-done1', 'Done') : btn('pz-next', 'Next');
-      cta = n === 'mount' ? (one && !modeChanged ? btn('pz-done1', 'Done', chk !== 'ok') : btn('pz-next', 'Next', chk !== 'ok'))
+      cta = n === 'where' && modeOf() !== 'fall' && !picked() ? btn('pz-next', 'Next', true)
+        : n === 'mount' ? (one && !modeChanged ? btn('pz-done1', 'Done', chk !== 'ok') : btn('pz-next', 'Next', chk !== 'ok'))
         : n === 'mark' ? `<div class="pr-two">${btn('pz-skipmark', 'Skip', false, 'btn-glass')}${btn('pz-next', 'Start')}</div>`
         : n === 'dir' ? `<div class="pr-two">${btn('pz-dir" data-v="on', 'No, opposite', false, 'btn-glass')}${btn('pz-dir" data-v="off', 'Yes, same way')}</div>`
         : n === 'edges' ? (sub <= 3 ? btn('pz-edge', EDGE[sub][2]) : `<div class="pr-two">${btn('pz-edgeagain', 'Again', false, 'btn-glass')}${btn('pz-edgeok', one ? 'Done' : 'Next')}</div>`)
@@ -268,7 +272,7 @@
       const cm = coverModel(), flipped = d.phys.upside && d.settings.flip !== 'on' || !d.phys.upside && d.settings.flip === 'on';
       const px = cm.cover.x + (stepName() === 'dir' && flipped ? -wk.x : wk.x);
       info = RM.draw(cv, cm, { t: now, edit: true, people: sub === 4 && stepName() === 'edges' ? [] : [{ x: px / cm.cell, y: wk.y / cm.cell, a: 1 }], edges: stepName() === 'edges' && sub === 4 ? edgeOf() : null });
-    } else info = RM.draw(cv, m, { t: now, sel: { zone: zi, sticker: sel }, focus: z ? zi : null, draft: rect, edit: true });
+    } else info = RM.draw(cv, m, { t: now, sel: { zone: zi, sticker: sel }, focus: z ? zi : null, draft: rect, edit: true, labels: false });
     if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); });
   }
   function drawMinis() {
@@ -419,7 +423,7 @@
     'pz-sdel': () => { d.stickers = d.stickers.filter((q) => q.id !== sel); sel = null; save(); render(); },
     // the guide
     'pr-mode': ({ v }) => { d.settings.detectMode = v; const m = d.settings.mount; if (v === 'fall') T.pickMount(m, 'ceiling'); else if (m.at === 'ceiling') T.pickMount(m, 'wall'); save(); render(); },
-    'pr-mount': ({ v }) => { T.pickMount(d.settings.mount, v); const R0 = d.settings.roomSize; if (R0) R0.x = v === 'left' ? 0 : v === 'right' ? R0.w : R0.w / 2; d.st.edge = {}; save(); render(); },
+    'pr-mount': ({ v }) => { d.st.pickedMount = true; T.pickMount(d.settings.mount, v); const R0 = d.settings.roomSize; if (R0) R0.x = v === 'left' ? 0 : v === 'right' ? R0.w : R0.w / 2; d.st.edge = {}; save(); render(); },
     'pr-mh': ({ d: dir }) => { T.stepHeight(d.settings.mount, +dir); save(); render(); },
     // left and right: “the other way” = the sensor hangs upside down — the map swaps them from now on
     'pz-dir': ({ v }) => { d.settings.flip = v; save(); UI.go(one ? setupUrl : `${listUrl}&guide=1&step=${step + 1}&e=1`); },
@@ -450,7 +454,7 @@
     'pz-next': () => { if (step < STEPS().length) UI.go(`${listUrl}&guide=1&step=${step + 1}${STEPS()[step] === 'edges' ? '&e=1' : ''}`); },
     'pz-finish': () => { d.setupDone = true; save(); UI.go(back); UI.toast('The room is set up'); },
     'pz-done1': () => UI.go(setupUrl),
-    'pz-again': () => UI.go(`${listUrl}&guide=1&step=1`),
+    'pz-again': () => { d.st.pickedMount = false; save(); UI.go(`${listUrl}&guide=1&step=1`); },
   });
   render();
 })();

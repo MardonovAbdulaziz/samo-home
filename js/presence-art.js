@@ -20,6 +20,9 @@ const PresenceArt = (() => {
   // solid greys (Apple's dark system greys): a person, their far limbs, someone the sensor does NOT see, furniture
   const P = '#AEAEB2', P2 = '#8E8E93', D = '#636366', D2 = '#545458', CH = '#48484A', CH2 = '#3A3A3C';
   const n1 = (v) => (+v).toFixed(1);
+  // the near arm is one step lighter than the body it belongs to (user 2026-12-11: a dark person with a white arm)
+  const ARM = { '#AEAEB2': '#BDBDC2', '#636366': '#6E6E73' };
+  const arm = (f) => ARM[f] || f;
 
   /* ---------- people and things, side view (feet / floor at y = 0, facing left; 1 m ≈ 56 px) ---------- */
   const FIG = {
@@ -29,7 +32,7 @@ const PresenceArt = (() => {
       <path fill="${f}" d="M3 -83.5 C4 -81 7 -80 9 -78.5 C11 -76 11.5 -70 10.6 -64 C9.8 -58 9 -54 9.4 -49 C10 -46 10.4 -43 9.6 -40 C9 -33 8 -26 7.6 -22 C8.4 -17 8.2 -10 6.4 -4 L6.6 -1 C6.6 0.2 5.8 0.8 4.6 0.8 L-7 0.8 C-9 0.8 -9.4 -1.6 -7.6 -2.4 L-1.6 -4.4 C-1.2 -10 -0.8 -16 -1.6 -22 C-2.6 -27 -3.4 -33 -3.6 -40 C-3.8 -44 -4.4 -47 -5.4 -49 C-7.4 -53 -8.4 -58 -8.2 -63 C-8 -70 -7.4 -75 -5 -78.6 C-3.6 -80.2 -2.4 -81.4 -2.2 -83.5 Z"/>
       <ellipse fill="${f}" cx="0.4" cy="-90.6" rx="6.6" ry="7.6"/>
       <path fill="${f2}" d="M-6.2 -93.6 C-5 -99.6 4 -100.6 7 -95 C7.8 -92 7 -88.6 5.6 -87 C5 -91 1.6 -93.4 -6.2 -93.6 Z"/>
-      <path fill="#C7C7CC" d="M4.6 -77.6 C7.6 -76.4 8.4 -72 7.6 -67 C7 -61 6 -55 4.4 -49.6 C3.8 -47.4 3.4 -45 2.2 -43.6 C1 -42.2 -1.4 -42.6 -1.4 -44.8 C-1.2 -47 -0.2 -50 0.2 -55 C0.4 -61 0 -67 -0.6 -71 C-1 -75 1 -78.6 4.6 -77.6 Z"/>
+      <path fill="${arm(f)}" d="M4.6 -77.6 C7.6 -76.4 8.4 -72 7.6 -67 C7 -61 6 -55 4.4 -49.6 C3.8 -47.4 3.4 -45 2.2 -43.6 C1 -42.2 -1.4 -42.6 -1.4 -44.8 C-1.2 -47 -0.2 -50 0.2 -55 C0.4 -61 0 -67 -0.6 -71 C-1 -75 1 -78.6 4.6 -77.6 Z"/>
     </g>`,
     // an adult sitting in an armchair, a phone in the hands (the head at ~1.25 m) — one outline, the near arm lighter
     sit: (f = P, f2 = P2, chair = CH, chair2 = CH2) => `<g>
@@ -40,14 +43,14 @@ const PresenceArt = (() => {
       <ellipse fill="${f}" cx="-0.4" cy="-65.6" rx="6.4" ry="7.2"/>
       <path fill="${f2}" d="M-6.2 -68.6 C-5 -74.2 3.6 -75 6.2 -69.8 C6.8 -67 6.2 -64 5 -62.6 C4.4 -66 1.4 -68.4 -6.2 -68.6 Z"/>
       <rect fill="#3A3A3C" x="-15.6" y="-49" width="3.4" height="7.4" rx="1" transform="rotate(-28 -13.9 -45.3)"/>
-      <path fill="#C7C7CC" d="M4.4 -54.4 C7 -53 7.2 -48 6.4 -44 C5.8 -41 4.8 -38.6 3.4 -37.4 C0 -35.4 -6 -36.4 -11 -38.8 C-12.6 -39.6 -13 -42 -11.4 -42.6 C-7 -41.4 -2.6 -41.2 -0.6 -42.4 C-0.4 -46 -0.6 -50 0.4 -53 C1 -55 2.6 -55.4 4.4 -54.4 Z"/>
+      <path fill="${arm(f)}" d="M4.4 -54.4 C7 -53 7.2 -48 6.4 -44 C5.8 -41 4.8 -38.6 3.4 -37.4 C0 -35.4 -6 -36.4 -11 -38.8 C-12.6 -39.6 -13 -42 -11.4 -42.6 C-7 -41.4 -2.6 -41.2 -0.6 -42.4 C-0.4 -46 -0.6 -50 0.4 -53 C1 -55 2.6 -55.4 4.4 -54.4 Z"/>
     </g>`,
     // a child, ~1 m — the adult's outline, shorter legs and body, a bigger head
     child: (f = P, f2 = P2) => `<g>
       <path fill="${f}" d="M2 -46 C3 -44.6 5 -44 6.4 -43 C8 -41.4 8.4 -37.6 7.8 -34 C7.2 -30.6 7 -28 7.2 -25.6 C7.6 -23.8 7.6 -21.6 7 -20 C6.6 -15.6 6 -11.6 5.6 -9 C6 -6.6 5.8 -4.4 4.6 -2.4 L4.8 -0.8 C4.8 0.2 4.2 0.8 3.2 0.8 L-5.4 0.8 C-7 0.8 -7.2 -1.2 -5.8 -1.8 L-1.4 -3 C-1.2 -6 -1 -9 -1.6 -12 C-2.2 -15 -2.6 -18 -2.6 -21 C-2.8 -23 -3.2 -24.6 -3.8 -25.8 C-5.4 -28.6 -6.2 -31.6 -6 -34.6 C-5.8 -38.6 -5 -41.6 -3.4 -43.4 C-2.6 -44.4 -1.8 -45 -1.6 -46 Z"/>
       <ellipse fill="${f}" cx="0.2" cy="-52.2" rx="6.6" ry="7"/>
       <path fill="${f2}" d="M-6 -54.4 C-5 -60 3.6 -60.8 6.4 -55.8 C7 -53.4 6.4 -50.6 5.2 -49.4 C4.6 -52.6 1.4 -54.4 -6 -54.4 Z"/>
-      <path fill="#C7C7CC" d="M3.4 -42.6 C5.6 -41.6 6 -38.4 5 -35.6 L2.6 -30.2 C0.4 -29.4 -3.6 -30.8 -8 -33.4 C-9.4 -34.2 -9.2 -36.4 -7.6 -36.4 C-4.6 -35.4 -2 -34.4 -0.4 -34 L0.6 -39.6 C1 -41.8 2 -43 3.4 -42.6 Z"/>
+      <path fill="${arm(f)}" d="M3.4 -42.6 C5.6 -41.6 6 -38.4 5 -35.6 L2.6 -30.2 C0.4 -29.4 -3.6 -30.8 -8 -33.4 C-9.4 -34.2 -9.2 -36.4 -7.6 -36.4 C-4.6 -35.4 -2 -34.4 -0.4 -34 L0.6 -39.6 C1 -41.8 2 -43 3.4 -42.6 Z"/>
     </g>`,
     // a cat lying on the floor, its tail curled
     cat: (f = P) => `<g fill="${f}">
@@ -60,16 +63,13 @@ const PresenceArt = (() => {
       <ellipse cx="0" cy="-7" rx="17" ry="4.4" fill="${top}"/>
       <ellipse cx="4" cy="-7.8" rx="4.4" ry="1.5" fill="${f}"/>
     </g>`,
-    // someone lying on the floor after a fall (head to the left): one arm reaches forward along the floor past the head,
-    // the far leg a little bent — nothing sticks up from the body (user 2026-12-11: a raised hand at the hip read badly)
+    // someone lying on the floor after a fall: simply on their back, legs straight and together, toes up, the arm along
+    // the body — one smooth outline like the standing person (user 2026-12-11: the bent leg looked broken, the shape ugly)
     lying: (f = P, f2 = P2) => `<g>
-      <path fill="${f2}" d="M0 -6.4 L17 -9.4 C18.6 -9.6 19.8 -9 20.6 -7.8 L23.4 -3.8 L34.4 -2.2 C36.4 -1.8 36.4 1.4 34.2 1.4 L21.4 1.2 C19.8 1.2 18.6 0.4 18 -0.8 L15.6 -4.2 L0 -0.8 Z"/>
-      <path fill="${f2}" d="M-30 -8.6 L-49 -4 L-59.6 -3.4 C-62 -3.2 -62.2 0.8 -59.8 0.8 L-48.6 0.6 L-29.6 -1.6 Z"/>
-      <g fill="${f}">
-        <ellipse cx="-40.6" cy="-7.4" rx="7.2" ry="6.8"/>
-        <path d="M-33 -14 C-24 -15.4 -10 -15 -1 -13.4 C3 -12.6 4 -9 3.6 -5.6 L3 -1.2 C-8 0.8 -25 0.8 -33 -0.8 C-36 -1.4 -37 -4 -36.6 -7 C-36.2 -10.6 -35.2 -13.4 -33 -14 Z"/>
-        <path d="M0.6 -12.6 L24 -10.8 L36.8 -8.6 C39.2 -8.2 39.2 -4.4 36.8 -4.2 L24 -3.6 L0.6 -1.6 Z"/>
-      </g>
+      <path fill="${f}" d="M-41 -3 C-39 -1 -36 -0.4 -32 -0.4 L-6 -0.4 C-2 -0.4 2 -0.8 4 -0.8 L35.4 -0.6 C37.6 -0.6 38.8 -1.4 39 -2.8 L39.8 -8.6 C40 -10.4 38 -11 37.2 -9.6 L35.4 -5.8 C26 -6 14 -6.4 6 -7.8 C2 -8.6 -4 -11 -10 -11.8 C-18 -12.6 -26 -12.8 -31 -12 C-33.4 -11.6 -35 -10.4 -36.4 -9.4 C-38 -8.6 -39.6 -8.4 -41 -8.6 Z"/>
+      <circle fill="${f}" cx="-45.6" cy="-7.6" r="7.4"/>
+      <path fill="${f2}" d="M-50.6 -2.2 C-54.4 -5.6 -54 -11.8 -49.6 -14.2 C-47.4 -15.4 -44.6 -15.4 -42.6 -14.4 C-46.6 -13 -49 -9.6 -48.6 -5.6 C-48.4 -4.2 -48.8 -2.8 -50.6 -2.2 Z"/>
+      <path fill="${arm(f)}" d="M-33 -10 C-26 -10.6 -16 -10.4 -8 -9 C-5.6 -8.6 -5.4 -5.6 -7.8 -5.4 C-16 -5 -26 -5.4 -32.4 -5.8 C-35 -6 -35.4 -9.6 -33 -10 Z"/>
     </g>`,
   };
   const ok = (x, y, r = 11) => `<g transform="translate(${x} ${y})"><circle r="${r}" fill="${GREEN}"/><path d="M${n1(-r * 0.42)} ${n1(r * 0.02)} L${n1(-r * 0.1)} ${n1(r * 0.34)} L${n1(r * 0.46)} ${n1(-r * 0.3)}" fill="none" stroke="#fff" stroke-width="${n1(r * 0.2)}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
@@ -236,19 +236,20 @@ const PresenceArt = (() => {
   }
 
   /* ---------- 2 · where on the wall: what the sensor covers, seen from above ---------- */
-  function coverage(mount) {
-    const S = 21, corner = mount !== 'wall', RW = corner ? 9 : 8, RD = corner ? 8.6 : 10;
-    const x0 = 22, y0 = 16, w = RW * S, h = RD * S, Wd = w + 2 * x0 + (corner ? 0 : 22), Hd = h + y0 + 30;
-    const sx = mount === 'left' ? x0 : mount === 'right' ? x0 + w : x0 + w / 2, sy = y0;
+  function coverage(mount, picked = true) {
+    const S = 21, corner = picked && mount !== 'wall', RW = corner ? 9 : 8, RD = corner ? 8.6 : 10;
+    const x0 = 22, y0 = 16, w = RW * S, h = RD * S, Wd = 8 * S + 2 * x0 + 22, Hd = h + y0 + 30;
+    const spots = { left: [x0, y0], wall: [x0 + w / 2, y0], right: [x0 + w, y0] };
+    const [sx, sy] = spots[mount] || spots.wall;
     let grid = ''; for (let i = 1; i < RW; i++) grid += `M${x0 + i * S} ${y0}V${y0 + h}`; for (let j = 1; j < RD; j++) grid += `M${x0} ${y0 + j * S}H${x0 + w}`;
-    let seen, out, dims, ang;
-    if (!corner) {
+    let seen = '', out = '', dims = '', ang = '';
+    if (picked && !corner) {
       const yl = y0 + (w / 2) * Math.tan(30 * Math.PI / 180);   // the 120° edges meet the side walls here
       seen = `M${sx} ${sy} L${x0} ${n1(yl)} V${y0 + h} H${x0 + w} V${n1(yl)} Z`;
       out = `M${x0} ${y0} H${sx} L${x0} ${n1(yl)} Z M${x0 + w} ${y0} H${sx} L${x0 + w} ${n1(yl)} Z`;
       dims = dim(x0, y0 + h + 12, x0 + w, y0 + h + 12, '8 m') + dim(x0 + w + 12, y0, x0 + w + 12, y0 + h, '10 m', -1);
       ang = arc(sx, sy, 30, 150, 22, '120°', 36) + `<path d="M${sx} ${sy} L${x0} ${n1(yl)} M${sx} ${sy} L${x0 + w} ${n1(yl)}" stroke="${B(0.8)}" stroke-dasharray="3 3" fill="none"/>`;
-    } else {
+    } else if (picked) {
       const c = 7 * S, cx0 = mount === 'left' ? x0 : x0 + w - c;
       seen = `M${cx0} ${y0} h${c} v${c} h${-c} Z`;
       out = `M${x0} ${y0} h${w} v${h} h${-w} Z ${seen}`;
@@ -256,16 +257,18 @@ const PresenceArt = (() => {
       dims = dim(cx0, y0 + c - 12, cx0 + c, y0 + c - 12, '7 m', -1) + dim(vx, y0, vx, y0 + c, '7 m', mount === 'left' ? -1 : 1);
       ang = mount === 'left' ? arc(sx, sy, 0, 90, 24, '90°', 40) : arc(sx, sy, 90, 180, 24, '90°', 40);
     }
+    const px = !picked ? x0 + w / 2 : corner ? (mount === 'left' ? x0 + 3.5 * S : x0 + w - 3.5 * S) : sx, py = y0 + (corner ? 3.5 : 4.6) * S;
+    // a place it could go: a grey ring; the chosen one: white with a blue light
+    const spot = ([x, y]) => `<g transform="translate(${x} ${y})"><circle r="8" fill="#2C2C2E" stroke="#8E8E93" stroke-width="2"/></g>`;
     return svg(Wd, Hd, `
       <rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="${W(0.03)}"/>
-      <path d="${out}" fill="${R(0.16)}" fill-rule="evenodd"/>
-      <path d="${seen}" fill="${B(0.16)}"/>
+      ${out ? `<path d="${out}" fill="${R(0.16)}" fill-rule="evenodd"/>` : ''}${seen ? `<path d="${seen}" fill="${B(0.16)}"/>` : ''}
       <path d="${grid}" stroke="${W(0.06)}" stroke-width="1" fill="none"/>
       <rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="none" stroke="#636366" stroke-width="3.5"/>
       ${ang}${dims}
-      ${me(corner ? (mount === 'left' ? x0 + 3.5 * S : x0 + w - 3.5 * S) : sx, y0 + (corner ? 3.5 : 4.6) * S, 1.05)}
-      <path d="M${corner ? (mount === 'left' ? x0 + 3.5 * S : x0 + w - 3.5 * S) : sx} ${y0 + (corner ? 3.5 : 4.6) * S - 17} l-5 6 h10 Z" fill="${BLUE}"/>
-      <g transform="translate(${sx} ${sy})"><circle r="9" fill="#F2F2F7"/><circle r="9" fill="none" stroke="${BLUE}" stroke-width="2.4"/><circle r="2.6" fill="${BLUE}"/></g>`, 'pa-plan');
+      ${me(px, py, 1.05)}<path d="M${px} ${py - 17} l-5 6 h10 Z" fill="${BLUE}"/>
+      ${Object.entries(spots).filter(([k]) => !picked || k !== mount).map(([, p]) => spot(p)).join('')}
+      ${picked ? `<g transform="translate(${sx} ${sy})"><circle r="9" fill="#F2F2F7"/><circle r="9" fill="none" stroke="${BLUE}" stroke-width="2.4"/><circle r="2.6" fill="${BLUE}"/></g>` : ''}`, 'pa-plan');
   }
 
   /* ---------- 3 · the sensor itself: level, upside down, turned (wall); flat or tilted (ceiling) ---------- */
@@ -319,6 +322,22 @@ const PresenceArt = (() => {
       <g transform="translate(${sx} ${sy})"><circle r="10" fill="#F2F2F7"/><circle r="10" fill="none" stroke="${BLUE}" stroke-width="2.4"/><circle r="3" fill="${BLUE}"/></g>`, 'pa-plan');
   }
 
+  /* ---------- falls: how high the bed and the sofa are (lying on them is not a fall) ---------- */
+  function bedHeight(cm) {
+    const Wd = 320, Hd = 132, floor = 116, top = 62, fid = id('f');
+    return svg(Wd, Hd, `<defs>${floorGrad(fid)}</defs>
+      <rect x="0" y="${floor}" width="${Wd}" height="${Hd - floor}" fill="url(#${fid})"/><rect x="0" y="${floor}" width="${Wd}" height="1" fill="${W(0.14)}"/>
+      <rect x="30" y="${top - 40}" width="12" height="${floor - top + 40}" rx="3" fill="#48484A"/>
+      <rect x="38" y="${top + 10}" width="206" height="16" rx="3" fill="#48484A"/>
+      <rect x="48" y="${top + 26}" width="8" height="${floor - top - 26}" fill="#3A3A3C"/><rect x="228" y="${top + 26}" width="8" height="${floor - top - 26}" fill="#3A3A3C"/>
+      <rect x="40" y="${top - 4}" width="202" height="16" rx="6" fill="#8E8E93"/>
+      <rect x="50" y="${top - 16}" width="44" height="14" rx="7" fill="#D1D1D6"/>
+      <path d="M100 ${top - 8} H236 C240 ${top - 8} 242 ${top - 5} 242 ${top - 1} V${top + 12} H100 Z" fill="#AEAEB2"/>
+      <path d="M242 ${top - 4} H262" stroke="${B(0.7)}" stroke-dasharray="2 2"/>
+      <path d="M256 ${top - 2} V${floor - 2}" stroke="${BLUE}" stroke-width="1.5"/><path d="M252 ${top + 4} L256 ${top - 2} L260 ${top + 4} M252 ${floor - 8} L256 ${floor - 2} L260 ${floor - 8}" stroke="${BLUE}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="266" y="${(top + floor) / 2 + 4}" class="pa-t pa-blue pa-tb">${cm} cm</text>`);
+  }
+
   /* ---------- What to watch for: the two modes ---------- */
   function modeZones() {
     const S = 15, fid = id('r');
@@ -346,7 +365,6 @@ const PresenceArt = (() => {
     return svg(w + 2 * x0, h + y0 + 14, `<defs>${Furn.raisedDefs(fid)}</defs>
       <rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="${W(0.03)}"/>
       <rect class="pa-fill" x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="${B(0.16)}"/>
-      <path d="M${sx} ${y0 + 4} L${x0 + 6} ${y0 + 2.4 * S} V${y0 + h - 4} H${x0 + w - 6} V${y0 + 2.4 * S} Z" fill="${B(0.07)}"/>
       <g transform="translate(${x0} ${y0})">${piece('sofa', 3, 5.1, 2, S, fid)}${piece('armchair', 6.1, 3.3, 1, S, fid)}${piece('tv', 3.5, 0.45, 0, S, fid)}${piece('plant', 0.6, 0.6, 0, S, fid)}${piece('dining', 5.4, 7.1, 0, S, fid, 1.2, 1.2)}</g>
       <rect class="pa-wall pa-wR" x="${x0 + w - 5}" y="${y0}" width="5" height="${h}" fill="${GREEN}"/>
       <rect class="pa-wall pa-wL" x="${x0}" y="${y0}" width="5" height="${h}" fill="${GREEN}"/>
@@ -361,14 +379,16 @@ const PresenceArt = (() => {
   function learnRoom() {
     const S = 22, x0 = 14, y0 = 12, w = 7 * S, h = 6 * S, fid = id('r'), sx = x0 + 3.5 * S;
     const tag = (x, y) => no(x, y, 7);
-    // seen from above: a pedestal fan, a curtain by the window, a robot vacuum, a cat curled up
-    const fan = (x, y) => `<g transform="translate(${x} ${y})"><circle r="13" fill="${W(0.1)}"/>${[0, 120, 240].map((r) => `<path d="M0 0 C4 -4 4 -11 0 -12 C-3 -11 -3 -5 0 0 Z" fill="${W(0.3)}" transform="rotate(${r})"/>`).join('')}<circle r="2.6" fill="${W(0.5)}"/></g>`;
-    const robot = (x, y) => `<g transform="translate(${x} ${y})"><circle r="11" fill="${W(0.18)}"/><circle r="7" fill="${W(0.1)}"/><path d="M-9 -6 A11 11 0 0 1 9 -6" stroke="${W(0.35)}" stroke-width="2" fill="none"/></g>`;
-    const cat = (x, y) => `<g transform="translate(${x} ${y})" fill="${W(0.32)}"><ellipse cx="2" cy="1" rx="10" ry="7"/><circle cx="-8" cy="-3" r="5"/><path d="M-12 -6 L-12 -11 L-9 -7.4 Z M-6.4 -7.6 L-4.6 -11.6 L-3.6 -6.6 Z"/><path d="M11 3 C15 6 12 11 6 9" stroke="${W(0.32)}" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>`;
-    const curtain = (x, y) => `<g transform="translate(${x} ${y})"><rect x="-2" y="0" width="4" height="44" rx="1.5" fill="${B(0.4)}"/>${[0, 1, 2, 3].map((i) => `<rect x="${3 + i * 4.4}" y="-2" width="3.4" height="18" rx="1.7" fill="${W(0.24)}"/>`).join('')}</g>`;
+    // seen from above: a pedestal fan, a curtain by the window, a robot vacuum, a cat curled up — solid greys only
+    // (user 2026-12-11: see-through parts showed a second colour where they overlapped)
+    const fan = (x, y) => `<g transform="translate(${x} ${y})"><circle r="13" fill="#3A3A3C"/>${[0, 120, 240].map((r) => `<path d="M0 0 C4 -4 4 -11 0 -12 C-3 -11 -3 -5 0 0 Z" fill="#8E8E93" transform="rotate(${r})"/>`).join('')}<circle r="2.6" fill="#AEAEB2"/></g>`;
+    const robot = (x, y) => `<g transform="translate(${x} ${y})"><circle r="11" fill="#636366"/><circle r="7" fill="#545458"/><path d="M-9 -6 A11 11 0 0 1 9 -6" stroke="#8E8E93" stroke-width="2" fill="none"/></g>`;
+    const cat = (x, y) => `<g transform="translate(${x} ${y})" fill="#8E8E93"><path d="M-12 -6 L-12 -11 L-9 -7.4 Z M-6.4 -7.6 L-4.6 -11.6 L-3.6 -6.6 Z"/><ellipse cx="2" cy="1" rx="10" ry="7"/><circle cx="-8" cy="-3" r="5"/><path d="M11 3 C15 6 12 11 6 9" stroke="#8E8E93" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>`;
+    const curtain = (x, y) => `<g transform="translate(${x} ${y})"><rect x="-2" y="0" width="4" height="44" rx="1.5" fill="#1F5A99"/>${[0, 1, 2, 3].map((i) => `<rect x="${3 + i * 4.4}" y="-2" width="3.4" height="18" rx="1.7" fill="#636366"/>`).join('')}</g>`;
     return svg(w + 2 * x0, h + 2 * y0, `<defs>${Furn.raisedDefs(fid)}</defs>
       <rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="${W(0.03)}" stroke="#636366" stroke-width="3.5"/>
-      <circle class="pa-learn" cx="${sx}" cy="${y0}" r="${w}" fill="none" stroke="${B(0.5)}" stroke-width="1.5"/>
+      <clipPath id="${fid}c"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6"/></clipPath>
+      <g clip-path="url(#${fid}c)"><circle class="pa-learn" cx="${sx}" cy="${y0}" r="${w}" fill="none" stroke="${B(0.5)}" stroke-width="1.5"/></g>
       <g transform="translate(${x0} ${y0})">${piece('sofa', 4.2, 4.9, 2, S, fid)}${piece('plant', 6.3, 0.7, 0, S, fid)}</g>
       ${curtain(x0 + 3, y0 + 20)}${fan(x0 + 1.6 * S, y0 + 1.4 * S)}${robot(x0 + 5.6 * S, y0 + 3.6 * S)}${cat(x0 + 1.5 * S, y0 + 4.4 * S)}
       ${tag(x0 + 2.2 * S, y0 + 0.8 * S)}${tag(x0 + 16, y0 + 18)}${tag(x0 + 6.1 * S, y0 + 3.1 * S)}${tag(x0 + 2.1 * S, y0 + 3.9 * S)}${tag(x0 + 6.7 * S, y0 + 0.4 * S)}
@@ -400,13 +420,8 @@ const PresenceArt = (() => {
       <circle cx="110" cy="100" r="52" fill="none" stroke="#C7C7CC" stroke-opacity=".5"/>
       <rect x="96" y="97.5" width="28" height="5" rx="2.5" fill="#AEAEB2"/><circle cx="110" cy="118" r="2.2" fill="${BLUE}"/>`, 'pa-photo');
   }
-  // all set
-  function done() {
-    const dots = [[-52, -30, BLUE, 3], [48, -38, GREEN, 2.6], [60, 14, '#FFD60A', 2.4], [-60, 22, '#FF7C0A', 2.2], [-30, -52, '#BF5AF2', 2], [26, 50, BLUE, 2], [-14, 56, GREEN, 1.8]];
-    return svg(200, 140, `<g transform="translate(100 70)">${dots.map(([x, y, c, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`).join('')}
-      <path d="M-46 -8 l6 -3 l1 6 Z" fill="#FFD60A"/><path d="M40 30 l7 1 l-3 6 Z" fill="${BLUE}"/>
-      <circle r="34" fill="${GREEN}"/><path d="M-14 0 L-4 10 L15 -10" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>`, 'pa-done');
-  }
+  // all set — the app's success mark (Figma “Success”, Add Device 5825:19045): a green circle with a white tick
+  const done = () => `<svg viewBox="0 0 80 80" class="pa pa-ok" aria-hidden="true"><circle cx="40" cy="40" r="40" fill="${GREEN}"/><path d="M24.5 41 L35 51.5 L56 29.5" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-  return { FIG, ok, no, me, height, coverage, device, ceilingDevice, fallSide, fallPlan, modeZones, modeFall, markRoom, learnRoom, layout, sensorPhoto, done, W, B, BLUE, GREEN, RED };
+  return { FIG, ok, no, me, height, coverage, bedHeight, device, ceilingDevice, fallSide, fallPlan, modeZones, modeFall, markRoom, learnRoom, layout, sensorPhoto, done, W, B, BLUE, GREEN, RED };
 })();

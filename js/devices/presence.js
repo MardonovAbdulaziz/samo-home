@@ -46,17 +46,17 @@ Devices.presence = (() => {
     detectMode: { name: 'What to watch for', grp: 'Detection', type: 'choice', hideWhen: (d) => has(d, 'areas'), def: 'zones', short: 'Where people are, or falls',
       opts: [['zones', 'Where people are', 'Who is in which zone'], ['fall', 'Falls', 'Tells you at once when someone falls · ceiling only']],
       sheet: (d, v) => modeHTML(v), bindSheet: (d) => UI.on({ 'pr-mode': ({ v }) => switchMode(d, v) }) },
-    presSens: { name: 'Sensitivity', grp: 'Detection', type: 'choice', def: 'medium', short: 'High notices the smallest breath; low ignores more',
+    presSens: { name: 'Sensitivity', grp: 'Detection', type: 'choice', hideWhen: (d) => fallMode(d), def: 'medium', short: 'High notices the smallest breath; low ignores more',
       opts: [['high', 'High', 'For bedrooms and desks — people sit still there'], ['medium', 'Medium'], ['low', 'Low', 'For halls — fewer false alarms']] },
-    approach: { name: '“Comes close” means', grp: 'Detection', type: 'choice', def: 2, short: 'For scenarios like “someone comes close to the TV”',
+    approach: { name: '“Comes close” means', grp: 'Detection', type: 'choice', hideWhen: (d) => fallMode(d), def: 2, short: 'For scenarios like “someone comes close to the TV”',
       opts: [[1, 'Within 1 m'], [2, 'Within 2 m'], [3, 'Within 3 m']] },
     fallSens: { name: 'Fall sensitivity', grp: 'Detection', type: 'choice', def: 'medium', short: 'High catches more falls but may mistake sitting down slowly for one',
       opts: [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], row: (d) => (S(d, 'detectMode') === 'fall' ? Kit.row('kt-feature', 'fallSens', 'Fall sensitivity', ({ high: 'High', medium: 'Medium', low: 'Low' })[S(d, 'fallSens')]) : '') },
     fallDelay: { name: 'Wait before a fall alarm', grp: 'Detection', type: 'choice', def: 0, short: 'Gives the person a moment to get up by themselves',
       opts: [[0, 'At once'], [30, 'After 30 s'], [60, 'After 1 min'], [120, 'After 2 min']], row: (d) => (S(d, 'detectMode') === 'fall' ? Kit.row('kt-feature', 'fallDelay', 'Wait before a fall alarm', ({ 0: 'At once', 30: '30 s', 60: '1 min', 120: '2 min' })[S(d, 'fallDelay')]) : '') },
-    bedHeight: { name: 'Bed and sofa height', grp: 'Detection', type: 'number', def: 40, min: 0, max: 100, step: 5, unit: 'cm', label: 'Height from the floor', short: 'So lying down on them is not taken for a fall. 0 if there are none',
+    bedHeight: { name: 'Bed and sofa height', grp: 'Detection', type: 'number', def: 40, min: 0, max: 100, step: 5, unit: 'cm', label: 'Height from the floor', pic: (d, v) => PresenceArt.bedHeight(v), short: 'So lying down on them is not taken for a fall. 0 if there are none',
       row: (d) => (S(d, 'detectMode') === 'fall' ? Kit.row('kt-feature', 'bedHeight', 'Bed and sofa height', `${S(d, 'bedHeight')} cm`) : '') },
-    aiPerson: { name: 'Only people', grp: 'Detection', type: 'toggle', def: false, short: 'A cat, a dog or a robot vacuum is not taken for someone' },
+    aiPerson: { name: 'Only people', grp: 'Detection', type: 'toggle', hideWhen: (d) => fallMode(d), def: false, short: 'A cat, a dog or a robot vacuum is not taken for someone' },
     flip: { name: 'Left and right', grp: 'Detection', type: 'choice', hideWhen: (d) => has(d, 'areas'), def: 'auto', short: 'If people move the wrong way on the map',
       opts: [['auto', 'Automatic', 'The sensor works it out from how it is mounted'], ['off', 'As it is'], ['on', 'Swapped', 'For a sensor mounted upside down']] },
     range: { name: 'Detection range', grp: 'Detection', type: 'fields', def: { min: 0.3, max: 4.5 }, short: 'Cut it short so it doesn’t see through a wall',
@@ -68,7 +68,7 @@ Devices.presence = (() => {
     mode: { name: 'Radar / PIR mode', grp: 'Detection', type: 'choice', def: 'pir_and_radar', opts: [['pir_and_radar', 'PIR and radar', 'Both must agree — fewest false alarms'], ['pir_or_radar', 'PIR or radar', 'Either one — fastest'], ['only_radar', 'Only radar'], ['off', 'Radar off']], short: 'Use both sensors together, alone, or radar off' },
     roomType: { name: 'Room type', grp: 'Detection', type: 'choice', def: 'living_room', opts: [['living_room', 'Living room'], ['bedroom', 'Bedroom'], ['bathroom', 'Bathroom'], ['sleep', 'Sleep']], short: 'Ready-made settings tuned by the maker' },
     learn: { name: 'Learn the empty room', grp: 'Detection', type: 'action', hideWhen: (d) => has(d, 'areas'), short: 'Finds fans and curtains that move by themselves and ignores them' },
-    clearAll: { name: 'Nobody is here', grp: 'Detection', type: 'action', short: 'Use it when the map still shows someone who has left', done: 'The map is clear' },
+    clearAll: { name: 'Nobody is here', grp: 'Detection', type: 'action', hideWhen: (d) => fallMode(d), short: 'Use it when the map still shows someone who has left', done: 'The map is clear' },
     notify: { name: 'Presence notifications', grp: 'Notifications', type: 'fields', app: true, def: { away: true, zone: false }, short: 'Someone while nobody is home; someone at the door',
       fields: [{ id: 'away', kind: 'tog', label: 'Someone detected while nobody is home', hint: 'Uses the home’s Away mode' }, { id: 'zone', kind: 'tog', label: 'Someone at the door', hint: 'A zone called Door, or a door zone' }] },
     fallAlert: { name: 'Someone falls', grp: 'Notifications', type: 'toggle', app: true, def: true, short: 'Comes even when the phone is on silent' },
@@ -112,7 +112,8 @@ Devices.presence = (() => {
     // the map IS the room (user 2026-12-09: “what is the extra space around it for?”) — FP2: the size you give it
     const g = has(d, 'roomSize') ? [Math.round(S(d, 'roomSize').w / 0.5), Math.round(S(d, 'roomSize').d / 0.5)] : presetOf(d).grid || [12, 16];
     const R0 = has(d, 'roomSize') ? S(d, 'roomSize') : null;
-    return { cols: g[0], rows: g[1], cell: 0.5, mount: has(d, 'mount') ? S(d, 'mount').at : 'wall', sx: R0 && R0.x != null ? R0.x / 0.5 : null, zones: d.zones || [], stickers: d.stickers || [] };
+    const at = has(d, 'mount') ? S(d, 'mount').at : 'wall';   // a corner sensor IS the room's corner
+    return { cols: g[0], rows: g[1], cell: 0.5, mount: at, sx: at === 'left' ? 0 : at === 'right' ? g[0] : R0 && R0.x != null ? R0.x / 0.5 : null, zones: d.zones || [], stickers: d.stickers || [] };
   }
   const zonesOf = (d) => (fallMode(d) ? [] : (d.zones || []).filter((z) => (z.kind || 'zone') === 'zone' && z.cells.length && !z.draft));
   const cellOf = (d, x, y) => { const m = room(d); return `${Math.min(m.cols, Math.max(1, Math.floor(x / m.cell) + 1))},${Math.min(m.rows, Math.max(1, Math.floor(y / m.cell) + 1))}`; };
@@ -171,6 +172,8 @@ Devices.presence = (() => {
     if (d.settings.detectMode === 'sleep') { d.settings.detectMode = 'zones'; d.setupDone = false; }
     if (d.settings.mount && d.settings.mount.at === 'bed') d.settings.mount.at = 'wall';
     if (d.settings.mount && !(d.settings.mount.h > 0)) d.settings.mount.h = d.settings.mount.at === 'ceiling' ? 2.8 : 1.8;
+    // learning twice used to add a second “Fan” zone (user 2026-12-11) — keep one
+    if (Array.isArray(d.zones)) { let seenFan = false; d.zones = d.zones.filter((z) => { if (z.kind !== 'noise' || z.name !== 'Fan') return true; if (seenFan) return false; seenFan = true; return true; }); }
     if (d.settings.roomSize && d.settings.roomSize.x == null) { const R0 = d.settings.roomSize, at = d.settings.mount ? d.settings.mount.at : 'wall'; R0.x = at === 'left' ? 0 : at === 'right' ? R0.w : R0.w / 2; }
     // data from before the map (2026-12-07): one person (phys.x/y in old units), zones on the 4 × 7 plan
     if (!d.mapV) {
@@ -267,9 +270,10 @@ Devices.presence = (() => {
   }
   function learnFan(d) {   // the FP2 marks what moved while the room was empty as “moves by itself”
     if (!d.phys.fan || !has(d, 'areas')) return;
+    d.zones = (d.zones || []).filter((z) => !(z.auto || (z.kind === 'noise' && z.name === 'Fan')));   // learning again replaces what it found before — never a second “Fan”
     const [x, y] = FAN(d), m = room(d), c0 = Math.floor(x / m.cell), r0 = Math.floor(y / m.cell), cells = [];
     for (let a = c0; a <= c0 + 2; a++) for (let b = r0; b <= r0 + 1; b++) { const k = `${a},${b}`; if (!(d.zones || []).some((z) => z.cells.includes(k))) cells.push(k); }
-    if (cells.length) d.zones.push({ n: nextN(d), name: 'Fan', kind: 'noise', color: 'gray', cells });
+    if (cells.length) d.zones.push({ n: nextN(d), name: 'Fan', kind: 'noise', color: 'gray', cells, auto: true });
   }
 
   /* ---------- Text ---------- */
