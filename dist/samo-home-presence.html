@@ -2668,8 +2668,9 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-zoomwrap { position: relative; }
 .pr-zoomvp { position: relative; overflow: hidden; border-radius: 16px; }
 .pr-zoomvp canvas { width: 100%; }
-.pr-zoombtns { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
-.pr-zbtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+.pr-zoombtns { position: absolute; right: 0; top: calc(100% + 8px); display: flex; gap: 8px; }   /* beside the hint, under the map */
+.pr-edit:has(.pr-zoombtns) + .list-footer { padding-right: 104px; min-height: 44px; }
+.pr-zbtn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; }
 .pr-zbtn .icon { width: 20px; height: 20px; }
 
 </style>
@@ -10167,13 +10168,30 @@ const RoomMap = (() => {
       c.fillStyle = kind === 'edge' ? 'rgba(118,118,128,.09)' : rgba(col, kind === 'zone' ? (on ? 0.16 : selz ? 0.2 : o.edit ? 0.1 : 0.05) : selz ? 0.14 : 0.06);
       z.cells.forEach((k) => { const [a, b] = parse(k); if (b - 1 >= r1 || b <= r0) return; const x0 = GX(a - 1), y0 = GY(b - 1); c.fillRect(x0, y0, GX(a) - x0, GY(b) - y0); });
       if (selz) {   // the zone being changed: its whole outline in white
-        c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath();
+        // On the room's own edge the line moves 1 px in (else half of it is cut off), and in a rounded corner of the
+        // room it follows the corner instead of being cut square (user 2026-12-11)
+        const RC = 16, hw = 1, segs = [];
         z.cells.forEach((k) => { const [a, b] = parse(k), x0 = GX(a - 1), y0 = GY(b - 1), x1 = GX(a), y1 = GY(b);
-          if (!set.has(cellKey(a, b - 1))) { c.moveTo(x0, y0); c.lineTo(x1, y0); }
-          if (!set.has(cellKey(a, b + 1))) { c.moveTo(x0, y1); c.lineTo(x1, y1); }
-          if (!set.has(cellKey(a - 1, b))) { c.moveTo(x0, y0); c.lineTo(x0, y1); }
-          if (!set.has(cellKey(a + 1, b))) { c.moveTo(x1, y0); c.lineTo(x1, y1); } });
-        c.stroke();
+          if (!set.has(cellKey(a, b - 1))) segs.push([x0, y0, x1, y0]);
+          if (!set.has(cellKey(a, b + 1))) segs.push([x0, y1, x1, y1]);
+          if (!set.has(cellKey(a - 1, b))) segs.push([x0, y0, x0, y1]);
+          if (!set.has(cellKey(a + 1, b))) segs.push([x1, y0, x1, y1]); });
+        const ex = [GX(0), GX(m.cols)], ey = [GY(r0), GY(r1)], near = (v, t) => Math.abs(v - t) < 0.75;
+        const inX = (x) => (near(x, ex[0]) ? x + hw : near(x, ex[1]) ? x - hw : x), inY = (y) => (near(y, ey[0]) ? y + hw : near(y, ey[1]) ? y - hw : y);
+        const corners = [[ex[0], ey[0], 1, 1], [ex[1], ey[0], -1, 1], [ex[0], ey[1], 1, -1], [ex[1], ey[1], -1, -1]];
+        const arcs = [];
+        corners.forEach(([cx, cy, sx2, sy2]) => {   // both edges of the room's corner belong to the zone → round it
+          const hz = segs.find((q) => q[1] === q[3] && near(q[1], cy) && (near(q[0], cx) || near(q[2], cx)));
+          const vt = segs.find((q) => q[0] === q[2] && near(q[0], cx) && (near(q[1], cy) || near(q[3], cy)));
+          if (!hz || !vt) return;
+          const cut = (q, isH) => { if (isH) { if (near(q[0], cx)) q[0] += sx2 * RC; else q[2] += sx2 * RC; } else { if (near(q[1], cy)) q[1] += sy2 * RC; else q[3] += sy2 * RC; } };
+          cut(hz, true); cut(vt, false); arcs.push([cx + sx2 * RC, cy + sy2 * RC, sx2, sy2]);
+        });
+        c.strokeStyle = '#fff'; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath();
+        segs.forEach(([x1, y1, x2, y2]) => { if (Math.abs(x2 - x1) + Math.abs(y2 - y1) < 0.5) return; c.moveTo(inX(x1), inY(y1)); c.lineTo(inX(x2), inY(y2)); });
+        arcs.forEach(([ax, ay, sx2, sy2]) => { const a0 = Math.atan2(-sy2, 0), a1 = Math.atan2(0, -sx2), r = RC - hw;
+          c.moveTo(ax + Math.cos(a0) * r, ay + Math.sin(a0) * r); c.arc(ax, ay, r, a0, a1, sx2 * sy2 > 0 ? true : false); });
+        c.stroke(); c.lineCap = 'butt';
       } else if (kind !== 'edge') {   // where the outline turns, a short L along both edges
         const V = new Map(), add = (x, y, dx, dy) => { const key = x + ',' + y; if (!V.has(key)) V.set(key, []); V.get(key).push([dx, dy]); };
         z.cells.forEach((k) => { const [a, b] = parse(k), x = a - 1, y = b - 1;
