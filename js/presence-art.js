@@ -71,14 +71,15 @@ const PresenceArt = (() => {
       <ellipse cx="0" cy="-7" rx="17" ry="4.4" fill="${top}"/>
       <ellipse cx="4" cy="-7.8" rx="4.4" ry="1.5" fill="${f}"/>
     </g>`,
-    // someone lying on the floor after a fall (head to the left)
+    // someone lying on the floor after a fall (head to the left): one arm reaches forward along the floor past the head,
+    // the far leg a little bent — nothing sticks up from the body (user 2026-12-11: a raised hand at the hip read badly)
     lying: (f = P, f2 = P2) => `<g>
-      <path fill="${f2}" d="M-1 -1.6 L20 0.4 L31.6 1.4 C33.4 1.6 34 -1 32.4 -1.8 L20 -6.8 L-0.4 -7.4 Z"/>
-      <path fill="${f2}" d="M-26 -13.8 C-24 -20.4 -18.6 -24.4 -13.4 -24 C-11.8 -23.8 -11.6 -21.8 -13 -21.2 C-17.4 -19.6 -20 -17 -21 -13.6 Z"/>
+      <path fill="${f2}" d="M0 -6.4 L17 -9.4 C18.6 -9.6 19.8 -9 20.6 -7.8 L23.4 -3.8 L34.4 -2.2 C36.4 -1.8 36.4 1.4 34.2 1.4 L21.4 1.2 C19.8 1.2 18.6 0.4 18 -0.8 L15.6 -4.2 L0 -0.8 Z"/>
+      <path fill="${f2}" d="M-30 -8.6 L-49 -4 L-59.6 -3.4 C-62 -3.2 -62.2 0.8 -59.8 0.8 L-48.6 0.6 L-29.6 -1.6 Z"/>
       <g fill="${f}">
-        <ellipse cx="-42" cy="-8.4" rx="7.6" ry="7"/>
-        <path d="M-34.6 -13.6 C-26 -15.4 -12 -15.2 -2 -13.4 C2 -12.6 3 -9 2.6 -5.4 L2 -1.4 C-8 0.6 -26 0.8 -34.4 -0.8 C-37.4 -1.4 -38.4 -4 -38 -7 C-37.6 -10.6 -36.6 -13.2 -34.6 -13.6 Z"/>
-        <path d="M0.6 -12.8 L24 -11 L36.6 -8.6 C39 -8.2 39 -4.4 36.6 -4.2 L24 -3.6 L0.6 -1.6 Z"/>
+        <ellipse cx="-40.6" cy="-7.4" rx="7.2" ry="6.8"/>
+        <path d="M-33 -14 C-24 -15.4 -10 -15 -1 -13.4 C3 -12.6 4 -9 3.6 -5.6 L3 -1.2 C-8 0.8 -25 0.8 -33 -0.8 C-36 -1.4 -37 -4 -36.6 -7 C-36.2 -10.6 -35.2 -13.4 -33 -14 Z"/>
+        <path d="M0.6 -12.6 L24 -10.8 L36.8 -8.6 C39.2 -8.2 39.2 -4.4 36.8 -4.2 L24 -3.6 L0.6 -1.6 Z"/>
       </g>
     </g>`,
   };
