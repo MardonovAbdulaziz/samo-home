@@ -2318,29 +2318,10 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 /* How to draw a zone */
 .pr-tips + .list { margin-top: 24px; }
 .pr-tipn { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: #fff; font: var(--body-xs-accent); }
-/* Learn the empty room: a ring counting down */
-.pr-learn { position: relative; width: 168px; height: 168px; margin: 24px auto 0; }
-.pr-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
-.pr-ring-bg { fill: none; stroke: var(--fill-tertiary); stroke-width: 8; }
-.pr-ring-fg { fill: none; stroke: var(--primary); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
-.pr-ring-v { position: absolute; inset: 0; display: flex; align-items: baseline; justify-content: center; padding-top: 58px; color: var(--primary); }
-.pr-ring-v b { font: 700 44px/48px var(--font); font-variant-numeric: tabular-nums; }
-.pr-ring-v span { font: var(--body-lg-accent); margin-left: 2px; }
-.pr-ring-v .pr-ring-ok { width: 56px !important; height: 56px !important; margin-top: -6px; }
 .pr-learn-t { text-align: center; margin: 20px 32px 0; font: var(--body-md); color: var(--label-secondary); }
 .pr-zdot.lg[data-k="nofall"] { background: none !important; box-shadow: inset 0 0 0 2px var(--orange); }
 /* the height of the sensor: one row with − value + (user 2026-12-09: heights differ in every home) */
 .pr-height { margin-top: 24px; }
-/* Learn the empty room: the radar with the seconds in the middle */
-.pr-radar-wrap { position: relative; width: 100%; max-width: 300px; margin: 8px auto 0; }
-.pr-radar-wrap canvas { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; }
-.pr-radar-v { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-.pr-radar-count { margin-top: 16px; text-align: center; font: var(--body-lg-accent); color: var(--label-secondary); }
-.pr-radar-count b { font: 700 34px/40px var(--font); color: var(--label-primary); font-variant-numeric: tabular-nums; }
-.pr-radar-v b { font: 700 40px/44px var(--font); font-variant-numeric: tabular-nums; }
-.pr-radar-v span { font: var(--body-lg-accent); color: var(--label-secondary); align-self: flex-end; margin-bottom: 6px; }
-.pr-radar-v .pr-ring-ok { width: 64px !important; height: 64px !important; }
-.pr-radar-count + .pr-learn-t { margin-top: 8px; }
 /* zone colours: 10 in one row that scrolls sideways, closer together (user 2026-12-09) */
 .swatches.pr-swatches { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; gap: 16px 0; padding: 16px 0; }   /* two rows of five — none cut at the edge (user 2026-12-10) */
 .swatches.pr-swatches::-webkit-scrollbar { display: none; }
@@ -2367,3 +2348,94 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-cp-room { fill: var(--fill-quaternary); stroke: var(--separator); }
 
 .pr-cp-head { fill: var(--label-secondary); }
+
+/* ==========================================================================
+   Presence set-up pictures (js/presence-art.js) — read from the real Aqara Home screens (2026-12-11)
+   ========================================================================== */
+.pa { display: block; width: 100%; height: auto; overflow: visible; }
+.pa-t { font: 600 11px/1 var(--font); fill: var(--label-secondary); }
+.pa-tb { font-size: 12px; font-weight: 700; }
+.pa-blue { fill: var(--primary); }
+/* Mark your room: walk to the right wall, the left wall, the back wall — each wall lights up green and gets a tick,
+   then the room fills in. One 9 s loop (an explanation, seen once while setting up). */
+.pa-mark .pa-walker { animation: pa-walk 9s cubic-bezier(0.77, 0, 0.175, 1) infinite; }
+.pa-mark .pa-wall, .pa-mark .pa-mk, .pa-mark .pa-fill { opacity: 0; }
+.pa-mark .pa-wR, .pa-mark .pa-mk1 { animation: pa-on1 9s ease-out infinite; }
+.pa-mark .pa-wL, .pa-mark .pa-mk2 { animation: pa-on2 9s ease-out infinite; }
+.pa-mark .pa-wB, .pa-mark .pa-mk3 { animation: pa-on3 9s ease-out infinite; }
+.pa-mark .pa-fill { animation: pa-fill 9s ease-out infinite; }
+@keyframes pa-walk {
+  0% { transform: translate(0, 0); opacity: 0; } 4% { opacity: 1; }
+  14%, 22% { transform: translate(61px, 0); }
+  36%, 44% { transform: translate(-61px, 0); }
+  58%, 84% { transform: translate(0, 103px); opacity: 1; }
+  92%, 100% { transform: translate(0, 103px); opacity: 0; }
+}
+@keyframes pa-on1 { 0%, 13% { opacity: 0; } 16%, 90% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@keyframes pa-on2 { 0%, 35% { opacity: 0; } 38%, 90% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@keyframes pa-on3 { 0%, 57% { opacity: 0; } 60%, 90% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@keyframes pa-fill { 0%, 62% { opacity: 0; } 72%, 90% { opacity: 1; } 96%, 100% { opacity: 0; } }
+.pa-mark .pa-wall { fill-opacity: .9; }
+/* Learn: a soft ring goes out from the sensor */
+.pa .pa-learn { transform-box: fill-box; transform-origin: 50% 50%; animation: pa-ping 3s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+@keyframes pa-ping { 0% { transform: scale(.08); opacity: .9; } 100% { transform: scale(1); opacity: 0; } }
+.pa-photo .pa-glow { animation: pa-breathe 4s ease-in-out infinite; }
+@keyframes pa-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .pa-mark .pa-walker { animation: none; opacity: 0; }
+  .pa-mark .pa-wall, .pa-mark .pa-mk, .pa-mark .pa-fill { animation: none; opacity: 1; }
+  .pa .pa-learn, .pa-photo .pa-glow { animation: none; }
+}
+.pa-ts { font-size: 7px; font-weight: 600; }
+/* Set up the room — the guide's pictures, choices and live checks */
+.pr-gd > * + * { margin-top: 12px; }
+.pr-art { margin: 0; padding: 14px; border-radius: var(--radius-md); background: var(--fill-tertiary); }
+.pr-art figcaption { margin-top: 10px; font: var(--body-sm); color: var(--label-secondary); }
+.pr-art-plain { background: none; padding: 8px 0 0; }
+.pr-art2, .pr-art3 { display: grid; gap: 10px; } .pr-art2 { grid-template-columns: 1fr 1fr; } .pr-art3 { grid-template-columns: 1fr 1fr 1fr; }
+.pr-art2 .pr-art, .pr-art3 .pr-art { padding: 10px; }
+.pr-art3 figcaption, .pr-art2 figcaption { font: var(--body-xs); margin-top: 6px; text-align: center; }
+.pr-art2 figcaption { text-align: left; }
+.pr-note { margin: 12px 4px 0; font: var(--body-sm); color: var(--label-secondary); }
+.pr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pr-chips .name-chip { height: 40px; padding: 0 16px; font: var(--body-md-accent); transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out); }
+.pr-chips .name-chip[aria-pressed="true"] { background: var(--primary); color: #fff; }
+.pr-mp-art { display: block; width: 112px; }
+.pr-mp-art .pa { border-radius: 10px; }
+/* the live check: checking → level / not level */
+.pr-check { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--fill-tertiary); font: var(--body-md-accent); color: var(--label-primary); transition: background-color 240ms var(--ease-out); }
+.pr-check .icon { width: 22px; height: 22px; flex: none; }
+.pr-check[data-st="ok"] { background: var(--green-soft); } .pr-check[data-st="ok"] .icon { color: var(--green); }
+.pr-check[data-st="bad"] { background: var(--red-soft); } .pr-check[data-st="bad"] .icon { color: var(--red); }
+.pr-spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--fill-secondary); border-top-color: var(--primary); animation: pr-spin 800ms linear infinite; flex: none; }
+@keyframes pr-spin { to { transform: rotate(360deg); } }
+.pr-ask { margin: 14px 4px 0; font: var(--body-lg-accent); color: var(--label-primary); text-align: center; }
+/* walking to the walls: arrows point where to go, the wall to reach glows green */
+.pr-walk { position: relative; }
+.pr-walk .pr-edit { padding: 0; }
+.pr-walk::after { content: ""; position: absolute; pointer-events: none; border-radius: 16px; opacity: .9; }
+.pr-walk[data-e="1"]::after { top: 0; bottom: 0; right: 0; width: 22%; background: linear-gradient(to left, rgba(48, 209, 88, .28), transparent); }
+.pr-walk[data-e="2"]::after { top: 0; bottom: 0; left: 0; width: 22%; background: linear-gradient(to right, rgba(48, 209, 88, .28), transparent); }
+.pr-walk[data-e="3"]::after { left: 0; right: 0; bottom: 0; height: 18%; background: linear-gradient(to top, rgba(48, 209, 88, .28), transparent); }
+.pr-chev { position: absolute; left: 50%; top: 50%; display: flex; gap: 2px; transform: translate(-50%, -50%); pointer-events: none; }
+.pr-chev-left { transform: translate(-50%, -50%) rotate(180deg); } .pr-chev-back { transform: translate(-50%, -50%) rotate(90deg); }
+.pr-chev i { width: 22px; height: 30px; background: var(--green); clip-path: polygon(0 0, 45% 0, 100% 50%, 45% 100%, 0 100%, 55% 50%); opacity: .25; animation: pr-chev 1.2s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+.pr-chev i:nth-child(2) { animation-delay: 150ms; } .pr-chev i:nth-child(3) { animation-delay: 300ms; }
+@keyframes pr-chev { 0%, 100% { opacity: .2; } 40% { opacity: 1; } }
+/* learning: a ring counts down */
+.pr-ring { position: relative; width: 200px; height: 200px; margin: 8px auto 0; }
+.pr-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.pr-ring-bg { fill: none; stroke: var(--fill-tertiary); stroke-width: 8; }
+.pr-ring-fg { fill: none; stroke: var(--primary); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.pr-ring-n { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 2px; }
+.pr-ring-n b { font: 700 48px/52px var(--font); color: var(--label-primary); font-variant-numeric: tabular-nums; }
+.pr-ring-n > div { display: flex; align-items: baseline; gap: 2px; }
+.pr-ring-n span { font: var(--body-lg-accent); color: var(--label-secondary); }
+/* falls: the sensor itself on the device page */
+.pr-hero { margin-top: 20px; display: flex; justify-content: center; }
+.pr-hero .pa { width: 240px; }
+@media (prefers-reduced-motion: reduce) { .pr-chev i, .pr-spin { animation: none; opacity: 1; } .pr-ring-fg { transition: none; } }
+/* left and right: which side is which, under the map's walking person */
+.pr-side { position: absolute; top: 34%; display: inline-flex; align-items: center; gap: 2px; padding: 4px 10px; border-radius: var(--radius-pill); background: rgba(28, 28, 30, .82); font: var(--body-xs-accent); color: var(--label-secondary); pointer-events: none; }
+.pr-side .icon { width: 14px; height: 14px; }
+.pr-side-l { left: 10px; padding-left: 6px; } .pr-side-r { right: 10px; padding-right: 6px; }

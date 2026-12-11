@@ -355,7 +355,7 @@ PAGES = {  # route → page script
     'scenario.html': 'js/pages/scenario-edit.js',
     'buttons.html': 'js/pages/buttons.js',
 }
-CORE = ['js/icons.js', 'js/vendor/web-haptics.js', 'js/ui.js', 'js/devices/registry.js', 'js/devices/relay.js', 'js/devices/plug.js', 'js/devices/curtain.js', 'js/devices/contact.js', 'js/devices/light.js', 'js/devices/climate.js', 'js/devices/motion.js', 'js/devices/leak.js', 'js/devices/smoke.js', 'js/devices/kit.js', 'js/devices/lock.js', 'js/devices/valve.js', 'js/devices/gas.js', 'js/devices/air.js', 'js/presence-map.js', 'js/devices/presence.js', 'js/devices/vibration.js', 'js/devices/meter.js', 'js/devices/ir.js', 'js/devices/remote.js', 'js/store.js', 'js/scenarios.js']
+CORE = ['js/icons.js', 'js/vendor/web-haptics.js', 'js/ui.js', 'js/devices/registry.js', 'js/devices/relay.js', 'js/devices/plug.js', 'js/devices/curtain.js', 'js/devices/contact.js', 'js/devices/light.js', 'js/devices/climate.js', 'js/devices/motion.js', 'js/devices/leak.js', 'js/devices/smoke.js', 'js/devices/kit.js', 'js/devices/lock.js', 'js/devices/valve.js', 'js/devices/gas.js', 'js/devices/air.js', 'js/presence-map.js', 'js/presence-art.js', 'js/devices/presence.js', 'js/devices/vibration.js', 'js/devices/meter.js', 'js/devices/ir.js', 'js/devices/remote.js', 'js/store.js', 'js/scenarios.js']
 CSS = ['css/tokens.css', 'css/components.css']
 
 

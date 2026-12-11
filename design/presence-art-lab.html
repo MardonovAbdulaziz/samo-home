@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presence set-up art</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/components.css">
+<style>
+  :root { color-scheme: dark; }
+  html, body { height: auto !important; overflow: visible !important; position: static !important; }
+  body { background: #0b0b0d; color: #fff; font-family: var(--font); padding: 24px; margin: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 28px; align-items: flex-start; }
+  .card { background: #1c1c1e; border-radius: 20px; padding: 16px; width: 343px; box-sizing: border-box; }
+  .card.big svg { width: 100%; height: auto; display: block; }
+  .card h4 { margin: 0 0 10px; font: 600 13px/18px var(--font); color: rgba(235,235,245,.6); }
+  .figs svg { background: #1c1c1e; border-radius: 12px; }
+</style>
+</head>
+<body>
+<div class="row figs" id="figs"></div>
+<div class="row" id="scenes"></div>
+<script src="../js/presence-art.js"></script>
+<script>
+  const A = PresenceArt, f = A.W(0.62);
+  const one = (inner, w = 120, h = 130, oy = 120, ox = 60) => `<svg viewBox="0 0 ${w} ${h}" width="${w * 2}" height="${h * 2}"><rect x="0" y="${oy}" width="${w}" height="1" fill="rgba(255,255,255,.2)"/><g transform="translate(${ox} ${oy})">${inner}</g></svg>`;
+  document.getElementById('figs').innerHTML = [A.FIG.stand(), A.FIG.sit(), A.FIG.child(), A.FIG.cat(), A.FIG.robot(), A.FIG.lying()].map((s) => one(s)).join('');
+  const card = (t, s) => `<div class="card big"><h4>${t}</h4>${s}</div>`;
+  document.getElementById('scenes').innerHTML = [['Mode · where people are', A.modeZones()], ['Mode · falls', A.modeFall()], ['Wall', A.coverage('wall')], ['Left corner', A.coverage('left')], ['Right corner', A.coverage('right')],
+  ['Height · right', A.height('ok')], ['Too high', A.height('high')], ['Too low', A.height('low')],
+  ['Level', A.device('level')], ['Upside down', A.device('upside')], ['Turned', A.device('turned')], ['Ceiling flat', A.ceilingDevice(false)], ['Ceiling tilted', A.ceilingDevice(true)],
+  ['Fall · where', A.fallSide('where')], ['Fall · plan', A.fallPlan()], ['Fall · height', A.fallSide('height')],
+  ['Mark your room', A.markRoom()], ['Learn', A.learnRoom()], ['Adaptive', A.layout('adaptive')], ['Full', A.layout('full')], ['Sensor', A.sensorPhoto()], ['Done', A.done()]].map(([t, s]) => card(t, s)).join('');
+</script>
+</body>
+</html>

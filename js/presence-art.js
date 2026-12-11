@@ -1,0 +1,422 @@
+/* ==========================================================================
+   PresenceArt — the pictures of the presence sensor's set-up (FP2), drawn as SVG in the app's dark style.
+   Read from the real Aqara Home screens (user's recording, 2026-12-11) and redrawn for ordinary people
+   (user: “a child must be able to do it”):
+   · side views — a wall, the sensor, its 40° beam, people sitting and standing, a child, a cat, a robot vacuum
+   · plans seen from above — the room, the sensor, how far it sees (wall 120° · 8 × 10 m, corner 90° · 7 × 7 m)
+   · the sensor itself — level / upside down / turned; flat on the ceiling / tilted
+   · the animated “walk to the right wall, the left wall, the back wall” guide
+   Colours: the DS only — blue #0A84FF (what the sensor sees), green #30D158 (right), red #FF453A (wrong),
+   greys for walls, floors, people and furniture. People are flat silhouettes in one solid grey (no see-through
+   overlaps), the far leg / arm a step darker.
+   ========================================================================== */
+const PresenceArt = (() => {
+  let uid = 0;
+  const id = (p) => `pa${p}${++uid}`;
+  const BLUE = '#0A84FF', GREEN = '#30D158', RED = '#FF453A';
+  const W = (a) => `rgba(255,255,255,${a})`;
+  const B = (a) => `rgba(10,132,255,${a})`;
+  const R = (a) => `rgba(255,69,58,${a})`;
+  // solid greys (Apple's dark system greys): a person, their far limbs, someone the sensor does NOT see, furniture
+  const P = '#AEAEB2', P2 = '#8E8E93', D = '#636366', D2 = '#545458', CH = '#48484A', CH2 = '#3A3A3C';
+  const n1 = (v) => (+v).toFixed(1);
+
+  /* ---------- people and things, side view (feet / floor at y = 0, facing left; 1 m ≈ 56 px) ---------- */
+  const FIG = {
+    // a standing adult, 1.75 m, arms folded
+    stand: (f = P, f2 = P2) => `<g>
+      <path fill="${f2}" d="M-0.6 -44 L1.6 -24 L4.4 -3.4 L-2 -1.4 C-3.6 -0.8 -3.2 1.6 -1.2 1.6 L10.2 1.6 L9.6 -24 L9.2 -44 Z"/>
+      <g fill="${f}">
+        <ellipse cx="-1" cy="-91.5" rx="7.2" ry="8.4"/>
+        <path d="M-3.5 -84.5 L2.5 -84.5 L3.2 -77 L-4 -77 Z"/>
+        <path d="M-4 -79.5 C-10 -79 -12.5 -74.5 -12 -68 C-11.6 -61 -9.6 -55 -9.2 -49 L-9.6 -43.5 L9 -43.5 C9.4 -50 9.8 -57 9.4 -64 C9 -72 7 -78.5 1 -79.6 Z"/>
+        <path d="M-9.4 -44 L-8.4 -24 L-7.4 -3.2 L-15.4 -1.2 C-17.2 -0.6 -16.8 1.6 -14.6 1.6 L-2.2 1.6 L-1.6 -22 L0.4 -44 Z"/>
+      </g>
+      <path fill="${f2}" d="M-12.6 -66.4 C-15.2 -63.2 -14.6 -58.6 -11 -57.6 L4.6 -60 C7 -60.4 7.4 -63.6 5 -64.4 L-8 -66.8 Z"/>
+    </g>`,
+    // an adult sitting in an armchair, looking at a phone (the head at ~1.25 m)
+    sit: (f = P, f2 = P2, chair = CH, chair2 = CH2) => `<g>
+      <path fill="${chair2}" d="M-19 -22 L-22 0 L-18.4 0 L-14 -22 Z M17 -22 L21 0 L24.6 0 L22 -22 Z"/>
+      <path fill="${chair}" d="M14 -70 C18 -71 21.5 -68.5 21.8 -64 L23 -24 L13 -24 L10.6 -64 C10.4 -67.4 11.4 -69.4 14 -70 Z"/>
+      <path fill="${f2}" d="M-1.6 -62 C-4.6 -61.4 -5.6 -58 -4.2 -55.6 L-0.6 -47.6 L-12.4 -54.4 C-14.2 -55.4 -16 -53.4 -14.8 -51.6 L-2.4 -41.6 C0.8 -39.4 4.4 -42 3.4 -45.4 Z"/>
+      <g fill="${f}">
+        <ellipse cx="2.6" cy="-79.4" rx="6.8" ry="7.8"/>
+        <path d="M0.4 -73 L5.6 -72.8 L5.8 -66.6 L0 -66.8 Z"/>
+        <path d="M-1.2 -68.6 C-6.6 -67.8 -8.4 -63 -7.6 -57 L-5.2 -40.8 C-4.6 -37 -1.6 -35 2.8 -35 L13.8 -35 C16.8 -35 18 -37.6 17.4 -40.6 L13 -60 C11.6 -66 7.6 -69.4 -1.2 -68.6 Z"/>
+        <path d="M-3.4 -41.6 L13.6 -41.2 C16.2 -41.2 16.6 -35.6 13.6 -35 L-20.6 -32.2 C-24 -32 -25 -37.4 -21.6 -38.4 Z"/>
+        <path d="M-24.2 -36.8 C-21.6 -37.8 -19 -36.4 -19.2 -33.6 L-21.8 -3.2 L-13.6 -1.6 C-11.8 -1.2 -12 1.4 -14 1.4 L-26.4 1.4 L-26.8 -33.2 C-26.8 -35 -25.8 -36.2 -24.2 -36.8 Z"/>
+      </g>
+      <path fill="${chair}" d="M-20 -34 L22 -34 C24.4 -34 25.4 -32.4 25 -30 L24 -22 L-21 -22 C-23 -22 -24 -24 -23.4 -26.4 L-22.4 -31.6 C-22 -33.2 -21.2 -34 -20 -34 Z"/>
+      <path fill="${f}" d="M-3 -40.4 L13.6 -40 C15.8 -40 16.2 -35.6 13.6 -35 L-19.4 -32.8 C-22 -32.6 -22.4 -36.2 -20.2 -37 Z"/>
+      <rect fill="${f}" x="-18" y="-60" width="3.2" height="7.6" rx="1" transform="rotate(-24 -16.4 -56.2)"/>
+    </g>`,
+    // a child, ~1 m, reaching out
+    child: (f = P, f2 = P2) => `<g>
+      <path fill="${f2}" d="M0.2 -24.4 L1.6 -2.6 L-1.4 -1 C-2.6 -0.4 -2.2 1.4 -0.8 1.4 L7.6 1.4 L7.6 -24.4 Z"/>
+      <path fill="${f2}" d="M-10.4 -38.6 C-13.6 -37.4 -16 -38.4 -18.4 -40.6 C-19.4 -41.6 -18.4 -43.4 -17 -42.8 C-14.6 -41.6 -12.4 -41.6 -10.2 -42.6 Z"/>
+      <g fill="${f}">
+        <ellipse cx="-0.4" cy="-51.4" rx="6.6" ry="7.2"/>
+        <path d="M-4.6 -45.4 C-9.4 -44.6 -10.4 -40 -10 -35.6 L-8.4 -24 L7.6 -24 L8.6 -35.4 C9 -40.6 6.6 -45 1.4 -45.4 Z"/>
+        <path d="M-8.2 -24.4 L-7.6 -2.6 L-12.4 -1 C-13.6 -0.4 -13.2 1.4 -11.8 1.4 L-2.6 1.4 L-1.6 -24.4 Z"/>
+      </g>
+    </g>`,
+    // a cat lying on the floor, its tail curled
+    cat: (f = P) => `<g fill="${f}">
+      <path d="M-15 -11.6 L-13.2 -19.6 L-9.6 -14.6 L-5.4 -15 L-2.4 -19.8 L-1.2 -11.4 C-0.6 -8.2 -1.4 -6.6 -3.4 -5.8 C3 -9.6 14 -10.4 19.4 -6.4 C22 -4.4 22.6 -1.4 21.6 0.6 L-14.4 0.6 C-17 0.6 -18 -2 -17.2 -4.6 C-16.6 -6.8 -15.4 -8.4 -15 -11.6 Z"/>
+      <path d="M20.6 -2.4 C26 -2.6 29.6 -5.2 29 -9.6 C28.8 -11.2 30.8 -11.8 31.2 -10 C32.6 -4 27.8 0.6 21 0.6 Z"/>
+    </g>`,
+    // a robot vacuum, a little from above
+    robot: (f = P2, top = P) => `<g>
+      <path d="M-17 -7 L-17 -2.6 C-17 -0.6 -9.4 1 0 1 C9.4 1 17 -0.6 17 -2.6 L17 -7 Z" fill="${f}"/>
+      <ellipse cx="0" cy="-7" rx="17" ry="4.4" fill="${top}"/>
+      <ellipse cx="4" cy="-7.8" rx="4.4" ry="1.5" fill="${f}"/>
+    </g>`,
+    // someone lying on the floor after a fall (head to the left)
+    lying: (f = P, f2 = P2) => `<g>
+      <path fill="${f2}" d="M-1 -1.6 L20 0.4 L31.6 1.4 C33.4 1.6 34 -1 32.4 -1.8 L20 -6.8 L-0.4 -7.4 Z"/>
+      <path fill="${f2}" d="M-26 -13.8 C-24 -20.4 -18.6 -24.4 -13.4 -24 C-11.8 -23.8 -11.6 -21.8 -13 -21.2 C-17.4 -19.6 -20 -17 -21 -13.6 Z"/>
+      <g fill="${f}">
+        <ellipse cx="-42" cy="-8.4" rx="7.6" ry="7"/>
+        <path d="M-34.6 -13.6 C-26 -15.4 -12 -15.2 -2 -13.4 C2 -12.6 3 -9 2.6 -5.4 L2 -1.4 C-8 0.6 -26 0.8 -34.4 -0.8 C-37.4 -1.4 -38.4 -4 -38 -7 C-37.6 -10.6 -36.6 -13.2 -34.6 -13.6 Z"/>
+        <path d="M0.6 -12.8 L24 -11 L36.6 -8.6 C39 -8.2 39 -4.4 36.6 -4.2 L24 -3.6 L0.6 -1.6 Z"/>
+      </g>
+    </g>`,
+  };
+  const ok = (x, y, r = 11) => `<g transform="translate(${x} ${y})"><circle r="${r}" fill="${GREEN}"/><path d="M${n1(-r * 0.42)} ${n1(r * 0.02)} L${n1(-r * 0.1)} ${n1(r * 0.34)} L${n1(r * 0.46)} ${n1(-r * 0.3)}" fill="none" stroke="#fff" stroke-width="${n1(r * 0.2)}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  const no = (x, y, r = 11) => `<g transform="translate(${x} ${y})"><circle r="${r}" fill="${RED}"/><path d="M${n1(-r * 0.34)} ${n1(-r * 0.34)} L${n1(r * 0.34)} ${n1(r * 0.34)} M${n1(r * 0.34)} ${n1(-r * 0.34)} L${n1(-r * 0.34)} ${n1(r * 0.34)}" fill="none" stroke="#fff" stroke-width="${n1(r * 0.2)}" stroke-linecap="round"/></g>`;
+  const svg = (w, h, inner, cls = '') => `<svg viewBox="0 0 ${w} ${h}" class="pa ${cls}" aria-hidden="true">${inner}</svg>`;
+  // a plaster wall / ceiling slab and a floor that fades out
+  const plaster = (pid) => `<pattern id="${pid}" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#2C2C2E"/><circle cx="1.6" cy="2" r=".7" fill="${W(0.05)}"/><circle cx="5" cy="5.2" r=".6" fill="${W(0.04)}"/><circle cx="4.6" cy="1" r=".4" fill="${W(0.035)}"/></pattern>`;
+  const floorGrad = (gid) => `<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
+  // the sensor on a wall, side view: the bracket and the round head facing right
+  const sideSensor = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="0" y="-3.6" width="4.4" height="7.2" rx="1.6" fill="#8E8E93"/><path d="M3.4 -12.4 C10.4 -12.4 12.6 -6.6 12.6 0 C12.6 6.6 10.4 12.4 3.4 12.4 Z" fill="#F2F2F7"/><path d="M10 -9 C11.8 -6 12.2 -3 12.2 0 C12.2 3 11.8 6 10 9" fill="none" stroke="#C7C7CC" stroke-width="1.2"/></g>`;
+  // the sensor on the ceiling, side view: a flat disc hanging from a short stem
+  const ceilSensor = (x, y, s = 1, tilt = 0) => `<g transform="translate(${x} ${y}) scale(${s}) rotate(${tilt})"><rect x="-3.6" y="0" width="7.2" height="4.4" rx="1.6" fill="#8E8E93"/><path d="M-14 3.4 C-14 8 -8 9.8 0 9.8 C8 9.8 14 8 14 3.4 Z" fill="#F2F2F7"/><path d="M-10 7.8 C-6 9 -3 9.3 0 9.3 C3 9.3 6 9 10 7.8" fill="none" stroke="#C7C7CC" stroke-width="1.1"/></g>`;
+  // a beam from (x, y): middle at angle a (degrees, 0 = right, 90 = down), opening `open`, length L
+  function beam(x, y, a, open, L) {
+    const gid = id('b'), r = (d) => d * Math.PI / 180, p = (d) => [x + Math.cos(r(d)) * L, y + Math.sin(r(d)) * L];
+    const [x1, y1] = p(a - open / 2), [x2, y2] = p(a + open / 2);
+    return `<defs><linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${x}" y1="${y}" x2="${n1(x + Math.cos(r(a)) * L)}" y2="${n1(y + Math.sin(r(a)) * L)}"><stop offset="0" stop-color="${BLUE}" stop-opacity=".5"/><stop offset=".65" stop-color="${BLUE}" stop-opacity=".16"/><stop offset="1" stop-color="${BLUE}" stop-opacity=".03"/></linearGradient></defs>
+      <path d="M${x} ${y} L${n1(x1)} ${n1(y1)} A${L} ${L} 0 0 1 ${n1(x2)} ${n1(y2)} Z" fill="url(#${gid})"/>
+      <path d="M${x} ${y} L${n1(x1)} ${n1(y1)} M${x} ${y} L${n1(x2)} ${n1(y2)}" stroke="${B(0.75)}" stroke-width="1" stroke-dasharray="3 3" fill="none"/>`;
+  }
+  const arc = (x, y, a0, a1, rad, txt, tr = rad + 15) => { const r = (d) => d * Math.PI / 180, m = (a0 + a1) / 2;
+    return `<path d="M${n1(x + Math.cos(r(a0)) * rad)} ${n1(y + Math.sin(r(a0)) * rad)} A${rad} ${rad} 0 0 1 ${n1(x + Math.cos(r(a1)) * rad)} ${n1(y + Math.sin(r(a1)) * rad)}" stroke="${BLUE}" stroke-width="1.5" fill="none"/>
+      <text x="${n1(x + Math.cos(r(m)) * tr)}" y="${n1(y + Math.sin(r(m)) * tr + 4)}" class="pa-t pa-blue" text-anchor="middle">${txt}</text>`; };
+  // a measuring line with arrow ends and its length
+  function dim(x1, y1, x2, y2, txt, side = 1) {
+    const v = x1 === x2, hd = 4.5, a = v ? `M${x1 - hd} ${y1 + hd * 1.6} L${x1} ${y1} L${x1 + hd} ${y1 + hd * 1.6} M${x2 - hd} ${y2 - hd * 1.6} L${x2} ${y2} L${x2 + hd} ${y2 - hd * 1.6}` : `M${x1 + hd * 1.6} ${y1 - hd} L${x1} ${y1} L${x1 + hd * 1.6} ${y1 + hd} M${x2 - hd * 1.6} ${y2 - hd} L${x2} ${y2} L${x2 - hd * 1.6} ${y2 + hd}`;
+    const tx = v ? x1 + side * 8 : (x1 + x2) / 2, ty = v ? (y1 + y2) / 2 + 4 : y1 + (side > 0 ? 15 : -7);
+    return `<path d="M${x1} ${y1} L${x2} ${y2} ${a}" stroke="${BLUE}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="${n1(tx)}" y="${n1(ty)}" class="pa-t pa-blue pa-tb" text-anchor="${v ? (side > 0 ? 'start' : 'end') : 'middle'}">${txt}</text>`;
+  }
+  // a person seen from above: the app's blue user icon
+  const me = (x, y, s = 1, extra = '') => `<g transform="translate(${n1(x)} ${n1(y)}) scale(${s})" ${extra}><circle r="12" fill="#000" fill-opacity=".28" cy="1"/><circle r="11.5" fill="#fff"/><circle r="9.8" fill="${BLUE}"/><circle cy="-2.6" r="3.2" fill="#fff"/><path d="M-5.8,6.4 C-5.8,2.6 -3.2,1.2 0,1.2 C3.2,1.2 5.8,2.6 5.8,6.4 C4.2,7.9 2.2,8.6 0,8.6 C-2.2,8.6 -4.2,7.9 -5.8,6.4Z" fill="#fff"/></g>`;
+  // the sensor seen from above on a wall / in a corner: a white pill with a blue light
+  const topSensor = (x, y, rot = 0, s = 1) => `<g transform="translate(${n1(x)} ${n1(y)}) rotate(${rot}) scale(${s})"><rect x="-11" y="-4.5" width="22" height="9" rx="4.5" fill="#F2F2F7"/><circle r="2" fill="${BLUE}"/></g>`;
+
+  /* ---------- furniture from above: the map's Raised look (fill only, higher = lighter) ---------- */
+  const Furn = (() => {
+    const BOOST = 3;   // the pictures are small and sit on a lighter card than the map — furniture must read at a glance
+    const f = (o) => `fill="#fff" fill-opacity="${(o * BOOST).toFixed(3)}"`;
+    const rr = (x, y, w, h, r, a) => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(0, w).toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="${Math.min(r, w / 2, h / 2).toFixed(1)}" ${a}/>`;
+    /* the sofa's back + arms as ONE shape (a ⊔), round on the outside, square inside */
+    function uShape(w, d, aw, bh, r, a) {
+      const x0 = -w / 2, y0 = -d / 2, x1 = w / 2, y1 = d / 2, n = (v) => v.toFixed(1);
+      return `<path d="M${n(x0 + r)},${n(y0)}H${n(x1 - r)}Q${n(x1)},${n(y0)} ${n(x1)},${n(y0 + r)}V${n(y1 - r)}Q${n(x1)},${n(y1)} ${n(x1 - r)},${n(y1)}H${n(x1 - aw)}V${n(y0 + bh)}H${n(x0 + aw)}V${n(y1)}H${n(x0 + r)}Q${n(x0)},${n(y1)} ${n(x0)},${n(y1 - r)}V${n(y0 + r)}Q${n(x0)},${n(y0)} ${n(x0 + r)},${n(y0)}Z" ${a}/>`;
+    }
+    /* one piece in parts, with a gap g between them; t = the fill of each part, R = how round */
+    function parts(kind, w, d, t, g, R = 1) {
+      const x0 = -w / 2, y0 = -d / 2;
+      if (kind === 'sofa' || kind === 'arm') {
+        const n = kind === 'sofa' ? 3 : 1, aw = w * (kind === 'sofa' ? 0.1 : 0.19), bh = d * 0.3, r = Math.min(8, d * 0.2) * R;
+        let out = t.frame === 'u' ? uShape(w, d, aw, bh, r, t.back)
+          : rr(x0, y0, w, bh, r, t.back) + rr(x0, y0 + bh + g, aw, d - bh - g, r, t.back) + rr(-x0 - aw, y0 + bh + g, aw, d - bh - g, r, t.back);
+        if (t.seat) { const cx0 = x0 + aw + g, cw = (w - 2 * aw - 2 * g - (n - 1) * g) / n;
+          for (let i = 0; i < n; i++) out += rr(cx0 + i * (cw + g), y0 + bh + g, cw, d - bh - g - (t.frame === 'u' ? g : 0), 4 * R, t.seat); }
+        return out;
+      }
+      if (kind === 'table') return R > 1.5 ? `<ellipse rx="${(w / 2).toFixed(1)}" ry="${(d / 2).toFixed(1)}" ${t.top}/>` : rr(x0, y0, w, d, 5 * R, t.top);
+      if (kind === 'tv') return rr(x0, y0, w, d * 0.42, 2.5 * R, t.back) + (t.seat ? rr(-w * 0.16, y0 + d * 0.42 + g, w * 0.32, d * 0.36, 2 * R, t.seat) : '');
+      if (kind === 'lamp') return `<circle r="${(w / 2).toFixed(1)}" ${t.shade}/>` + (t.bulb ? `<circle r="${(w / 5).toFixed(1)}" ${t.bulb}/>` : '');
+      if (kind === 'plant') {
+        if (!t.leaf) return `<circle r="${(w / 2).toFixed(1)}" ${t.pot}/>`;
+        const k = R > 1.5 ? 5 : 7; let out = '';
+        for (let i = 0; i < k; i++) out += R > 1.5
+          ? `<circle cy="${(-w * 0.3).toFixed(1)}" r="${(w * 0.15).toFixed(1)}" transform="rotate(${i * 360 / k + 10})" ${t.leaf}/>`
+          : `<ellipse cy="${(-w * 0.31).toFixed(1)}" rx="${(w * 0.1).toFixed(1)}" ry="${(w * 0.18).toFixed(1)}" transform="rotate(${i * 360 / k + 10})" ${t.leaf}/>`;
+        return out + `<circle r="${(w * 0.11).toFixed(1)}" ${t.pot}/>`;
+      }
+      return '';
+    }
+    /* the looks: which fill each part gets, the gap between parts, how round */
+    const LOOKS = {   // only Raised is left (user 2026-12-10)
+      // C — what is higher is lighter: back and arms bright, the seat low and dark, a lamp that glows a little
+      raised: (id) => ({ g: 1.5, R: 1, defs: `<radialGradient id="${id}-lg"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`,
+        t: { frame: 'u', back: f(.13), seat: f(.045), top: f(.08), shade: `fill="url(#${id}-lg)"`, bulb: f(.18), pot: f(.05), leaf: f(.11) } }),
+    };
+    /* ---------- Raised: the app's 16 pieces (presence-map.js STICKERS), fill only ----------
+       Seen from above, what is higher is lighter: HI = tall things (sofa back, wardrobe, fridge, TV screen, headboard),
+       MID = table / desk tops, the duvet, LO = what is low (seats, the floor a door sweeps, the inside of a bath),
+       TOP = small things lying on top (pillows, a monitor, burners). Details come from gaps or holes, never from a line. */
+    const KIT = {   // label, width, depth (m) — the same list and sizes as the app
+      sofa: ['Sofa', 2.0, 0.9], armchair: ['Armchair', 0.9, 0.85], chair: ['Chair', 0.5, 0.5], bed: ['Bed', 1.6, 2.0],
+      desk: ['Desk', 1.4, 0.7], dining: ['Dining table', 1.4, 1.4], cabinet: ['Wardrobe', 1.2, 0.55], tv: ['TV', 1.6, 0.45],
+      lamp: ['Floor lamp', 0.5, 0.5], plant: ['Plant', 0.7, 0.7], bathtub: ['Bathtub', 0.8, 1.7], toilet: ['Toilet', 0.45, 0.7],
+      stove: ['Stove', 0.6, 0.6], fridge: ['Fridge', 0.7, 0.7], door: ['Door', 0.9, 0.9], curtain: ['Window', 1.8, 0.3],
+    };
+    const HI = f(.13), MID = f(.08), LO = f(.045), TOP = f(.17);
+    const nf = (v) => v.toFixed(1);
+    const rp = (x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); return `M${nf(x + r)},${nf(y)}H${nf(x + w - r)}A${nf(r)},${nf(r)} 0 0 1 ${nf(x + w)},${nf(y + r)}V${nf(y + h - r)}A${nf(r)},${nf(r)} 0 0 1 ${nf(x + w - r)},${nf(y + h)}H${nf(x + r)}A${nf(r)},${nf(r)} 0 0 1 ${nf(x)},${nf(y + h - r)}V${nf(y + r)}A${nf(r)},${nf(r)} 0 0 1 ${nf(x + r)},${nf(y)}Z`; };
+    const ep = (cx, cy, rx, ry) => `M${nf(cx - rx)},${nf(cy)}a${nf(rx)},${nf(ry)} 0 1 0 ${nf(2 * rx)},0a${nf(rx)},${nf(ry)} 0 1 0 ${nf(-2 * rx)},0Z`;
+    const hole = (outer, inner, a) => `<path d="${outer}${inner}" fill-rule="evenodd" ${a}/>`;   // a rim: the inside is cut out
+    const dotf = (cx, cy, r, a) => `<circle cx="${nf(cx)}" cy="${nf(cy)}" r="${nf(r)}" ${a}/>`;
+    const raisedDefs = (id) => `<radialGradient id="${id}-lg"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
+    function raisedPiece(kind, w, d, id) {
+      const x0 = -w / 2, y0 = -d / 2, x1 = w / 2, y1 = d / 2, m = Math.min(w, d), g = 1.5;
+      const T = LOOKS.raised(id).t;
+      switch (kind) {
+        case 'sofa': return parts('sofa', w, d, T, g);
+        case 'armchair': return parts('arm', w, d, T, g);
+        case 'chair': return rr(x0, y0, w, d * 0.24, m * 0.12, HI) + rr(x0 + w * 0.06, y0 + d * 0.24 + g, w * 0.88, d * 0.76 - g, m * 0.2, LO);
+        case 'bed': { const pw = (w - 3 * 4) / 2;
+          return rr(x0, y0, w, d * 0.06, 2, HI)                                                    // headboard
+            + rr(x0, y0 + d * 0.06 + g, w, d * 0.94 - g, m * 0.05, LO)                             // mattress
+            + rr(x0 + 4, y0 + d * 0.1, pw, d * 0.14, m * 0.06, TOP) + rr(x0 + 8 + pw, y0 + d * 0.1, pw, d * 0.14, m * 0.06, TOP)   // pillows
+            + rr(x0 + 2, y0 + d * 0.3, w - 4, d * 0.7 - 2, m * 0.05, MID)                           // duvet
+            + rr(x0 + 2, y0 + d * 0.3, w - 4, d * 0.08, m * 0.04, f(.05)); }                       // its folded edge
+        case 'desk': return rr(x0, y0, w, d, 3, MID) + rr(-w * 0.22, y0 + d * 0.1, w * 0.44, d * 0.09, 1.5, TOP)
+            + rr(-w * 0.17, y0 + d * 0.5, w * 0.34, d * 0.15, 2, LO) + dotf(w * 0.26, y0 + d * 0.57, m * 0.05, LO);
+        case 'dining': { const cw = m * 0.26, ch = m * 0.2; let out = '';
+          [0, 90, 180, 270].forEach((a) => { const t = a * Math.PI / 180;
+            out += `<g transform="translate(${nf(Math.cos(t) * m * 0.45)},${nf(Math.sin(t) * m * 0.45)}) rotate(${a + 90})">${rr(-cw / 2, -ch / 2, cw, ch * 0.3, ch * 0.15, HI)}${rr(-cw / 2, -ch / 2 + ch * 0.3 + 1, cw, ch * 0.7 - 1, ch * 0.3, LO)}</g>`; });
+          return out + dotf(0, 0, m * 0.32, MID); }
+        case 'cabinet': { const dw = (w - 2 * g) / 3; let out = '';
+          for (let i = 0; i < 3; i++) out += rr(x0 + i * (dw + g), y0, dw, d, 2, HI);
+          return out + [1, 2].map((i) => dotf(x0 + i * (dw + g) - g / 2 - 3.5, y0 + d * 0.8, 1.3, TOP) + dotf(x0 + i * (dw + g) - g / 2 + 3.5, y0 + d * 0.8, 1.3, TOP)).join(''); }
+        case 'tv': return rr(x0 + w * 0.05, y0, w * 0.9, d * 0.24, 2, HI) + rr(x0, y0 + d * 0.24 + g, w, d * 0.76 - g, 3, LO);   // the thin screen, the low stand in front
+        case 'lamp': return `<circle r="${nf(w * 0.9)}" fill="url(#${id}-lg)"/>` + dotf(0, 0, w * 0.2, TOP);
+        case 'plant': return parts('plant', w, d, T, g);
+        case 'bathtub': { const ix = x0 + w * 0.12, iy = y0 + d * 0.06, iw = w * 0.76, ih = d * 0.88;
+          return hole(rp(x0, y0, w, d, m * 0.3), rp(ix, iy, iw, ih, m * 0.26), HI) + rr(ix, iy, iw, ih, m * 0.26, LO)
+            + rr(-w * 0.08, y0 + 1.5, w * 0.16, d * 0.025, 1, TOP) + dotf(0, y0 + d * 0.86, m * 0.045, TOP); }
+        case 'toilet': return rr(x0, y0, w, d * 0.27, 3, HI)
+            + hole(ep(0, y0 + d * 0.65, w * 0.44, d * 0.33), ep(0, y0 + d * 0.67, w * 0.27, d * 0.22), MID) + `<path d="${ep(0, y0 + d * 0.67, w * 0.27, d * 0.22)}" ${LO}/>`;
+        case 'stove': { let out = rr(x0, y0, w, d, 3, MID);
+          [[-1, -1, 0.15], [1, -1, 0.12], [-1, 1, 0.12], [1, 1, 0.15]].forEach(([a, b, r]) => { const cx = a * w * 0.22, cy = b * d * 0.2 - d * 0.06; out += hole(ep(cx, cy, m * r, m * r), ep(cx, cy, m * r * 0.55, m * r * 0.55), TOP); });
+          return out + [-0.3, -0.1, 0.1, 0.3].map((k) => dotf(k * w, y0 + d * 0.88, 1.4, TOP)).join(''); }
+        case 'fridge': return rr(x0, y0, w, d * 0.78, 4, HI) + rr(x0, y0 + d * 0.78 + g, w, d * 0.22 - g, 3, MID) + rr(x0 + w * 0.2, y0 + d * 0.88, w * 0.6, 2.4, 1.2, TOP);
+        case 'door': {   // the opening is the box's bottom edge (on the wall), hinged on the left; the floor it sweeps is a soft quarter disc
+          const hx = x0, hy = y1;
+          return `<path d="M${nf(hx)},${nf(hy)}V${nf(hy - w)}A${nf(w)},${nf(w)} 0 0 1 ${nf(hx + w)},${nf(hy)}Z" ${LO}/>`
+            + rr(hx - 3, hy - 3, 5, 6, 1, MID) + rr(x1 - 2, hy - 3, 5, 6, 1, MID) + rr(hx - 1.5, hy - w, 3.5, w, 1.5, HI); }
+        case 'curtain': { const pw = w * 0.24, k = 4, kw = (pw - (k - 1) * 1.2) / k; let out = rr(x0, -2, w, 4, 1, MID);   // the window, curtains pleated at both ends
+          for (let i = 0; i < k; i++) out += rr(x0 + i * (kw + 1.2), y0, kw, d, kw / 2, HI) + rr(x1 - pw + i * (kw + 1.2), y0, kw, d, kw / 2, HI);
+          return out; }
+      }
+      return '';
+    }
+
+    return { raisedPiece, raisedDefs, KIT };
+  })();
+  const piece = (kind, cx, cy, rot, S, fid, w, d) => `<g transform="translate(${n1(cx * S)} ${n1(cy * S)}) rotate(${rot * 90})">${Furn.raisedPiece(kind, (w || Furn.KIT[kind][1]) * S, (d || Furn.KIT[kind][2]) * S, fid)}</g>`;
+
+  /* ---------- 1 · height on the wall: right (1.5–2 m), too high, too low ---------- */
+  function height(kind) {
+    const big = kind === 'ok', Wd = big ? 320 : 156, Hd = big ? 178 : 132, floor = Hd - 14, m = big ? 56 : 44;
+    const sy = floor - (kind === 'high' ? 2.45 : kind === 'low' ? 0.42 : 1.75) * m, wallW = big ? 40 : 16;
+    const a = kind === 'high' ? 9 : kind === 'low' ? 2 : 14, L = big ? 330 : 190, pid = id('p'), fid = id('f'), cid = id('c');
+    return svg(Wd, Hd, `<defs>${plaster(pid)}${floorGrad(fid)}<clipPath id="${cid}"><rect x="${wallW}" y="0" width="${Wd}" height="${floor}"/></clipPath></defs>
+      <rect x="0" y="0" width="${wallW}" height="${floor}" fill="url(#${pid})"/><rect x="${wallW - 1}" y="0" width="1" height="${floor}" fill="${W(0.08)}"/>
+      <rect x="0" y="${floor}" width="${Wd}" height="${Hd - floor}" fill="url(#${fid})"/><rect x="0" y="${floor}" width="${Wd}" height="1" fill="${W(0.14)}"/>
+      <g clip-path="url(#${cid})">${beam(wallW + 12, sy, a, 40, L)}</g>
+      ${big ? `
+        <g transform="translate(200 ${floor}) scale(1.1)">${FIG.sit()}</g>
+        <g transform="translate(278 ${floor})">${FIG.stand()}</g>
+        ${ok(216, floor - 102, 10)}${ok(292, floor - 120, 10)}`
+      : kind === 'high' ? `
+        <g transform="translate(78 ${floor}) scale(.8)">${FIG.sit(D, D2, CH, CH2)}</g>
+        <g transform="translate(128 ${floor}) scale(.86)">${FIG.child(D, D2)}</g>`
+      : `
+        <g transform="translate(82 ${floor}) scale(.95)">${FIG.cat(P)}</g>
+        <g transform="translate(128 ${floor})">${FIG.robot()}</g>`}
+      ${sideSensor(wallW, sy, big ? 1 : 0.82)}
+      ${big ? arc(wallW + 12, sy, a - 20, a + 20, 26, '40°', 40) : ''}
+      ${big ? `<path d="M${wallW + 22} ${sy + 18} V${floor - 3} M${wallW + 18} ${floor - 3} H${wallW + 26}" stroke="${W(0.4)}" stroke-width="1" fill="none" stroke-dasharray="2 2"/><text x="${wallW + 28}" y="${floor - 10}" class="pa-t">1.5–2 m</text>` : no(Wd - 16, 16, 10)}`);
+  }
+
+  /* ---------- 2 · where on the wall: what the sensor covers, seen from above ---------- */
+  function coverage(mount) {
+    const S = 21, corner = mount !== 'wall', RW = corner ? 9 : 8, RD = corner ? 8.6 : 10;
+    const x0 = 22, y0 = 16, w = RW * S, h = RD * S, Wd = w + 2 * x0 + (corner ? 0 : 22), Hd = h + y0 + 30;
+    const sx = mount === 'left' ? x0 : mount === 'right' ? x0 + w : x0 + w / 2, sy = y0;
+    let grid = ''; for (let i = 1; i < RW; i++) grid += `M${x0 + i * S} ${y0}V${y0 + h}`; for (let j = 1; j < RD; j++) grid += `M${x0} ${y0 + j * S}H${x0 + w}`;
+    let seen, out, dims, ang;
+    if (!corner) {
+      const yl = y0 + (w / 2) * Math.tan(30 * Math.PI / 180);   // the 120° edges meet the side walls here
+      seen = `M${sx} ${sy} L${x0} ${n1(yl)} V${y0 + h} H${x0 + w} V${n1(yl)} Z`;
+      out = `M${x0} ${y0} H${sx} L${x0} ${n1(yl)} Z M${x0 + w} ${y0} H${sx} L${x0 + w} ${n1(yl)} Z`;
+      dims = dim(x0, y0 + h + 12, x0 + w, y0 + h + 12, '8 m') + dim(x0 + w + 12, y0, x0 + w + 12, y0 + h, '10 m', -1);
+      ang = arc(sx, sy, 30, 150, 22, '120°', 36) + `<path d="M${sx} ${sy} L${x0} ${n1(yl)} M${sx} ${sy} L${x0 + w} ${n1(yl)}" stroke="${B(0.8)}" stroke-dasharray="3 3" fill="none"/>`;
+    } else {
+      const c = 7 * S, cx0 = mount === 'left' ? x0 : x0 + w - c;
+      seen = `M${cx0} ${y0} h${c} v${c} h${-c} Z`;
+      out = `M${x0} ${y0} h${w} v${h} h${-w} Z ${seen}`;
+      const vx = mount === 'left' ? cx0 + c - 12 : cx0 + 12;
+      dims = dim(cx0, y0 + c - 12, cx0 + c, y0 + c - 12, '7 m', -1) + dim(vx, y0, vx, y0 + c, '7 m', mount === 'left' ? -1 : 1);
+      ang = mount === 'left' ? arc(sx, sy, 0, 90, 24, '90°', 40) : arc(sx, sy, 90, 180, 24, '90°', 40);
+    }
+    return svg(Wd, Hd, `
+      <rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="${W(0.03)}"/>
+      <path d="${out}" fill="${R(0.16)}" fill-rule="evenodd"/>
+      <path d="${seen}" fill="${B(0.16)}"/>
+      <path d="${grid}" stroke="${W(0.06)}" stroke-width="1" fill="none"/>
+      <rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="none" stroke="#636366" stroke-width="3.5"/>
+      ${ang}${dims}
+      ${me(corner ? (mount === 'left' ? x0 + 3.5 * S : x0 + w - 3.5 * S) : sx, y0 + (corner ? 3.5 : 4.6) * S, 1.05)}
+      <path d="M${corner ? (mount === 'left' ? x0 + 3.5 * S : x0 + w - 3.5 * S) : sx} ${y0 + (corner ? 3.5 : 4.6) * S - 17} l-5 6 h10 Z" fill="${BLUE}"/>
+      <g transform="translate(${sx} ${sy})"><circle r="9" fill="#F2F2F7"/><circle r="9" fill="none" stroke="${BLUE}" stroke-width="2.4"/><circle r="2.6" fill="${BLUE}"/></g>`, 'pa-plan');
+  }
+
+  /* ---------- 3 · the sensor itself: level, upside down, turned (wall); flat or tilted (ceiling) ---------- */
+  function device(kind) {
+    const gid = id('g'), turned = kind === 'turned', up = kind === 'upside';
+    // the sensor seen from the front: a round white head on its bracket, the maker's name as a short line
+    const head = `<defs><radialGradient id="${gid}" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".7" stop-color="#E5E5EA"/><stop offset="1" stop-color="#C7C7CC"/></radialGradient></defs>
+      <g transform="translate(60 54) rotate(${turned ? 62 : up ? 180 : 0})">
+        <path d="M-9 24 L-6 38 H6 L9 24 Z" fill="#AEAEB2"/><rect x="-16" y="37" width="32" height="7" rx="3.5" fill="#C7C7CC"/>
+        <circle r="30" fill="url(#${gid})"/><circle r="30" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1"/>
+        <rect x="-11" y="-2" width="22" height="4" rx="2" fill="#8E8E93"/><circle cy="10" r="1.6" fill="${BLUE}"/>
+      </g>`;
+    return svg(120, 112, `${head}${turned ? no(104, 16, 10) : ok(104, 16, 10)}`, 'pa-dev');
+  }
+  function ceilingDevice(tilted) {
+    const pid = id('p');
+    return svg(120, 92, `<defs>${plaster(pid)}</defs><rect x="0" y="0" width="120" height="16" fill="url(#${pid})"/><rect x="0" y="16" width="120" height="1" fill="${W(0.08)}"/>
+      ${ceilSensor(60, 16, 2, tilted ? 18 : 0)}
+      ${tilted ? `<path d="M22 74 H98" stroke="${W(0.2)}" stroke-dasharray="3 3"/>` : `<path d="M24 52 H96" stroke="${GREEN}" stroke-opacity=".7" stroke-dasharray="3 3"/>`}
+      ${tilted ? no(104, 32, 10) : ok(104, 32, 10)}`, 'pa-dev');
+  }
+
+  /* ---------- falls: on the ceiling, in the middle, 2.5–2.8 m up; it sees a 2 m circle under it ---------- */
+  function fallSide(kind) {   // 'where' = the cone and its 2 m circle · 'height' = how high
+    const Wd = 320, Hd = 180, ceil = 16, floor = 164, cx = kind === 'where' ? 150 : 160, pid = id('p'), fid = id('f'), gid = id('g');
+    const rx = 104, coneTop = ceil + 18;
+    return svg(Wd, Hd, `<defs>${plaster(pid)}${floorGrad(fid)}<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${BLUE}" stop-opacity=".42"/><stop offset="1" stop-color="${BLUE}" stop-opacity=".06"/></linearGradient></defs>
+      <rect x="0" y="0" width="${Wd}" height="${ceil}" fill="url(#${pid})"/><rect x="0" y="${ceil}" width="${Wd}" height="1" fill="${W(0.08)}"/>
+      <rect x="0" y="${floor}" width="${Wd}" height="${Hd - floor}" fill="url(#${fid})"/><rect x="0" y="${floor}" width="${Wd}" height="1" fill="${W(0.14)}"/>
+      <path d="M${cx - 8} ${coneTop} L${cx - rx} ${floor} L${cx + rx} ${floor} L${cx + 8} ${coneTop} Z" fill="url(#${gid})"/>
+      <path d="M${cx - 8} ${coneTop} L${cx - rx} ${floor} M${cx + 8} ${coneTop} L${cx + rx} ${floor}" stroke="${B(0.75)}" stroke-dasharray="3 3" fill="none"/>
+      <ellipse cx="${cx}" cy="${floor}" rx="${rx}" ry="7" fill="${B(0.2)}" stroke="${B(0.7)}" stroke-width="1.2"/>
+      ${kind === 'where' ? `<g transform="translate(${cx - 34} ${floor}) scale(.96)">${FIG.stand()}</g>
+        ${dim(cx, floor - 14, cx + rx, floor - 14, '2 m', -1)}
+        ${arc(cx, coneTop, 30, 150, 22, '120°', 36)}`
+      : `<g transform="translate(${cx + 46} ${floor}) scale(.96)">${FIG.stand()}</g>
+        <path d="M${cx - 56} ${ceil + 4} V${floor - 2}" stroke="${BLUE}" stroke-width="1.5"/><path d="M${cx - 60} ${ceil + 10} L${cx - 56} ${ceil + 4} L${cx - 52} ${ceil + 10} M${cx - 60} ${floor - 8} L${cx - 56} ${floor - 2} L${cx - 52} ${floor - 8}" stroke="${BLUE}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="${cx - 102}" y="${(ceil + floor) / 2 - 11}" width="80" height="22" rx="11" fill="#1C1C1E"/><text x="${cx - 62}" y="${(ceil + floor) / 2 + 4}" class="pa-t pa-blue pa-tb" text-anchor="middle">2.5–2.8 m</text>`}
+      ${ceilSensor(cx, ceil, 1.2)}`);
+  }
+  // falls, from above: the bedroom, the sensor on the ceiling over where the person usually is, its 2 m circle
+  function fallPlan() {
+    const S = 40, x0 = 14, y0 = 12, w = 7 * S, h = 5 * S, fid = id('r'), sx = x0 + 4.2 * S, sy = y0 + 2.9 * S;
+    return svg(w + 2 * x0, h + 2 * y0, `<defs>${Furn.raisedDefs(fid)}</defs>
+      <rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="${W(0.03)}"/>
+      <g transform="translate(${x0} ${y0})">${piece('bed', 1.3, 1.6, 0, S, fid)}${piece('lamp', 2.6, 0.4, 0, S, fid)}${piece('cabinet', 5.6, 0.32, 0, S, fid)}${piece('armchair', 6.4, 3.9, 3, S, fid)}${piece('plant', 0.45, 4.55, 0, S, fid)}${piece('door', 3.4, 4.55, 0, S, fid)}</g>
+      <rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="none" stroke="#636366" stroke-width="3.5"/>
+      <circle cx="${sx}" cy="${sy}" r="${2 * S}" fill="${B(0.14)}" stroke="${B(0.75)}" stroke-width="1.4" stroke-dasharray="4 3"/>
+      ${dim(sx, sy, sx + 2 * S, sy, '2 m', -1)}
+      ${me(sx - 34, sy + 22, 0.95)}
+      <g transform="translate(${sx} ${sy})"><circle r="10" fill="#F2F2F7"/><circle r="10" fill="none" stroke="${BLUE}" stroke-width="2.4"/><circle r="3" fill="${BLUE}"/></g>`, 'pa-plan');
+  }
+
+  /* ---------- What to watch for: the two modes ---------- */
+  function modeZones() {
+    const S = 15, fid = id('r');
+    return svg(120, 90, `<defs>${Furn.raisedDefs(fid)}</defs>
+      <rect x="4" y="4" width="112" height="82" rx="8" fill="${W(0.04)}" stroke="#636366" stroke-width="2"/>
+      <path d="M60 8 L7 46 V85 H113 V46 Z" fill="${B(0.13)}"/>
+      <g transform="translate(5 5)">${piece('sofa', 2.8, 4.4, 2, S, fid, 2.4, 0.95)}${piece('armchair', 6.3, 2.9, 1, S, fid, 1.05, 1)}${piece('plant', 0.6, 0.6, 0, S, fid)}</g>
+      ${me(42, 63, 0.6)}${me(98, 48, 0.6)}
+      ${topSensor(60, 6, 0, 0.75)}`, 'pa-mode');
+  }
+  function modeFall() {
+    const pid = id('p'), gid = id('g');
+    return svg(120, 90, `<defs>${plaster(pid)}<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${BLUE}" stop-opacity=".45"/><stop offset="1" stop-color="${BLUE}" stop-opacity=".08"/></linearGradient></defs>
+      <rect x="0" y="0" width="120" height="10" fill="url(#${pid})"/><rect x="0" y="84" width="120" height="1" fill="${W(0.16)}"/>
+      <path d="M55 18 L18 84 H102 L65 18 Z" fill="url(#${gid})"/>
+      ${ceilSensor(60, 10, 0.8)}
+      <g transform="translate(64 84) scale(.82)">${FIG.lying()}</g>
+      <g transform="translate(94 46)"><circle r="9" fill="${RED}"/><rect x="-1.3" y="-5.4" width="2.6" height="6.6" rx="1.3" fill="#fff"/><circle cy="4" r="1.5" fill="#fff"/></g>`, 'pa-mode');
+  }
+
+  /* ---------- Mark your room: someone walks to the right wall, the left wall and the back wall (animated) ---------- */
+  function markRoom() {
+    const S = 22, x0 = 14, y0 = 12, w = 7 * S, h = 8 * S, fid = id('r'), sx = x0 + 3.5 * S;
+    const mark = (x, y, c) => `<g class="pa-mk pa-mk${c}" transform="translate(${x} ${y})">${ok(0, 0, 9)}</g>`;
+    return svg(w + 2 * x0, h + y0 + 14, `<defs>${Furn.raisedDefs(fid)}</defs>
+      <rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="${W(0.03)}"/>
+      <rect class="pa-fill" x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="${B(0.16)}"/>
+      <path d="M${sx} ${y0 + 4} L${x0 + 6} ${y0 + 2.4 * S} V${y0 + h - 4} H${x0 + w - 6} V${y0 + 2.4 * S} Z" fill="${B(0.07)}"/>
+      <g transform="translate(${x0} ${y0})">${piece('sofa', 3, 5.1, 2, S, fid)}${piece('armchair', 6.1, 3.3, 1, S, fid)}${piece('tv', 3.5, 0.45, 0, S, fid)}${piece('plant', 0.6, 0.6, 0, S, fid)}${piece('dining', 5.4, 7.1, 0, S, fid, 1.2, 1.2)}</g>
+      <rect class="pa-wall pa-wR" x="${x0 + w - 5}" y="${y0}" width="5" height="${h}" fill="${GREEN}"/>
+      <rect class="pa-wall pa-wL" x="${x0}" y="${y0}" width="5" height="${h}" fill="${GREEN}"/>
+      <rect class="pa-wall pa-wB" x="${x0}" y="${y0 + h - 5}" width="${w}" height="5" fill="${GREEN}"/>
+      <rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="none" stroke="#636366" stroke-width="3.5"/>
+      ${mark(x0 + w - 16, y0 + 3.2 * S, 1)}${mark(x0 + 16, y0 + 3.2 * S, 2)}${mark(x0 + 3.5 * S + 22, y0 + h - 16, 3)}
+      <g class="pa-walker" style="--S:${S}px">${me(sx, y0 + 2.6 * S, 0.95)}</g>
+      ${topSensor(sx, y0)}`, 'pa-plan pa-mark');
+  }
+
+  /* ---------- Learn the empty room: what moves by itself is ignored (a fan, a curtain, a robot vacuum, a cat) ---------- */
+  function learnRoom() {
+    const S = 22, x0 = 14, y0 = 12, w = 7 * S, h = 6 * S, fid = id('r'), sx = x0 + 3.5 * S;
+    const tag = (x, y) => no(x, y, 7);
+    // seen from above: a pedestal fan, a curtain by the window, a robot vacuum, a cat curled up
+    const fan = (x, y) => `<g transform="translate(${x} ${y})"><circle r="13" fill="${W(0.1)}"/>${[0, 120, 240].map((r) => `<path d="M0 0 C4 -4 4 -11 0 -12 C-3 -11 -3 -5 0 0 Z" fill="${W(0.3)}" transform="rotate(${r})"/>`).join('')}<circle r="2.6" fill="${W(0.5)}"/></g>`;
+    const robot = (x, y) => `<g transform="translate(${x} ${y})"><circle r="11" fill="${W(0.18)}"/><circle r="7" fill="${W(0.1)}"/><path d="M-9 -6 A11 11 0 0 1 9 -6" stroke="${W(0.35)}" stroke-width="2" fill="none"/></g>`;
+    const cat = (x, y) => `<g transform="translate(${x} ${y})" fill="${W(0.32)}"><ellipse cx="2" cy="1" rx="10" ry="7"/><circle cx="-8" cy="-3" r="5"/><path d="M-12 -6 L-12 -11 L-9 -7.4 Z M-6.4 -7.6 L-4.6 -11.6 L-3.6 -6.6 Z"/><path d="M11 3 C15 6 12 11 6 9" stroke="${W(0.32)}" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>`;
+    const curtain = (x, y) => `<g transform="translate(${x} ${y})"><rect x="-2" y="0" width="4" height="44" rx="1.5" fill="${B(0.4)}"/>${[0, 1, 2, 3].map((i) => `<rect x="${3 + i * 4.4}" y="-2" width="3.4" height="18" rx="1.7" fill="${W(0.24)}"/>`).join('')}</g>`;
+    return svg(w + 2 * x0, h + 2 * y0, `<defs>${Furn.raisedDefs(fid)}</defs>
+      <rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="${W(0.03)}" stroke="#636366" stroke-width="3.5"/>
+      <circle class="pa-learn" cx="${sx}" cy="${y0}" r="${w}" fill="none" stroke="${B(0.5)}" stroke-width="1.5"/>
+      <g transform="translate(${x0} ${y0})">${piece('sofa', 4.2, 4.9, 2, S, fid)}${piece('plant', 6.3, 0.7, 0, S, fid)}</g>
+      ${curtain(x0 + 3, y0 + 20)}${fan(x0 + 1.6 * S, y0 + 1.4 * S)}${robot(x0 + 5.6 * S, y0 + 3.6 * S)}${cat(x0 + 1.5 * S, y0 + 4.4 * S)}
+      ${tag(x0 + 2.2 * S, y0 + 0.8 * S)}${tag(x0 + 16, y0 + 18)}${tag(x0 + 6.1 * S, y0 + 3.1 * S)}${tag(x0 + 2.1 * S, y0 + 3.9 * S)}${tag(x0 + 6.7 * S, y0 + 0.4 * S)}
+      ${topSensor(sx, y0)}`, 'pa-plan');
+  }
+
+  /* ---------- Map on the device page: the room only, or everything with the parts not watched ---------- */
+  function layout(kind) {
+    const fid = id('r'), S = 10;
+    const room = `${piece('sofa', 3, 5.6, 2, S, fid, 2.4, 1)}${piece('armchair', 5.4, 3.4, 1, S, fid, 1.1, 1.1)}${piece('tv', 3, 0.5, 0, S, fid, 1.8, 0.4)}${piece('plant', 0.7, 0.7, 0, S, fid)}`;
+    if (kind === 'adaptive') return svg(80, 96, `<defs>${Furn.raisedDefs(fid)}</defs>
+      <rect x="4" y="4" width="72" height="88" rx="6" fill="${W(0.04)}" stroke="#636366" stroke-width="2"/>
+      <g transform="translate(10 8)">${room}</g>${topSensor(40, 5, 0, 0.6)}${me(36, 60, 0.42)}`, 'pa-thumb');
+    return svg(80, 96, `<defs>${Furn.raisedDefs(fid)}</defs>
+      <rect x="4" y="4" width="72" height="88" rx="6" fill="#2C2C2E" stroke="#636366" stroke-width="2"/>
+      <path d="M5 5 H75 V91 H5 Z M20 5 V66 H60 V5 Z" fill="${W(0.08)}" fill-rule="evenodd"/>
+      <path d="M20 5 V66 H60 V5" fill="none" stroke="${W(0.2)}" stroke-dasharray="2 2"/>
+      <text x="40" y="82" class="pa-t pa-ts" text-anchor="middle">Not watched</text>
+      <g transform="translate(21 6) scale(.55)">${room}</g>${topSensor(40, 5, 0, 0.6)}${me(38, 39, 0.3)}`, 'pa-thumb');
+  }
+
+  /* ---------- the sensor on its own (falls: the device page shows the sensor, not a map) ---------- */
+  function sensorPhoto() {
+    const gid = id('g'), sid = id('s');
+    return svg(220, 200, `<defs><radialGradient id="${gid}" cx=".42" cy=".36" r=".72"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".72" stop-color="#E9E9EE"/><stop offset="1" stop-color="#C7C7CC"/></radialGradient>
+        <radialGradient id="${sid}"><stop offset="0" stop-color="${BLUE}" stop-opacity=".35"/><stop offset="1" stop-color="${BLUE}" stop-opacity="0"/></radialGradient></defs>
+      <circle cx="110" cy="100" r="96" fill="url(#${sid})" class="pa-glow"/>
+      <circle cx="110" cy="100" r="64" fill="url(#${gid})"/><circle cx="110" cy="100" r="64" fill="none" stroke="#fff" stroke-opacity=".7"/>
+      <circle cx="110" cy="100" r="52" fill="none" stroke="#C7C7CC" stroke-opacity=".5"/>
+      <rect x="96" y="97.5" width="28" height="5" rx="2.5" fill="#AEAEB2"/><circle cx="110" cy="118" r="2.2" fill="${BLUE}"/>`, 'pa-photo');
+  }
+  // all set
+  function done() {
+    const dots = [[-52, -30, BLUE, 3], [48, -38, GREEN, 2.6], [60, 14, '#FFD60A', 2.4], [-60, 22, '#FF7C0A', 2.2], [-30, -52, '#BF5AF2', 2], [26, 50, BLUE, 2], [-14, 56, GREEN, 1.8]];
+    return svg(200, 140, `<g transform="translate(100 70)">${dots.map(([x, y, c, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`).join('')}
+      <path d="M-46 -8 l6 -3 l1 6 Z" fill="#FFD60A"/><path d="M40 30 l7 1 l-3 6 Z" fill="${BLUE}"/>
+      <circle r="34" fill="${GREEN}"/><path d="M-14 0 L-4 10 L15 -10" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>`, 'pa-done');
+  }
+
+  return { FIG, ok, no, me, height, coverage, device, ceilingDevice, fallSide, fallPlan, modeZones, modeFall, markRoom, learnRoom, layout, sensorPhoto, done, W, B, BLUE, GREEN, RED };
+})();

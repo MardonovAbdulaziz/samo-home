@@ -40,7 +40,8 @@ const RoomMap = (() => {
 
   /* ---------- geometry ---------- */
   // a model: { cols, rows, cell (m), mount: 'wall' | 'left' | 'right' | 'ceiling', zones, stickers }
-  function sensorAt(m) { return m.mount === 'left' ? [0, 0] : m.mount === 'right' ? [m.cols, 0] : m.mount === 'ceiling' ? [m.cols / 2, Math.min(m.rows / 2, 8)] : [m.cols / 2, 0]; }
+  // where the sensor is: on the wall at m.sx (the room's edges were walked from it — 2026-12-11), else the middle / its corner
+  function sensorAt(m) { if (m.mount === 'ceiling') return [m.cols / 2, Math.min(m.rows / 2, 8)]; if (m.sx != null) return [m.sx, 0]; return m.mount === 'left' ? [0, 0] : m.mount === 'right' ? [m.cols, 0] : [m.cols / 2, 0]; }
   const VIEW = { wall: [30, 150], left: [0, 90], right: [90, 180] };
   // can the sensor see this point (cell units)? wall 120°, corners 90°, 8 m; ceiling: a circle of 2 m (falls)
   function sees(m, x, y) {
@@ -196,7 +197,7 @@ const RoomMap = (() => {
       if (!z.cells.length) return;
       const kind = z.kind || 'zone', col = ZK[kind] || z.color || 'blue', set = new Set(z.cells), on = !!(o.occ && o.occ[zi]), selz = o.sel && o.sel.zone === zi;
       c.globalAlpha = o.focus != null && o.focus !== zi ? 0.4 : 1;
-      c.fillStyle = kind === 'edge' ? 'rgba(0,0,0,.4)' : rgba(col, kind === 'zone' ? (on ? 0.16 : selz ? 0.2 : o.edit ? 0.1 : 0.05) : selz ? 0.14 : 0.06);
+      c.fillStyle = kind === 'edge' ? 'rgba(118,118,128,.2)' : rgba(col, kind === 'zone' ? (on ? 0.16 : selz ? 0.2 : o.edit ? 0.1 : 0.05) : selz ? 0.14 : 0.06);
       z.cells.forEach((k) => { const [a, b] = parse(k); if (b - 1 >= r1 || b <= r0) return; const x0 = GX(a - 1), y0 = GY(b - 1); c.fillRect(x0, y0, GX(a) - x0, GY(b) - y0); });
       if (selz) {   // the zone being changed: its whole outline in white
         c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath();
@@ -285,6 +286,16 @@ const RoomMap = (() => {
         if (k === 'size') { c.moveTo(hx - 4.5, hy - 4.5); c.lineTo(hx + 4.5, hy + 4.5); c.stroke(); c.beginPath(); c.moveTo(hx - 4.5, hy - 4.5); c.lineTo(hx - 4.5, hy - 0.5); c.moveTo(hx - 4.5, hy - 4.5); c.lineTo(hx - 0.5, hy - 4.5); c.moveTo(hx + 4.5, hy + 4.5); c.lineTo(hx + 4.5, hy + 0.5); c.moveTo(hx + 4.5, hy + 4.5); c.lineTo(hx + 0.5, hy + 4.5); c.stroke(); }
         c.lineCap = 'butt';
       });
+    }
+    // the marked room (Set up the room): a handle on the right, left and back edge — drag to move it
+    if (o.edges && m.sx != null) {
+      const E = o.edges, ex = (v) => X(m.sx + v / m.cell), ey = (v) => Y(v / m.cell);
+      const handle = (x, y, vert) => { c.save(); c.translate(x, y); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 6; rr(c, vert ? -5 : -16, vert ? -16 : -5, vert ? 10 : 32, vert ? 32 : 10, 5); c.fillStyle = '#fff'; c.fill(); c.shadowColor = 'transparent'; c.restore(); };
+      c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath();
+      const L0 = E.l != null ? ex(E.l) : 0, R1 = E.r != null ? ex(E.r) : W, B1 = E.b != null ? ey(E.b) : H;
+      if (E.r != null) { c.moveTo(R1, 0); c.lineTo(R1, B1); } if (E.l != null) { c.moveTo(L0, 0); c.lineTo(L0, B1); } if (E.b != null) { c.moveTo(L0, B1); c.lineTo(R1, B1); }
+      c.stroke();
+      if (E.r != null) handle(R1, B1 / 2, true); if (E.l != null) handle(L0, B1 / 2, true); if (E.b != null) handle((L0 + R1) / 2, B1, false);
     }
     // 11 · the scale: “1 m” — so a square has a size
     if (o.edit && !o.noScale) {

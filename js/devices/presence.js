@@ -26,12 +26,16 @@ Devices.presence = (() => {
       long: (d) => (!has(d, 'detectMode') ? '' : S(d, 'detectMode') === 'fall' ? 'For falls it goes on the ceiling, in the middle of the room — it looks straight down' : ''),
       summary: (d, v) => MOUNTS.find((m) => m[0] === v.at)[1], sheet: (d, v) => mountHTML(v, mountsFor(d)) + (has(d, 'areas') ? `<div class="list" style="margin-top:24px"><button class="cell" data-action="pr-guide"><span class="cell-main"><span class="cell-title" style="display:block">Set up the room again</span><span class="cell-sub" style="display:block">5 short steps after you move the sensor</span></span>${icon('chevron-right', 'chev')}</button></div>` : ''),
       bindSheet: (d, commit) => bindMount(d, commit) },
-    zones: { name: 'Zones and furniture', grp: 'Zones & areas', short: 'Draw where the sofa, bed or desk is — the sensor then says who is where',
+    zones: { name: 'Zones and furniture', grp: 'Zones & areas', hideWhen: (d) => fallMode(d), short: 'Draw where the sofa, bed or desk is — the sensor then says who is where',
       row: (d) => Kit.row('pr-zones', 'z', 'Zones and furniture', zonesOf(d).length ? `${zonesOf(d).length} zone${zonesOf(d).length > 1 ? 's' : ''}` : 'None yet') },
     areas: { name: 'Doors, walls and things that move', grp: 'Zones & areas', hidden: true, short: 'Zones that are not for people: a door, the other side of a wall, a fan' },
     ignore: { name: 'Parts not to watch', grp: 'Zones & areas', short: 'Strips of the room the radar should ignore — where a fan or a curtain moves', row: (d) => Kit.row('pr-ignore', 'i', 'Parts not to watch', S(d, 'ignore').some(Boolean) ? `${S(d, 'ignore').filter(Boolean).length} of 7 strips` : 'None'), def: Array(7).fill(false) },
     // the sensor never asks for it — it is the app's version of the FP2's “edges” step, so it lives only in Set up the room
     // (step 4), not as a setting (user 2026-12-09: “why is Room size here, did the device ask for it?”)
+    // Aqara's “Home Screen Layout”: Adaptive (the room only) / Full (all it covers, the rest marked “Not watched”).
+    // A step of Set up the room, so not a row of its own (user 2026-12-10)
+    homeView: { name: 'Map on the device page', grp: 'Device page', type: 'choice', hidden: true, def: 'adaptive', short: 'Only your room, or everything the sensor covers',
+      opts: [['adaptive', 'Only the room', 'Bigger and easier to read'], ['full', 'Everything it covers', 'Shows the parts that are not watched too']] },
     roomSize: { name: 'Room size', grp: 'Zones & areas', type: 'fields', hidden: true, def: { w: 6, d: 8 }, short: 'The map is your room — the sensor ignores what is outside it',
       summary: (d, v) => `${v.w} × ${v.d} m`,
       fields: [{ id: 'w', label: 'Width', unit: 'm', min: 2, max: 8, step: 0.5, hint: 'Along the wall with the sensor' }, { id: 'd', label: 'Depth', unit: 'm', min: 2, max: 10, step: 0.5, hint: 'From the sensor to the opposite wall' }] },
@@ -77,7 +81,7 @@ Devices.presence = (() => {
   const GROUPS = ['Device page', 'Zones & areas', 'Detection', 'Sensor', 'Notifications', 'Log'];
   const PRESETS = [
     { id: 'fp2', name: 'Aqara presence sensor FP2', model: 'PS-S02D', manufacturer: 'Aqara', people: 5, tpl: 'living',
-      feats: ['presence', 'people', 'motionState', 'zones', 'areas', 'roomSize', 'light', 'mount', 'detectMode', 'presSens', 'approach', 'fallSens', 'fallDelay', 'bedHeight', 'aiPerson', 'learn', 'clearAll', 'notify', 'fallAlert', 'indicatorNight', 'identify', 'history'] },
+      feats: ['presence', 'people', 'motionState', 'zones', 'areas', 'roomSize', 'light', 'mount', 'detectMode', 'presSens', 'approach', 'fallSens', 'fallDelay', 'bedHeight', 'aiPerson', 'flip', 'homeView', 'learn', 'clearAll', 'notify', 'fallAlert', 'indicatorNight', 'identify', 'history'] },
     { id: 'fp1e', name: 'Aqara presence sensor FP1E', model: 'FP1E', manufacturer: 'Aqara', feats: ['presence', 'motionState', 'distance', 'range', 'sensitivity', 'learn', 'notify', 'history', 'identify'] },
     { id: 'fp1', name: 'Aqara presence sensor FP1 (zones)', model: 'RTCZCGQ11LM', manufacturer: 'Aqara', feats: ['presence', 'zones', 'sensitivity', 'learn', 'notify', 'history'] },
     { id: 'zy', name: 'Tuya ceiling radar', model: 'ZY-M100', manufacturer: 'Tuya', feats: ['presence', 'distance', 'light', 'range', 'sensitivity', 'timing', 'learn', 'notify', 'history'] },
@@ -94,13 +98,23 @@ Devices.presence = (() => {
 
   /* ---------- The room model (metres from the sensor wall; zones are 0.5 m squares “col,row”) ---------- */
   const multi = (d) => has(d, 'people');
+  // falls: the sensor is on the ceiling and watches one person — no map, no zones (Aqara: the device page shows only the sensor)
+  const fallMode = (d) => has(d, 'detectMode') && S(d, 'detectMode') === 'fall';
+  // what the sensor covers from where it is (Aqara's installation guide): a wall 120° · 8 m wide × 10 m deep,
+  // a corner 90° · 7 × 7 m. x = where the sensor is along it (m). The room's edges are walked inside this.
+  const COVER = { wall: { w: 8, d: 10, x: 4 }, left: { w: 7, d: 7, x: 0 }, right: { w: 7, d: 7, x: 7 } };
+  const coverOf = (d) => COVER[has(d, 'mount') ? S(d, 'mount').at : 'wall'] || COVER.wall;
+  // the prototype's REAL room, from the sensor (m): l / r = the left / right walls (left negative), b = the back wall
+  const trueRoom = (d) => { const at = has(d, 'mount') ? S(d, 'mount').at : 'wall', c = COVER[at] || COVER.wall;
+    return (d.phys.room && d.phys.room[at]) || (at === 'left' ? { l: 0, r: 6, b: c.d } : at === 'right' ? { l: -6, r: 0, b: c.d } : { l: -3, r: 3, b: 8 }); };
   const canFall = (d) => has(d, 'detectMode') && S(d, 'detectMode') === 'fall' && room(d).mount === 'ceiling';
   function room(d) {
     // the map IS the room (user 2026-12-09: “what is the extra space around it for?”) — FP2: the size you give it
     const g = has(d, 'roomSize') ? [Math.round(S(d, 'roomSize').w / 0.5), Math.round(S(d, 'roomSize').d / 0.5)] : presetOf(d).grid || [12, 16];
-    return { cols: g[0], rows: g[1], cell: 0.5, mount: has(d, 'mount') ? S(d, 'mount').at : 'wall', zones: d.zones || [], stickers: d.stickers || [] };
+    const R0 = has(d, 'roomSize') ? S(d, 'roomSize') : null;
+    return { cols: g[0], rows: g[1], cell: 0.5, mount: has(d, 'mount') ? S(d, 'mount').at : 'wall', sx: R0 && R0.x != null ? R0.x / 0.5 : null, zones: d.zones || [], stickers: d.stickers || [] };
   }
-  const zonesOf = (d) => (d.zones || []).filter((z) => (z.kind || 'zone') === 'zone' && z.cells.length && !z.draft);
+  const zonesOf = (d) => (fallMode(d) ? [] : (d.zones || []).filter((z) => (z.kind || 'zone') === 'zone' && z.cells.length && !z.draft));
   const cellOf = (d, x, y) => { const m = room(d); return `${Math.min(m.cols, Math.max(1, Math.floor(x / m.cell) + 1))},${Math.min(m.rows, Math.max(1, Math.floor(y / m.cell) + 1))}`; };
   const zoneAt = (d, x, y, kind) => (d.zones || []).find((z) => (!kind || (z.kind || 'zone') === kind) && z.cells.includes(cellOf(d, x, y))) || null;
   function middleOf(d, z) {   // where a person stands for a zone: its middle (for an odd shape the square nearest the middle), in metres
@@ -157,6 +171,7 @@ Devices.presence = (() => {
     if (d.settings.detectMode === 'sleep') { d.settings.detectMode = 'zones'; d.setupDone = false; }
     if (d.settings.mount && d.settings.mount.at === 'bed') d.settings.mount.at = 'wall';
     if (d.settings.mount && !(d.settings.mount.h > 0)) d.settings.mount.h = d.settings.mount.at === 'ceiling' ? 2.8 : 1.8;
+    if (d.settings.roomSize && d.settings.roomSize.x == null) { const R0 = d.settings.roomSize, at = d.settings.mount ? d.settings.mount.at : 'wall'; R0.x = at === 'left' ? 0 : at === 'right' ? R0.w : R0.w / 2; }
     // data from before the map (2026-12-07): one person (phys.x/y in old units), zones on the 4 × 7 plan
     if (!d.mapV) {
       const m = room(d);
@@ -217,7 +232,7 @@ Devices.presence = (() => {
     if (!multi(d)) seen = seen.slice(0, 1);
     if (seen.length) {
       st.emptyAt = 0;
-      const z0 = zoneAt(d, seen[0].x, seen[0].y, 'zone');
+      const z0 = fallMode(d) ? null : zoneAt(d, seen[0].x, seen[0].y, 'zone');   // falls: no zones
       if (!st.occ) { st.occ = true; st.since = now; st.today.push([now, 0]); Kit.logEv(d, 'in', { z: z0 && z0.name }); ch = true;
         const door = zoneAt(d, seen[0].x, seen[0].y); if (has(d, 'notify') && S(d, 'notify').zone && door && (door.kind === 'door' || /door/i.test(door.name))) Kit.push(`${d.name}: someone at the door`, Kit.room(d), '', d); }
       const key = JSON.stringify(seen.map((p) => [p.id, +p.x.toFixed(2), +p.y.toFixed(2), p.move, p.fall]));
@@ -315,6 +330,14 @@ Devices.presence = (() => {
     d.phys.people.forEach((p) => { r = Math.max(r, Math.ceil(p.y / m.cell) + 1); });
     return Math.min(m.rows, Math.max(8, r + 1));
   }
+  // Everything it covers: the room inside the sensor's whole reach, the rest a “Not watched” edge (Aqara: Full View)
+  function fullModel(d) {
+    const m = room(d), c = coverOf(d), R0 = S(d, 'roomSize'), ox = Math.round((c.x - (R0.x != null ? R0.x : R0.w / 2)) / m.cell), cols = c.w / m.cell, rows = c.d / m.cell;
+    const shift = (k) => { const [a, b] = k.split(',').map(Number); return `${a + ox},${b}`; }, inside = (a, b) => a > ox && a <= ox + m.cols && b <= m.rows;
+    const out = []; for (let a = 1; a <= cols; a++) for (let b = 1; b <= rows; b++) if (!inside(a, b)) out.push(`${a},${b}`);
+    return { ox, m: Object.assign({}, m, { cols, rows, sx: c.x / m.cell, zones: (d.zones || []).map((z) => Object.assign({}, z, { cells: z.cells.map(shift) })).concat(out.length ? [{ name: 'Not watched', kind: 'edge', color: 'gray', cells: out }] : []), stickers: (d.stickers || []).map((s) => Object.assign({}, s, { x: s.x + ox })) }) };
+  }
+  const isFull = (d) => has(d, 'homeView') && has(d, 'roomSize') && (ANIM.get(d.id) || {}).full != null ? ANIM.get(d.id).full : has(d, 'homeView') && has(d, 'roomSize') && S(d, 'homeView') === 'full';
   function drawMap(cv, d, t, dt) {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, m = room(d), st = d.st, off = !d.online;
     const A = ANIM.get(d.id) || (ANIM.set(d.id, { people: new Map(), drawn: false, wave: t + 0.4, n: null }), ANIM.get(d.id));
@@ -338,8 +361,10 @@ Devices.presence = (() => {
     if (A.n != null && (n > A.n || zc > A.zc) && !(t - A.wave < 3.8)) A.wave = t;
     A.n = n; A.zc = zc;
     const wave = reduce || off ? null : (t - A.wave) / 3.8;
-    M().draw(cv, Object.assign({}, m, has(d, 'zones') ? {} : { zones: [], stickers: [] }), {
-      t: reduce ? 0 : t, r1: viewRows(d), occ, off, wave,
+    const F2 = isFull(d) ? fullModel(d) : null;
+    if (F2) people.forEach((p) => { p.x += F2.ox; });
+    M().draw(cv, F2 ? F2.m : Object.assign({}, m, has(d, 'zones') ? {} : { zones: [], stickers: [] }), {
+      t: reduce ? 0 : t, r1: F2 ? F2.m.rows : viewRows(d), occ, off, wave,
       people: has(d, 'zones') || has(d, 'people') ? people : [],
       distance: dist, glow: !has(d, 'zones') && !has(d, 'distance') && st.occ ? (leaving ? 0.4 : 1) : 0,
     });
@@ -353,7 +378,20 @@ Devices.presence = (() => {
     cvs.forEach((cv) => { const d = Store.device(cv.dataset.id); if (d) drawMap(cv, d, t, dt); });
     raf = requestAnimationFrame(frame);
   }
-  function afterRender() { if (!raf) raf = requestAnimationFrame(frame); }
+  // touch and hold the map: the room only ⇄ everything it covers (Aqara: “Touch and hold the map to open Full View”)
+  function afterRender() {
+    if (!raf) raf = requestAnimationFrame(frame);
+    document.querySelectorAll('.pr-map[data-action="pr-maptap"]').forEach((el) => {
+      if (el.dataset.hold) return; el.dataset.hold = '1'; let t0 = 0;
+      const stop = () => clearTimeout(t0);
+      el.addEventListener('pointerdown', () => { stop(); t0 = setTimeout(() => {
+        const d = Store.device(el.querySelector('canvas').dataset.id); if (!d || !has(d, 'homeView') || !has(d, 'roomSize')) return;
+        const A = ANIM.get(d.id) || (ANIM.set(d.id, { people: new Map(), drawn: false, wave: 0, n: null }), ANIM.get(d.id));
+        A.full = !isFull(d); el.dataset.held = '1'; UI.haptic('light');
+        UI.toast(A.full ? 'Everything the sensor covers' : 'Only your room'); }, 520); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => el.addEventListener(ev, stop));
+    });
+  }
 
   /* ---------- Device page ---------- */
   const zoneWord = (d, z) => { const c = (d.st.zs[z.n] || {}).c || 0; return !d.online ? '—' : c > 1 ? `${c} people` : c ? 'Someone' : 'Empty'; };
@@ -364,7 +402,8 @@ Devices.presence = (() => {
     if (has(d, 'battery') && d.battery <= 20) h += Kit.banner('ban-batt', 'warn', 'battery', `<b>Battery low · ${d.battery} %</b>`);
     if (has(d, 'mode') && S(d, 'mode') === 'off') h += Kit.banner('ban-mode', 'info', 'round-info', '<b>Radar is off</b> · Only movement is seen — a still person looks like an empty room');
     if (has(d, 'detectMode') && S(d, 'detectMode') === 'fall' && room(d).mount !== 'ceiling') h += Kit.banner('ban-fallmount', 'info', 'round-info', `<b>Falls are seen only from the ceiling</b> · ${has(d, 'areas') ? 'Set up the room again in Settings' : 'Change How it is mounted in Settings'}`);
-    h += `<div class="pad" data-key="scene"><div class="pr-map" role="img" aria-label="${esc(word(d) + (subText(d) ? ' · ' + subText(d) : ''))}" data-action="pr-maptap"><canvas data-keep data-id="${esc(d.id)}"></canvas></div></div>`;
+    if (fallMode(d)) h += `<div class="pad" data-key="scene"><div class="pr-hero" role="img" aria-label="${esc(word(d))}">${PresenceArt.sensorPhoto()}</div></div>`;   // Aqara: in fall mode there is no map
+    else h += `<div class="pad" data-key="scene"><div class="pr-map" role="img" aria-label="${esc(word(d) + (subText(d) ? ' · ' + subText(d) : ''))}" data-action="pr-maptap"><canvas data-keep data-id="${esc(d.id)}"></canvas></div></div>`;
     h += Kit.readout(word(d), tone(d), subText(d), has(d, 'relay') && st.relay ? 'Light on' : '');
     if (d.online && st.fall) h += `<div class="pad" data-key="fallok" style="margin-top:20px"><button class="btn btn-opposite btn-block" data-action="pr-fallok">They are OK</button></div>`;
     // everything under the readout is ONE grid of cards, 10 px apart like every device page (user 2026-12-09: “why are the gaps so big”):
@@ -374,6 +413,8 @@ Devices.presence = (() => {
     const group = (list) => list.forEach((html, i) => items.push(html.replace('%W%', list.length % 2 && i === list.length - 1 ? ' wide' : '')));
     group(Z.map((z) => `<button class="info-card pr-zcard%W%" data-key="z${z.n}" data-action="pr-zone" data-n="${z.n}"><span><i class="pr-zdot" style="background:${M().rgba(z.color || 'blue', 1)}"></i>${esc(z.name)}</span><b data-num>${esc(zoneWord(d, z))}</b></button>`));
     group([
+      fallMode(d) && ['fall', 'Falls', !d.online ? '—' : st.fall ? 'Someone fell' : 'Normal'],
+      fallMode(d) && ['pres', 'In the room', !d.online ? '—' : st.occ ? 'Someone' : 'Nobody'],
       has(d, 'light') && ['light', 'Light', st.lux < 30 ? 'Dark' : st.lux < 200 ? 'Dim' : 'Bright'],
       has(d, 'relay') && ['relay', 'Ceiling light', st.relay ? 'On' : 'Off'],
       has(d, 'climate') && ['t', 'Temperature', `${st.t.toFixed(1)} °C`, 'count'],
@@ -422,8 +463,9 @@ Devices.presence = (() => {
       'pr-zedit': ({ n }) => { UI.closeSheet(); openPlaces(d, 'device', `&z=${n}`); },
       'pr-fallok': () => { d.st.fall = null; d.phys.people.forEach((p) => { p.fall = false; }); Kit.logEv(d, 'fallok'); Store.save(); ctx.render(); },
       'pr-maptap': (a, el, e) => {   // tap a zone on the map = its day
-        if (!has(d, 'zones') || !e) return; const cv = el.querySelector('canvas'), r = cv.getBoundingClientRect(), m = room(d), px = r.width / m.cols;
-        const k = `${Math.floor((e.clientX - r.left) / px) + 1},${Math.floor((e.clientY - r.top) / px) + 1}`, z = zonesOf(d).find((q) => q.cells.includes(k));
+        if (!has(d, 'zones') || !e || el.dataset.held) { delete el.dataset.held; return; }
+        const F2 = isFull(d) ? fullModel(d) : null, cv = el.querySelector('canvas'), r = cv.getBoundingClientRect(), m = room(d), px = r.width / (F2 ? F2.m.cols : m.cols);
+        const k = `${Math.floor((e.clientX - r.left) / px) + 1 - (F2 ? F2.ox : 0)},${Math.floor((e.clientY - r.top) / px) + 1}`, z = zonesOf(d).find((q) => q.cells.includes(k));
         if (z) zoneSheet(d, z.n);
       },
     });
@@ -473,22 +515,8 @@ Devices.presence = (() => {
   const pickMount = (m, v) => { m.at = v; const [lo, hi] = heightOf(v); if (m.h < lo || m.h > hi) m.h = v === 'ceiling' ? 2.8 : 1.8; };
   // What to watch for (the FP2's detection modes): a picture each — the sensor, what it sees, the person
   const MODES = [['zones', 'Where people are', 'Who is in which zone · up to 5 people', 'On a wall'], ['fall', 'Falls', 'Tells you at once when someone falls · one person', 'On the ceiling']];
-  function modePic(k) {
-    const room = '<rect x=".5" y=".5" width="119" height="83" rx="10" class="pr-mp-room"/>';
-    const me = (x, y, r = 7, cls = 'pr-mp-me') => `<g class="${cls}" transform="translate(${x} ${y})"><circle r="${r}"/><circle class="pr-mp-head" cy="${(-r * 0.24).toFixed(1)}" r="${(r * 0.3).toFixed(1)}"/><path class="pr-mp-head" d="M${(-r * 0.56).toFixed(1)} ${(r * 0.62).toFixed(1)}a${(r * 0.56).toFixed(1)} ${(r * 0.44).toFixed(1)} 0 0 1 ${(r * 1.12).toFixed(1)} 0z"/></g>`;
-    if (k === 'zones') return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}
-      <path d="M60 7 L4 74 A80 80 0 0 0 116 74 Z" class="pr-mp-view"/>
-      <path d="M22 50 H62 a4 4 0 0 1 4 4 V68 H58 V58 H26 V68 H18 V54 a4 4 0 0 1 4 -4Z" class="pr-mp-sofa"/><rect x="27" y="58" width="30" height="9" rx="2" class="pr-mp-seat"/>
-      <rect x="82" y="44" width="20" height="18" rx="4" class="pr-mp-sofa"/>
-      <rect x="36" y="3.5" width="48" height="4" rx="2" class="pr-mp-tv"/><rect x="54" y="9" width="12" height="5" rx="2.5" class="pr-mp-dev"/>
-      ${me(42, 60)}${me(92, 53)}</svg>`;
-    if (k === 'fall') return `<svg viewBox="0 0 120 84" class="pr-mp" aria-hidden="true">${room}
-      <rect x="1" y="1" width="118" height="5" rx="2" class="pr-mp-wall"/><rect x="1" y="74" width="118" height="9" rx="2" class="pr-mp-wall"/>
-      <path d="M55 12 L26 74 H94 L65 12 Z" class="pr-mp-view"/><rect x="51" y="6" width="18" height="6" rx="3" class="pr-mp-dev"/>
-      <g class="pr-mp-fall"><circle cx="40" cy="67" r="5"/><rect x="45" y="63" width="30" height="8" rx="4"/><rect x="72" y="65" width="14" height="5" rx="2.5"/></g>
-      <g class="pr-mp-alert"><circle cx="90" cy="40" r="8"/><rect x="89" y="35" width="2" height="6" rx="1" class="pr-mp-head"/><circle cx="90" cy="44.2" r="1.2" class="pr-mp-head"/></g></svg>`;
-    return '';
-  }
+  // the pictures: js/presence-art.js (Aqara shows the sensor in its place; ours shows what each mode is for)
+  const modePic = (k) => `<span class="pr-mp pr-mp-art">${k === 'fall' ? PresenceArt.modeFall() : PresenceArt.modeZones()}</span>`;
   const modeHTML = (cur) => `<div class="pr-mounts pr-modes">${MODES.map(([k, l, s, where]) => `<button class="pr-mount" data-action="pr-mode" data-v="${k}" aria-pressed="${cur === k}">${modePic(k)}<span class="pr-mount-t">${esc(l)}</span><span class="pr-mount-s">${esc(s)}</span><span class="pr-mount-tag">${esc(where)}</span></button>`).join('')}</div>`;
   // another mode needs the sensor somewhere else (falls: ceiling) — like the FP2, switching starts the room set-up again
   function switchMode(d, v) {
@@ -539,6 +567,8 @@ Devices.presence = (() => {
         <div class="pp-seg pp-wrap">${Z.map((z) => `<button class="${zoneAt(d, p.x, p.y) === z ? 'on' : ''}" data-action="pp-go" data-p="${p.id}" data-n="${z.n}">${esc(z.name)}</button>`).join('')}</div>
         <div class="pp-seg">${MV.map(([k, l]) => `<button class="${p.move === k ? 'on' : ''}" data-action="pp-move" data-p="${p.id}" data-m="${k}">${l}</button>`).join('')}</div>
         <div class="pp-row">${Kit.ppBtn('pp-leave', '👋 Leaves')}${Kit.ppBtn('pp-fall', '🆘 Falls down', has(d, 'detectMode') && !p.fall)}</div>`.replace(/data-action="pp-(leave|fall)"/g, `data-action="pp-$1" data-p="${p.id}"`)).join('')}
+      <h3>How the sensor really hangs</h3>
+      <div class="pp-row">${Kit.ppBtn('pp-upside', d.phys.upside ? '🔃 Mounted the right way up' : '🔃 Mounted upside down', has(d, 'flip'))}${Kit.ppBtn('pp-tilt', d.phys.tilted ? '📐 Straighten it' : '📐 Hang it crooked', has(d, 'mount'))}</div>
       <h3>Around the sensor</h3>
       <div class="pp-row">${Kit.ppBtn('pp-robot', d.phys.robot ? '🤖 Robot vacuum stops' : '🤖 Robot vacuum runs', has(d, 'aiPerson'))}</div>
       <div class="pp-row">${Kit.ppBtn('pp-fan', d.phys.fan ? '🌀 Fan off' : '🌀 Fan on (fools the radar)')}${Kit.ppBtn('pp-dark', d.st.lux < 30 ? '☀️ Daylight' : '🌙 Evening (dark)', has(d, 'light'))}</div>
@@ -578,6 +608,8 @@ Devices.presence = (() => {
         if (!canFall(d)) return S(d, 'detectMode') !== 'fall' ? 'Turn on Falls in What to watch for to see falls' : 'Falls are seen only when the sensor is on the ceiling'; },
       'pp-fan': () => { d.phys.fan = !d.phys.fan; if (d.phys.fan && !d.st.learned) return 'A fan near the window: the radar may think someone is there — mark it as “Moves by itself” or Learn the empty room'; },
       'pp-robot': () => { d.phys.robot = !d.phys.robot; if (d.phys.robot && !S(d, 'aiPerson')) return 'The robot vacuum looks like a small person — turn on “Only people” in Settings'; },
+      'pp-upside': () => { d.phys.upside = !d.phys.upside; return d.phys.upside ? 'Now people move the other way on the map — Set up the room checks it (Left and right)' : ''; },
+      'pp-tilt': () => { d.phys.tilted = !d.phys.tilted; return d.phys.tilted ? 'Set up the room will say the sensor is not level' : ''; },
       'pp-dark': () => { d.st.lux = d.st.lux < 30 ? 320 : 12; },
       'pp-batt': () => { d.battery = d.battery <= 20 ? 100 : 12; },
       'pp-online': () => { d.online = !d.online; if (!d.online) Kit.logEv(d, 'offline'); else d.st.lastSeen = Date.now(); },
@@ -590,6 +622,6 @@ Devices.presence = (() => {
     historyValue: (d) => (has(d, 'history') ? word(d) : null),
     homeTiles, scnTiles, zoneSig, page, bindPage, live, afterRender, settings, bindSettings, about, tick, busy: (d) => d.st.occ || !!d.st.learnUntil,
     protoPanel, bindProto,
-    canFall, room, zonesOf, nextN, presetOf, mountHTML, modeHTML, bindMount, pickMount, stepHeight, mountsFor, learnFan, NAMES, KIND_NAME, multi, MODES,
+    canFall, fallMode, COVER, coverOf, trueRoom, fullModel, room, zonesOf, nextN, presetOf, mountHTML, modeHTML, bindMount, pickMount, stepHeight, mountsFor, learnFan, NAMES, KIND_NAME, multi, MODES,
   };
 })();
