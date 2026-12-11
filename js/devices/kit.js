@@ -14,7 +14,7 @@ const Kit = (() => {
   const startOfDay = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t.getTime(); };
   const when = (t) => (!t ? '—' : t >= startOfDay() ? UI.fmtTime(t) : t >= startOfDay() - 86400000 ? 'yesterday ' + UI.fmtTime(t) : new Date(t).toLocaleDateString('en', { day: 'numeric', month: 'short' }));
   const ago = (ms) => { const m = Math.floor(ms / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`; };
-  const dur = (s) => (s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${+(s / 3600).toFixed(s % 3600 ? 1 : 0)} h`);
+  const dur = (s) => (s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.round(s / 60)} min` : s < 48 * 3600 ? `${+(s / 3600).toFixed(s % 3600 ? 1 : 0)} h` : `${Math.round(s / 86400)} days`);
   const room = (d) => Store.roomName(d.roomId);
 
   /* ---------- Model ---------- */

@@ -168,6 +168,14 @@ Devices.presence = (() => {
   function applyDefaults(d) {
     Kit.applyDefaults(F, d);
     if (!Array.isArray(d.settings.ignore) || d.settings.ignore.length !== 7) d.settings.ignore = Array(7).fill(false);
+    // a demo opened again weeks later kept “sitting still · for 695.8 h” and an old “today” (user 2026-12-11, phone):
+    // older than 12 h → the stay starts 47 min ago and today's strip starts again
+    if (d.st) { const now = Date.now(), day0 = new Date(now).setHours(0, 0, 0, 0);
+      if (d.st.since && now - d.st.since > 12 * 3600000) { d.st.since = now - 47 * 60000; Object.values(d.st.zs || {}).forEach((z) => { if (now - z.since > 12 * 3600000) z.since = now - 47 * 60000; }); }
+      // the open stretch (still here) starts when this stay started, never before
+      const fix = (T, since) => (Array.isArray(T) ? T.filter(([a, b]) => (b || now) >= day0).map(([a, b]) => [b ? Math.max(a, day0) : Math.max(a, day0, since || 0), b]) : T);
+      d.st.today = fix(d.st.today, d.st.since); Object.values(d.st.zs || {}).forEach((z) => { z.today = fix(z.today, z.since); });
+      if (d.st.occ && !(d.st.today || []).some(([, b]) => !b)) (d.st.today = d.st.today || []).push([d.st.since, 0]); }
     // sleep mode was removed (2026-12-10): a sensor saved in it goes back to Where people are, on a wall
     if (d.settings.detectMode === 'sleep') { d.settings.detectMode = 'zones'; d.setupDone = false; }
     if (d.settings.mount && d.settings.mount.at === 'bed') d.settings.mount.at = 'wall';

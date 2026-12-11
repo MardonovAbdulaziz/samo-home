@@ -279,8 +279,22 @@ const RoomMap = (() => {
       c.fillStyle = rgba('blue', 0.28); c.fillRect(x0, y0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
       c.font = FONT(600, 11); c.fillStyle = '#fff'; c.textBaseline = 'top'; c.fillText(`${+(w / M).toFixed(1)} × ${+(h / M).toFixed(1)} m`, x0 + 6, y0 + 6); }
     // 7 · distance-only sensors: a soft band at the distance it reports; presence-only: the view glows
-    if (o.distance != null) { const R = o.distance * M; c.strokeStyle = rgba('blue', 0.4); c.lineWidth = Math.max(10, 0.5 * M); const v = VIEW[m.mount] || VIEW.wall;
-      c.beginPath(); c.arc(SX, SY, R, v[0] * Math.PI / 180, v[1] * Math.PI / 180); c.stroke(); }
+    // (user 2026-12-11: the hard blue stroke looked broken) — a soft glow that fades out on both sides of the distance,
+    // only inside what the sensor sees, and “About 2 m” on it straight ahead. No person icon: the sensor knows how far,
+    // not where on that line
+    if (o.distance != null) {
+      const R = o.distance * M, w = Math.max(14, 0.45 * M), v = VIEW[m.mount] || VIEW.wall, a0 = v[0] * Math.PI / 180, a1 = v[1] * Math.PI / 180;
+      c.save(); view(); c.clip();
+      const g = c.createRadialGradient(SX, SY, Math.max(0, R - w), SX, SY, R + w);
+      g.addColorStop(0, rgba('blue', 0)); g.addColorStop(0.5, rgba('blue', 0.2)); g.addColorStop(1, rgba('blue', 0));
+      c.fillStyle = g; c.beginPath(); c.arc(SX, SY, R + w, 0, TAU); c.arc(SX, SY, Math.max(0, R - w), 0, TAU, true); c.fill('evenodd');
+      c.strokeStyle = rgba('blue', 0.55); c.lineWidth = 1.5; c.beginPath(); c.arc(SX, SY, R, ceil ? 0 : a0, ceil ? TAU : a1); c.stroke();
+      c.restore();
+      const mid = ceil ? Math.PI / 2 : (a0 + a1) / 2, lx = SX + Math.cos(mid) * R, ly = SY + Math.sin(mid) * R;
+      const txt = `About ${+o.distance.toFixed(1)} m`; c.font = FONT(600, 12); const tw = c.measureText(txt).width;
+      c.fillStyle = rgba('blue', 1); rr(c, lx - tw / 2 - 10, ly - 12, tw + 20, 24, 12); c.fill();
+      c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(txt, lx - tw / 2, ly + 0.5);
+    }
     if (o.glow) { c.save(); view(); c.clip(); const g = c.createRadialGradient(SX, SY, 0, SX, SY, ceil ? 2 * M : 8 * M); g.addColorStop(0, rgba('blue', 0.3 * o.glow)); g.addColorStop(1, rgba('blue', 0.04 * o.glow)); c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore(); }
     // 8 · zone names, in plain text 8 px in from the zone's top-left corner (after the furniture so they stay readable)
     if (!o.noNames) (m.zones || []).forEach((z, zi) => {
