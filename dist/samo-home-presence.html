@@ -10125,7 +10125,8 @@ const RoomMap = (() => {
     c.setTransform(dpr, 0, 0, dpr, ox * dpr, 0);
     const t = o.t || 0, Y = (y) => (y - r0) * px, X = (x) => x * px, M = 1 / m.cell * px;   // M = px per metre
     const [sx, sy] = sensorAt(m), SX = X(sx), SY = Y(sy), ceil = m.mount === 'ceiling';
-    c.save(); rr(c, 0, 0, W, H, 16); c.clip();
+    const RR = ox > 0 ? 0 : 16;   // the room's corner radius: none when it sits inside the wider card
+    c.save(); rr(c, 0, 0, W, H, RR); c.clip();
     // 1 · no floor (Crosshair): the page's own background shows through; one position for everything on the grid, so a
     //     zone's corner lands exactly on the + under it (user 2026-12-10: “zones are drawn on the grid”)
     const snap = (v) => (Math.round(v * dpr) + 0.5) / dpr, GX = (i) => snap(X(i)), GY = (j) => snap(Y(j)), hair = 1 / dpr;
@@ -10170,7 +10171,7 @@ const RoomMap = (() => {
       if (selz) {   // the zone being changed: its whole outline in white
         // On the room's own edge the line moves 1 px in (else half of it is cut off), and in a rounded corner of the
         // room it follows the corner instead of being cut square (user 2026-12-11)
-        const RC = 16, hw = 1, segs = [];
+        const RC = RR, hw = 1, segs = [];
         z.cells.forEach((k) => { const [a, b] = parse(k), x0 = GX(a - 1), y0 = GY(b - 1), x1 = GX(a), y1 = GY(b);
           if (!set.has(cellKey(a, b - 1))) segs.push([x0, y0, x1, y0]);
           if (!set.has(cellKey(a, b + 1))) segs.push([x0, y1, x1, y1]);
@@ -10183,7 +10184,7 @@ const RoomMap = (() => {
         corners.forEach(([cx, cy, sx2, sy2]) => {   // both edges of the room's corner belong to the zone → round it
           const hz = segs.find((q) => q[1] === q[3] && near(q[1], cy) && (near(q[0], cx) || near(q[2], cx)));
           const vt = segs.find((q) => q[0] === q[2] && near(q[0], cx) && (near(q[1], cy) || near(q[3], cy)));
-          if (!hz || !vt) return;
+          if (!RC || !hz || !vt) return;   // a square room has no corner to round
           const cut = (q, isH) => { if (isH) { if (near(q[0], cx)) q[0] += sx2 * RC; else q[2] += sx2 * RC; } else { if (near(q[1], cy)) q[1] += sy2 * RC; else q[3] += sy2 * RC; } };
           cut(hz, true); cut(vt, false); arcs.push([cx + sx2 * RC, cy + sy2 * RC, sx2, sy2]);
         });
@@ -10286,8 +10287,9 @@ const RoomMap = (() => {
       if (E.r != null) handle(R1, B1 / 2, true); if (E.l != null) handle(L0, B1 / 2, true); if (E.b != null) handle((L0 + R1) / 2, B1, false);
     }
     c.restore();
-    c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = hair; rr(c, hair / 2, hair / 2, W - hair, H - hair, 16); c.stroke();   // the room's edge: a hairline wall
-    if (o.off) { c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, 0, 0, W, H, 16); c.fill(); }
+    c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = hair;   // the room's edge: a hairline wall (in the wider card only its left and right walls)
+    if (RR) { rr(c, hair / 2, hair / 2, W - hair, H - hair, RR); c.stroke(); } else { c.beginPath(); c.moveTo(hair / 2, 0); c.lineTo(hair / 2, H); c.moveTo(W - hair / 2, 0); c.lineTo(W - hair / 2, H); c.stroke(); }
+    if (o.off) { c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, 0, 0, W, H, RR); c.fill(); }
     return { px, r0, W, H, ox };
   }
 
