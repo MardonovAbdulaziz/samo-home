@@ -10087,7 +10087,7 @@ const RoomMap = (() => {
       if (!z.cells.length) return;
       const kind = z.kind || 'zone', col = ZK[kind] || z.color || 'blue', set = new Set(z.cells), on = !!(o.occ && o.occ[zi]), selz = o.sel && o.sel.zone === zi;
       c.globalAlpha = o.focus != null && o.focus !== zi ? 0.4 : 1;
-      c.fillStyle = kind === 'edge' ? 'rgba(118,118,128,.2)' : rgba(col, kind === 'zone' ? (on ? 0.16 : selz ? 0.2 : o.edit ? 0.1 : 0.05) : selz ? 0.14 : 0.06);
+      c.fillStyle = kind === 'edge' ? 'rgba(118,118,128,.09)' : rgba(col, kind === 'zone' ? (on ? 0.16 : selz ? 0.2 : o.edit ? 0.1 : 0.05) : selz ? 0.14 : 0.06);
       z.cells.forEach((k) => { const [a, b] = parse(k); if (b - 1 >= r1 || b <= r0) return; const x0 = GX(a - 1), y0 = GY(b - 1); c.fillRect(x0, y0, GX(a) - x0, GY(b) - y0); });
       if (selz) {   // the zone being changed: its whole outline in white
         c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath();
