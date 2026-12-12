@@ -55,9 +55,9 @@
 
   /* ---------- pages ---------- */
   const mapHTML = (cls = '') => `<div class="pad pr-edit ${cls}"><canvas id="prMap" data-keep></canvas></div>`;
-  // the zone page: the map in a window you can zoom (pinch, or + / −) and move (two fingers) — one finger still draws
-  const zoomMapHTML = () => `<div class="pad pr-edit"><div class="pr-zoomwrap"><div class="pr-zoomvp" data-keep><canvas id="prMap" data-keep></canvas></div>
-    <div class="pr-zoombtns"><button class="glass-btn pr-zbtn" data-action="pz-zoom" data-d="1" aria-label="Zoom in">${icon('plus')}</button><button class="glass-btn pr-zbtn" data-action="pz-zoom" data-d="-1" aria-label="Zoom out"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="5" y="11" width="14" height="2" rx="1" fill="currentColor"/></svg></button></div></div></div>`;
+  // the zone page: the map in a window you can zoom (pinch, or the trackpad) and move (two fingers) — one finger still
+  // draws. No + / − buttons (user 2026-12-12: they looked bad)
+  const zoomMapHTML = () => `<div class="pad pr-edit"><div class="pr-zoomwrap"><div class="pr-zoomvp" data-keep><canvas id="prMap" data-keep></canvas></div></div></div>`;
   let zoom = 1, baseH = 0;
   function setZoom(next, cx, cy) {
     const vp = document.querySelector('.pr-zoomvp'), cv = document.getElementById('prMap'); if (!vp || !cv) return;
@@ -448,7 +448,6 @@
     'pz-newkind': ({ v }) => { UI.closeSheet(); newZone(v); },
     'pz-kinds': () => UI.sheet({ title: 'What is it', render: () => `<div class="list">${Kit.radio('pz-kind', kindOf(zone()), kinds())}</div>` }),
     'pz-kind': ({ v }) => { UI.closeSheet(); const z = zone(); const was = kindOf(z); z.kind = v; if (z.name === KIND_NAME(was) || (v !== 'zone' && T.NAMES.includes(z.name) && v !== 'nofall')) z.name = v === 'door' ? 'Door' : v === 'zone' ? 'Zone' : KIND_NAME(v); save(); render(); },
-    'pz-zoom': ({ d: dir }) => setZoom(zoom + 0.5 * +dir),
     'pz-color': ({ c }) => { zone().color = c; save(); render(); },
     'pz-del': () => {
       const z = zone(); if (!z) return;

@@ -2492,10 +2492,6 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .pr-zoomwrap { position: relative; }
 .pr-zoomvp { position: relative; overflow: hidden; border-radius: 16px; }
 .pr-zoomvp canvas { width: 100%; }
-.pr-zoombtns { position: absolute; right: 0; top: calc(100% + 8px); display: flex; gap: 8px; }   /* beside the hint, under the map */
-.pr-edit:has(.pr-zoombtns) + .list-footer { padding-right: 116px; min-height: 44px; }
-.pr-zbtn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; }
-.pr-zbtn .icon { width: 20px; height: 20px; }
 
 /* Presence set-up in Light (inner pages only, 2026-12-12) */
 [data-theme="light"] .pr-side { background: rgba(255, 255, 255, .94); box-shadow: 0 1px 3px rgba(0, 16, 36, .12); }
@@ -2505,3 +2501,6 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 .toast { color: #fff; }
 /* Light: the bar that fades in when the page scrolls is a light material (it was the dark one — user 2026-12-12) */
 [data-theme="light"] .phone .toolbar.plain::before { background: rgba(255, 255, 255, .8); box-shadow: inset 0 -0.5px 0 rgba(0, 16, 36, .12); }
+/* Light: a text field is a grey card like the lists (white on the white page vanished — user 2026-12-12); its × is grey */
+[data-theme="light"] .field { background: var(--bg-elevation-1-alt); }
+[data-theme="light"] .field .field-clear { color: var(--label-tertiary); }
