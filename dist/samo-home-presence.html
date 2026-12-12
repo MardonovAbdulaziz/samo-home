@@ -652,9 +652,11 @@ button.cell:active, a.cell:active { background: var(--fill-quaternary); }
 .proto-panel .pp-row { display: flex; gap: 6px; }
 .proto-panel .pp-row .pp-btn { flex: 1; text-align: center; }
 .proto-panel a { color: var(--primary); }
+.home-ban { margin-top: 16px; } .home-ban .banner { cursor: pointer; }
 .proto-panel .pp-dev { margin-top: 10px; }
 .proto-panel .pp-dev-name { color: #e6e9ef; font-size: 12px; margin-bottom: 4px; }
 .proto-panel .pp-dev-name small { color: #7d8594; font-size: 11px; }
+.proto-panel .pp-seg.pp-wrap4 { flex-wrap: wrap; } .proto-panel .pp-seg.pp-wrap4 button { flex: 1 0 auto; padding: 5px 8px; }
 .proto-panel .pp-seg button:disabled { opacity: .4; cursor: default; }
 .proto-panel .pp-seg button { font-size: 12px; transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
 
@@ -3570,7 +3572,7 @@ Devices.hub = {
   homeTiles: (d) => [{ ch: 0, name: d.name, icon: 'dev-hub', on: false, status: d.online ? 'Online' : 'Offline', controllable: false, offline: !d.online }],
   page: (d) => {
     const n = Store.state.devices.filter((x) => x.type !== 'hub').length;
-    return `<div class="hero"><div class="hero-icon">${icon('dev-hub', 'icon', 'style="width:64px;height:64px"')}</div>
+    return `${d.online ? '' : `<div class="pad cw-gap" data-key="ban-off"><div class="banner danger">${icon('bolt-crossed')}<div><b>Offline</b> · Devices that work through the hub can’t be reached. Check its power and network cable.</div></div></div>`}<div class="hero"><div class="hero-icon">${icon('dev-hub', 'icon', 'style="width:64px;height:64px"')}</div>
       <h1>${UI.esc(d.name)}</h1><p>${d.online ? 'Online' : 'Offline'} · ${n} connected devices</p></div>
       <div class="list-header">Connection</div>
       <div class="list"><div class="cell"><div class="cell-main"><div class="cell-title">${UI.esc(d.protocol)}</div><div class="cell-sub">Connection method</div></div></div></div>`;
@@ -3614,13 +3616,38 @@ function openDeviceIconPicker(d, ctx) {
   UI.on({ 'dv-icon-pick': ({ n }) => { d.userIcon = n; Store.save(); UI.closeSheet(); ctx.render(); } });
 }
 
+/** Home prototype panel → “Sensor states”: show a sensor's tile in one of its states, so developers see every look.
+    Only the tile is drawn from a copy in that state — the real device, its page and its clock stay as they are.
+    [key, button label, put the copy in that state, (only when this is true for the device)] */
+const TILE_DEMOS = {
+  contact: [['closed', 'Closed', (c) => { c.st.open = false; c.st.tamper = false; }], ['open', 'Open', (c, n) => { c.st.open = true; c.st.at = n - 3 * 60e3; c.st.tamper = false; }], ['tamper', 'Cover off', (c) => { c.st.tamper = true; }]],
+  motion: [['idle', 'No motion', (c, n) => { c.st.occ = false; c.st.at = n - 12 * 60e3; c.st.since = n - 12 * 60e3; c.st.tamper = false; }], ['motion', 'Motion', (c, n) => { c.st.occ = true; c.st.at = n; c.st.tamper = false; }], ['tamper', 'Cover off', (c) => { c.st.tamper = true; }]],
+  presence: [['empty', 'Empty', (c) => { c.st.occ = false; c.st.fall = null; c.st.targets = []; }], ['someone', 'Someone', (c) => { c.st.occ = true; c.st.fall = null; c.st.zone = null; c.st.targets = (c.st.targets || []).slice(0, 1); }], ['fall', 'Fell', (c, n) => { c.st.occ = true; c.st.fall = { t: n }; }]],
+  leak: [['dry', 'Dry', (c) => { c.st.wet = false; c.st.tamper = false; c.st.testUntil = 0; }], ['leak', 'Leak', (c) => { c.st.wet = true; c.st.testUntil = 0; }], ['tamper', 'Moved', (c) => { c.st.wet = false; c.st.tamper = true; }]],
+  smoke: [['clear', 'Clear', (c) => { Object.assign(c.st, { state: 'clear', tamper: false, fault: '' }); }], ['pre', 'A little', (c) => { c.st.state = 'pre'; }], ['smoke', 'Smoke', (c) => { c.st.state = 'smoke'; }], ['fault', 'Dirty', (c) => { Object.assign(c.st, { state: 'clear', fault: 'dust' }); }], ['tamper', 'Taken down', (c) => { Object.assign(c.st, { state: 'clear', tamper: true }); }]],
+  gas: [['clear', 'Clear', (c) => { Object.assign(c.st, { state: 'clear', fault: false, eol: false, heatUntil: 0 }); }], ['pre', 'Early', (c) => { c.st.state = 'pre'; }], ['gas', 'Gas', (c) => { c.st.state = 'gas'; }], ['fault', 'Fault', (c) => { Object.assign(c.st, { state: 'clear', fault: true }); }], ['eol', 'Old', (c) => { Object.assign(c.st, { state: 'clear', eol: true }); }]],
+  climate: [['normal', 'Normal', (c) => { c.st.alarm = ''; }], ['alarm', 'Alarm', (c) => { c.st.alarm = 'high'; c.st.t = 31.6; }]],
+  air: [['good', 'Good', (c) => { c.v.co2 = 690; if ('pm' in c.v) c.v.pm = 6; if ('voc' in c.v) c.v.voc = 60; if ('hcho' in c.v) c.v.hcho = 0.01; }], ['poor', 'Poor', (c) => { c.v.co2 = 1600; }], ['bad', 'Unhealthy', (c) => { c.v.co2 = 2400; }]],
+  vibration: [['calm', 'Calm', (c) => { Object.assign(c.st, { shaking: false, alarmAt: 0, tamper: false, finishedAt: 0, ev: null }); }], ['shake', 'Shaken', (c, n) => { Object.assign(c.st, { alarmAt: n, ev: { kind: 'vibration', t: n } }); }, (d) => !Devices.vibration.appliance(d)], ['run', 'Running', (c, n) => { Object.assign(c.st, { shaking: true, runStart: n - 25 * 60e3, alarmAt: 0 }); }, (d) => Devices.vibration.appliance(d)], ['tamper', 'Cover off', (c) => { Object.assign(c.st, { alarmAt: 0, tamper: true }); }]],
+  lock: [['locked', 'Locked', (c) => { Object.assign(c.st, { bolt: 'locked', door: 'closed', forced: false, moveUntil: 0 }); }], ['unlocked', 'Unlocked', (c) => { Object.assign(c.st, { bolt: 'unlocked', door: 'closed', forced: false, moveUntil: 0 }); }], ['door', 'Door open', (c) => { Object.assign(c.st, { bolt: 'unlocked', door: 'open', forced: false, moveUntil: 0 }); }], ['jammed', 'Jammed', (c) => { Object.assign(c.st, { bolt: 'jammed', forced: false, moveUntil: 0 }); }], ['forced', 'Forced', (c) => { Object.assign(c.st, { forced: true, moveUntil: 0 }); }]],
+  valve: [['closed', 'Closed', (c) => { c.ch.forEach((x) => { x.open = false; }); Object.assign(c.st, { fault: false, leaking: false, dry: false }); }], ['open', 'Open', (c) => { c.ch.forEach((x, i) => { x.open = i === 0; }); Object.assign(c.st, { fault: false, leaking: false, dry: false }); }], ['leak', 'Leaking', (c) => { c.st.leaking = true; }], ['stuck', 'Stuck', (c) => { c.st.fault = true; }], ['dry', 'No water', (c) => { Object.assign(c.st, { fault: false, leaking: false, dry: true }); }]],
+  remote: [['ready', 'Ready', (c) => { c.st.alarmAt = 0; c.st.tamper = false; c.events = []; }], ['sos', 'SOS', (c, n) => { c.st.alarmAt = n; }], ['tamper', 'Cover off', (c) => { c.st.alarmAt = 0; c.st.tamper = true; }]],
+  meter: [['normal', 'Normal', (c) => { Object.assign(c.st, { grid: true, trip: null, relay: true }); }], ['trip', 'Above limit', (c, n) => { Object.assign(c.st, { grid: true, trip: 'power', tripAt: n }); }], ['nopower', 'No power', (c) => { c.st.grid = false; }]],
+};
+const tileDemos = (d) => (TILE_DEMOS[d.type] || []).filter((x) => !x[3] || x[3](d));
+function tileDemoOf(d) {
+  const k = typeof Store !== 'undefined' && Store.state && (Store.state.tileDemo || {})[d.id], s = k && tileDemos(d).find((x) => x[0] === k);
+  if (!s) return d;
+  const c = JSON.parse(JSON.stringify(d)); s[2](c, Date.now()); return c;
+}
+
 /** Battery on the Home tile, the same for every battery device (some types did it, some didn't):
-    low (≤ 20 %) and nothing more urgent to say → “Battery low” in orange; it stopped answering with an empty battery
-    → “Battery empty” (the offline tile, so it says why). Alarms, open doors and lit lamps keep their own words. */
+    low (≤ 20 %) and nothing more urgent to say → “Battery low” in orange. Alarms, open doors and lit lamps keep their
+    own words. A flat battery is just “Offline”: the device goes silent, the app can't tell why. */
 const onBattery = (d) => (d.features || []).includes('battery') && d.battery != null;
 function batteryTile(d, t) {
   if (!onBattery(d)) return t;
-  if (d.online === false) return d.battery <= 5 ? Object.assign({}, t, { status: 'Battery empty' }) : t;
+  if (d.online === false) return t;
   if (d.battery <= 20 && !t.tone && !t.alert && !t.on) return Object.assign({}, t, { status: 'Battery low', tone: 'warn' });
   return t;
 }
@@ -3634,7 +3661,7 @@ const DeviceAPI = (d) => {
   return {
     label: t.label,
     icon: (ch) => own() || (t.icon ? t.icon(d, ch) : 'info'),
-    homeTiles: () => { const ts = t.homeTiles ? t.homeTiles(d) : [], o = own(); return ts.map((x) => batteryTile(d, o ? Object.assign({}, x, { icon: o }) : x)); },
+    homeTiles: () => { const src = tileDemoOf(d), ts = t.homeTiles ? t.homeTiles(src) : [], o = own(); return ts.map((x) => batteryTile(src, o ? Object.assign({}, x, { icon: o }) : x)); },
     toggle: (ch) => t.toggle && t.toggle(d, ch),
     tileCmd: (ch, c) => t.tileCmd && t.tileCmd(d, ch, c),
     page: (ctx) => (t.page ? t.page(d, ctx) : ''),
@@ -11174,7 +11201,7 @@ Devices.presence = (() => {
     if (multi(d) && count(d) > 1) return { text: `${count(d)} people` };
     return { text: has(d, 'zones') && d.st.zone ? `Someone · ${d.st.zone}` : 'Someone here' };
   }
-  const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: 'dev-presence', on: false, status: s.text, tone: s.tone, controllable: false, offline: !d.online }]; };
+  const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: 'dev-presence', on: false, status: s.text, tone: s.tone, alert: d.online && !!d.st.fall, controllable: false, offline: !d.online }]; };   // a fall: the white alarm tile, red icon (like smoke / leak)
   // Scenarios: the room is channel 0; every people zone of a sensor that tracks people is its own channel (its number)
   const scnTiles = (d) => homeTiles(d).concat(has(d, 'zones') ? zonesOf(d).map((z) => ({ ch: z.n, name: `${z.name} zone`, icon: 'dev-presence', status: (d.st.zs[z.n] || {}).c ? 'Someone' : 'Empty', controllable: false, offline: !d.online })) : []);
   const zoneSig = (d, ch) => { const z = zonesOf(d).find((q) => q.n === ch); return { someone: d.online && !!(z && (d.st.zs[z.n] || {}).c) }; };
@@ -11694,7 +11721,7 @@ Devices.vibration = (() => {
     label: 'Vibration sensor', F, PRESETS, GROUPS, create, applyDefaults, defaultName: 'Vibration sensor',
     icon: (d) => (d && d.userIcon) || 'pulse-fill', describe: (p) => `${p.manufacturer} · vibration sensor`,
     historyValue: (d) => (has(d, 'history') ? word(d) : null),
-    homeTiles, page, bindPage, live, settings, bindSettings, about, tick, busy: (d) => d.st.shaking || recent(d) || !!d.st.alarmAt || d.phys.running,
+    homeTiles, page, bindPage, live, settings, bindSettings, about, tick, appliance, busy: (d) => d.st.shaking || recent(d) || !!d.st.alarmAt || d.phys.running,
     protoPanel, bindProto,
   };
 })();
@@ -13649,13 +13676,12 @@ if (typeof Store !== 'undefined') Scenarios.start();
   const hubs = () => S().devices.filter((d) => d.type === 'hub');
   const viaHub = (d) => d.type !== 'hub' && /zigbee/i.test(d.protocol || '');
   const hubDown = () => hubs().some((h) => h.online === false);
-  const health = (d) => (d.online === false ? (onBattery(d) && d.battery <= 5 ? 'empty' : 'off') : onBattery(d) && d.battery <= 20 ? 'low' : 'ok');
+  const health = (d) => (d.online === false ? 'off' : onBattery(d) && d.battery <= 20 ? 'low' : 'ok');
   function setHealth(d, v) {
     const was = d.online !== false;
     if (v === 'ok') { d.online = true; if (onBattery(d) && d.battery <= 20) d.battery = 86; }
     if (v === 'low') { d.online = true; d.battery = 12; }
-    if (v === 'empty') { d.online = false; d.battery = 0; }
-    if (v === 'off') { d.online = false; if (onBattery(d) && d.battery <= 5) d.battery = 64; }
+    if (v === 'off') d.online = false;
     if (d.st) { if (was && d.online === false) d.st.lastSeen = Date.now() - 2 * 3600e3; if (!was && d.online) d.st.lastSeen = Date.now(); }
     delete d.hubCut;
   }
@@ -13672,17 +13698,22 @@ if (typeof Store !== 'undefined') Scenarios.start();
     const row = (d) => {
       const cur = health(d), lock = down && viaHub(d);
       return `<div class="pp-dev" data-key="pp-${d.id}"><div class="pp-dev-name">${UI.esc(d.name)} <small>${UI.esc(Store.roomName(d.roomId))}${onBattery(d) ? ` · 🔋 ${d.battery} %` : ''}</small></div>
-        <div class="pp-seg pp-wrap4">${seg('pp-dev', 'ok', cur, 'OK', lock)}${onBattery(d) ? seg('pp-dev', 'low', cur, 'Low', lock) + seg('pp-dev', 'empty', cur, 'Empty', lock) : ''}${seg('pp-dev', 'off', cur, 'Offline', lock)}</div></div>`.replace(/data-action="pp-dev"/g, `data-action="pp-dev" data-id="${d.id}"`);
+        <div class="pp-seg pp-wrap4">${seg('pp-dev', 'ok', cur, 'OK', lock)}${onBattery(d) ? seg('pp-dev', 'low', cur, 'Battery low', lock) : ''}${seg('pp-dev', 'off', cur, 'Offline', lock)}</div></div>`.replace(/data-action="pp-dev"/g, `data-action="pp-dev" data-id="${d.id}"`);
     };
     return `<div class="pp-title">Home prototype</div>
       <p class="pp-note">Not part of the app. Change the hub and the devices to see how Home looks.</p>
       <h3>Hub · ${UI.esc((hubs()[0] || {}).name || 'none')}</h3>
       <div class="pp-seg">${seg('pp-hub', 'on', down ? 'off' : 'on', 'Online')}${seg('pp-hub', 'off', down ? 'off' : 'on', 'Offline')}</div>
       <p class="pp-note">${down ? `${cut} Zigbee device${cut === 1 ? '' : 's'} can’t be reached without it.` : 'Zigbee devices talk through the hub — they go offline with it.'}</p>
-      <h3>All devices</h3>
-      <div class="pp-row"><button class="pp-btn" data-action="pp-all" data-v="ok">✅ All fine</button><button class="pp-btn" data-action="pp-all" data-v="low">🔋 Low battery</button></div>
-      <div class="pp-row"><button class="pp-btn" data-action="pp-all" data-v="empty">🪫 No battery</button><button class="pp-btn" data-action="pp-all" data-v="off">📴 All offline</button></div>
-      <h3>One device</h3>${down ? '<p class="pp-note">The hub is offline — bring it back to change one device.</p>' : ''}
+      <h3>Sensor states</h3>
+      <p class="pp-note">How each sensor's tile looks in every state. Only the tile changes; “Live” gives it back.</p>
+      ${S().devices.filter((d) => TILE_DEMOS[d.type]).map((d) => { const cur = (S().tileDemo || {})[d.id] || 'live';
+        return `<div class="pp-dev" data-key="ps-${d.id}"><div class="pp-dev-name">${UI.esc(d.name)} <small>${UI.esc(DeviceAPI(d).label || d.type)}</small></div>
+          <div class="pp-seg pp-wrap4">${[['live', 'Live']].concat(tileDemos(d).map((x) => [x[0], x[1]])).map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" data-action="pp-demo" data-id="${d.id}" data-v="${v}">${l}</button>`).join('')}</div></div>`; }).join('')}
+      <h3>Device health</h3>
+      <div class="pp-row"><button class="pp-btn" data-action="pp-all" data-v="ok">✅ All fine</button><button class="pp-btn" data-action="pp-all" data-v="low">🔋 Battery low</button><button class="pp-btn" data-action="pp-all" data-v="off">📴 Offline</button></div>
+      <p class="pp-note">A flat battery looks like any other offline device: it just goes silent.</p>
+      ${down ? '<p class="pp-note">The hub is offline — bring it back to change one device.</p>' : ''}
       ${S().devices.filter((d) => d.type !== 'hub').map(row).join('')}
       <h3>Data</h3><button class="pp-btn" data-action="pp-reset">Reset all prototype data</button>`;
   }
@@ -13704,6 +13735,12 @@ if (typeof Store !== 'undefined') Scenarios.start();
         ${topRow().map((k) => chipOf(k, n)).join('')}
         <button class="quick-chip row-edit" data-action="row-edit" aria-label="Edit the top row">${icon('pen')}<span><b>Edit</b></span></button>
       </div>`;
+    // the hub is offline: say it once, above everything — the tiles below only say “Offline” (tap → the hub)
+    const hubOff = hubs().find((x) => x.online === false);
+    if (hubOff) {
+      const n = st.devices.filter((x) => viaHub(x) && x.online === false).length;
+      h += `<div class="pad home-ban" data-key="ban-hub"><div class="banner danger" role="button" tabindex="0" data-action="open" data-id="${hubOff.id}" data-ch="0">${icon('bolt-crossed')}<div><b>${UI.esc(hubOff.name)} is offline</b> · ${n ? `${n} device${n === 1 ? '' : 's'} can’t be reached. ` : ''}Check its power and cable.</div></div></div>`;
+    }
     // scenes with "Show on Home Screen": their own untitled group above the rooms
     const homeScenes = scenesOK() ? Scenarios.list().filter((x) => x.manual && !x.sys && Scenarios.homeOf(x) && x.do.length) : [];
     if (homeScenes.length) h += `<div class="tile-grid scn-home-grid" data-key="home-scenes">${homeScenes.map(Scenarios.tileHTML).join('')}</div>`;
@@ -13805,6 +13842,7 @@ if (typeof Store !== 'undefined') Scenarios.start();
     soon: () => UI.toast('Coming soon'),
     // the prototype panel
     'pp-hub': ({ v }) => { setHub(v === 'on'); Store.save(); render(); },
+    'pp-demo': ({ id, v }) => { const m = S().tileDemo || (S().tileDemo = {}); if (v === 'live') delete m[id]; else m[id] = v; Store.save(); render(); },
     'pp-dev': ({ id, v }) => { const d = Store.device(id); if (!d) return; setHealth(d, v); Store.save(); render(); },
     'pp-all': ({ v }) => {
       if (v === 'ok' && hubDown()) setHub(true);

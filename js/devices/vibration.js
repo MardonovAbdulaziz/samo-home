@@ -195,7 +195,7 @@ Devices.vibration = (() => {
     label: 'Vibration sensor', F, PRESETS, GROUPS, create, applyDefaults, defaultName: 'Vibration sensor',
     icon: (d) => (d && d.userIcon) || 'pulse-fill', describe: (p) => `${p.manufacturer} · vibration sensor`,
     historyValue: (d) => (has(d, 'history') ? word(d) : null),
-    homeTiles, page, bindPage, live, settings, bindSettings, about, tick, busy: (d) => d.st.shaking || recent(d) || !!d.st.alarmAt || d.phys.running,
+    homeTiles, page, bindPage, live, settings, bindSettings, about, tick, appliance, busy: (d) => d.st.shaking || recent(d) || !!d.st.alarmAt || d.phys.running,
     protoPanel, bindProto,
   };
 })();

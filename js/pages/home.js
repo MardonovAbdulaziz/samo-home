@@ -138,13 +138,12 @@
   const hubs = () => S().devices.filter((d) => d.type === 'hub');
   const viaHub = (d) => d.type !== 'hub' && /zigbee/i.test(d.protocol || '');
   const hubDown = () => hubs().some((h) => h.online === false);
-  const health = (d) => (d.online === false ? (onBattery(d) && d.battery <= 5 ? 'empty' : 'off') : onBattery(d) && d.battery <= 20 ? 'low' : 'ok');
+  const health = (d) => (d.online === false ? 'off' : onBattery(d) && d.battery <= 20 ? 'low' : 'ok');
   function setHealth(d, v) {
     const was = d.online !== false;
     if (v === 'ok') { d.online = true; if (onBattery(d) && d.battery <= 20) d.battery = 86; }
     if (v === 'low') { d.online = true; d.battery = 12; }
-    if (v === 'empty') { d.online = false; d.battery = 0; }
-    if (v === 'off') { d.online = false; if (onBattery(d) && d.battery <= 5) d.battery = 64; }
+    if (v === 'off') d.online = false;
     if (d.st) { if (was && d.online === false) d.st.lastSeen = Date.now() - 2 * 3600e3; if (!was && d.online) d.st.lastSeen = Date.now(); }
     delete d.hubCut;
   }
@@ -161,17 +160,22 @@
     const row = (d) => {
       const cur = health(d), lock = down && viaHub(d);
       return `<div class="pp-dev" data-key="pp-${d.id}"><div class="pp-dev-name">${UI.esc(d.name)} <small>${UI.esc(Store.roomName(d.roomId))}${onBattery(d) ? ` · 🔋 ${d.battery} %` : ''}</small></div>
-        <div class="pp-seg pp-wrap4">${seg('pp-dev', 'ok', cur, 'OK', lock)}${onBattery(d) ? seg('pp-dev', 'low', cur, 'Low', lock) + seg('pp-dev', 'empty', cur, 'Empty', lock) : ''}${seg('pp-dev', 'off', cur, 'Offline', lock)}</div></div>`.replace(/data-action="pp-dev"/g, `data-action="pp-dev" data-id="${d.id}"`);
+        <div class="pp-seg pp-wrap4">${seg('pp-dev', 'ok', cur, 'OK', lock)}${onBattery(d) ? seg('pp-dev', 'low', cur, 'Battery low', lock) : ''}${seg('pp-dev', 'off', cur, 'Offline', lock)}</div></div>`.replace(/data-action="pp-dev"/g, `data-action="pp-dev" data-id="${d.id}"`);
     };
     return `<div class="pp-title">Home prototype</div>
       <p class="pp-note">Not part of the app. Change the hub and the devices to see how Home looks.</p>
       <h3>Hub · ${UI.esc((hubs()[0] || {}).name || 'none')}</h3>
       <div class="pp-seg">${seg('pp-hub', 'on', down ? 'off' : 'on', 'Online')}${seg('pp-hub', 'off', down ? 'off' : 'on', 'Offline')}</div>
       <p class="pp-note">${down ? `${cut} Zigbee device${cut === 1 ? '' : 's'} can’t be reached without it.` : 'Zigbee devices talk through the hub — they go offline with it.'}</p>
-      <h3>All devices</h3>
-      <div class="pp-row"><button class="pp-btn" data-action="pp-all" data-v="ok">✅ All fine</button><button class="pp-btn" data-action="pp-all" data-v="low">🔋 Low battery</button></div>
-      <div class="pp-row"><button class="pp-btn" data-action="pp-all" data-v="empty">🪫 No battery</button><button class="pp-btn" data-action="pp-all" data-v="off">📴 All offline</button></div>
-      <h3>One device</h3>${down ? '<p class="pp-note">The hub is offline — bring it back to change one device.</p>' : ''}
+      <h3>Sensor states</h3>
+      <p class="pp-note">How each sensor's tile looks in every state. Only the tile changes; “Live” gives it back.</p>
+      ${S().devices.filter((d) => TILE_DEMOS[d.type]).map((d) => { const cur = (S().tileDemo || {})[d.id] || 'live';
+        return `<div class="pp-dev" data-key="ps-${d.id}"><div class="pp-dev-name">${UI.esc(d.name)} <small>${UI.esc(DeviceAPI(d).label || d.type)}</small></div>
+          <div class="pp-seg pp-wrap4">${[['live', 'Live']].concat(tileDemos(d).map((x) => [x[0], x[1]])).map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" data-action="pp-demo" data-id="${d.id}" data-v="${v}">${l}</button>`).join('')}</div></div>`; }).join('')}
+      <h3>Device health</h3>
+      <div class="pp-row"><button class="pp-btn" data-action="pp-all" data-v="ok">✅ All fine</button><button class="pp-btn" data-action="pp-all" data-v="low">🔋 Battery low</button><button class="pp-btn" data-action="pp-all" data-v="off">📴 Offline</button></div>
+      <p class="pp-note">A flat battery looks like any other offline device: it just goes silent.</p>
+      ${down ? '<p class="pp-note">The hub is offline — bring it back to change one device.</p>' : ''}
       ${S().devices.filter((d) => d.type !== 'hub').map(row).join('')}
       <h3>Data</h3><button class="pp-btn" data-action="pp-reset">Reset all prototype data</button>`;
   }
@@ -193,6 +197,12 @@
         ${topRow().map((k) => chipOf(k, n)).join('')}
         <button class="quick-chip row-edit" data-action="row-edit" aria-label="Edit the top row">${icon('pen')}<span><b>Edit</b></span></button>
       </div>`;
+    // the hub is offline: say it once, above everything — the tiles below only say “Offline” (tap → the hub)
+    const hubOff = hubs().find((x) => x.online === false);
+    if (hubOff) {
+      const n = st.devices.filter((x) => viaHub(x) && x.online === false).length;
+      h += `<div class="pad home-ban" data-key="ban-hub"><div class="banner danger" role="button" tabindex="0" data-action="open" data-id="${hubOff.id}" data-ch="0">${icon('bolt-crossed')}<div><b>${UI.esc(hubOff.name)} is offline</b> · ${n ? `${n} device${n === 1 ? '' : 's'} can’t be reached. ` : ''}Check its power and cable.</div></div></div>`;
+    }
     // scenes with "Show on Home Screen": their own untitled group above the rooms
     const homeScenes = scenesOK() ? Scenarios.list().filter((x) => x.manual && !x.sys && Scenarios.homeOf(x) && x.do.length) : [];
     if (homeScenes.length) h += `<div class="tile-grid scn-home-grid" data-key="home-scenes">${homeScenes.map(Scenarios.tileHTML).join('')}</div>`;
@@ -294,6 +304,7 @@
     soon: () => UI.toast('Coming soon'),
     // the prototype panel
     'pp-hub': ({ v }) => { setHub(v === 'on'); Store.save(); render(); },
+    'pp-demo': ({ id, v }) => { const m = S().tileDemo || (S().tileDemo = {}); if (v === 'live') delete m[id]; else m[id] = v; Store.save(); render(); },
     'pp-dev': ({ id, v }) => { const d = Store.device(id); if (!d) return; setHealth(d, v); Store.save(); render(); },
     'pp-all': ({ v }) => {
       if (v === 'ok' && hubDown()) setHub(true);

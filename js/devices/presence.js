@@ -323,7 +323,7 @@ Devices.presence = (() => {
     if (multi(d) && count(d) > 1) return { text: `${count(d)} people` };
     return { text: has(d, 'zones') && d.st.zone ? `Someone · ${d.st.zone}` : 'Someone here' };
   }
-  const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: 'dev-presence', on: false, status: s.text, tone: s.tone, controllable: false, offline: !d.online }]; };
+  const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: 'dev-presence', on: false, status: s.text, tone: s.tone, alert: d.online && !!d.st.fall, controllable: false, offline: !d.online }]; };   // a fall: the white alarm tile, red icon (like smoke / leak)
   // Scenarios: the room is channel 0; every people zone of a sensor that tracks people is its own channel (its number)
   const scnTiles = (d) => homeTiles(d).concat(has(d, 'zones') ? zonesOf(d).map((z) => ({ ch: z.n, name: `${z.name} zone`, icon: 'dev-presence', status: (d.st.zs[z.n] || {}).c ? 'Someone' : 'Empty', controllable: false, offline: !d.online })) : []);
   const zoneSig = (d, ch) => { const z = zonesOf(d).find((q) => q.n === ch); return { someone: d.online && !!(z && (d.st.zs[z.n] || {}).c) }; };

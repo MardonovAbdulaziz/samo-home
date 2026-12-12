@@ -27,7 +27,7 @@ Devices.hub = {
   homeTiles: (d) => [{ ch: 0, name: d.name, icon: 'dev-hub', on: false, status: d.online ? 'Online' : 'Offline', controllable: false, offline: !d.online }],
   page: (d) => {
     const n = Store.state.devices.filter((x) => x.type !== 'hub').length;
-    return `<div class="hero"><div class="hero-icon">${icon('dev-hub', 'icon', 'style="width:64px;height:64px"')}</div>
+    return `${d.online ? '' : `<div class="pad cw-gap" data-key="ban-off"><div class="banner danger">${icon('bolt-crossed')}<div><b>Offline</b> · Devices that work through the hub can’t be reached. Check its power and network cable.</div></div></div>`}<div class="hero"><div class="hero-icon">${icon('dev-hub', 'icon', 'style="width:64px;height:64px"')}</div>
       <h1>${UI.esc(d.name)}</h1><p>${d.online ? 'Online' : 'Offline'} · ${n} connected devices</p></div>
       <div class="list-header">Connection</div>
       <div class="list"><div class="cell"><div class="cell-main"><div class="cell-title">${UI.esc(d.protocol)}</div><div class="cell-sub">Connection method</div></div></div></div>`;
@@ -71,13 +71,38 @@ function openDeviceIconPicker(d, ctx) {
   UI.on({ 'dv-icon-pick': ({ n }) => { d.userIcon = n; Store.save(); UI.closeSheet(); ctx.render(); } });
 }
 
+/** Home prototype panel → “Sensor states”: show a sensor's tile in one of its states, so developers see every look.
+    Only the tile is drawn from a copy in that state — the real device, its page and its clock stay as they are.
+    [key, button label, put the copy in that state, (only when this is true for the device)] */
+const TILE_DEMOS = {
+  contact: [['closed', 'Closed', (c) => { c.st.open = false; c.st.tamper = false; }], ['open', 'Open', (c, n) => { c.st.open = true; c.st.at = n - 3 * 60e3; c.st.tamper = false; }], ['tamper', 'Cover off', (c) => { c.st.tamper = true; }]],
+  motion: [['idle', 'No motion', (c, n) => { c.st.occ = false; c.st.at = n - 12 * 60e3; c.st.since = n - 12 * 60e3; c.st.tamper = false; }], ['motion', 'Motion', (c, n) => { c.st.occ = true; c.st.at = n; c.st.tamper = false; }], ['tamper', 'Cover off', (c) => { c.st.tamper = true; }]],
+  presence: [['empty', 'Empty', (c) => { c.st.occ = false; c.st.fall = null; c.st.targets = []; }], ['someone', 'Someone', (c) => { c.st.occ = true; c.st.fall = null; c.st.zone = null; c.st.targets = (c.st.targets || []).slice(0, 1); }], ['fall', 'Fell', (c, n) => { c.st.occ = true; c.st.fall = { t: n }; }]],
+  leak: [['dry', 'Dry', (c) => { c.st.wet = false; c.st.tamper = false; c.st.testUntil = 0; }], ['leak', 'Leak', (c) => { c.st.wet = true; c.st.testUntil = 0; }], ['tamper', 'Moved', (c) => { c.st.wet = false; c.st.tamper = true; }]],
+  smoke: [['clear', 'Clear', (c) => { Object.assign(c.st, { state: 'clear', tamper: false, fault: '' }); }], ['pre', 'A little', (c) => { c.st.state = 'pre'; }], ['smoke', 'Smoke', (c) => { c.st.state = 'smoke'; }], ['fault', 'Dirty', (c) => { Object.assign(c.st, { state: 'clear', fault: 'dust' }); }], ['tamper', 'Taken down', (c) => { Object.assign(c.st, { state: 'clear', tamper: true }); }]],
+  gas: [['clear', 'Clear', (c) => { Object.assign(c.st, { state: 'clear', fault: false, eol: false, heatUntil: 0 }); }], ['pre', 'Early', (c) => { c.st.state = 'pre'; }], ['gas', 'Gas', (c) => { c.st.state = 'gas'; }], ['fault', 'Fault', (c) => { Object.assign(c.st, { state: 'clear', fault: true }); }], ['eol', 'Old', (c) => { Object.assign(c.st, { state: 'clear', eol: true }); }]],
+  climate: [['normal', 'Normal', (c) => { c.st.alarm = ''; }], ['alarm', 'Alarm', (c) => { c.st.alarm = 'high'; c.st.t = 31.6; }]],
+  air: [['good', 'Good', (c) => { c.v.co2 = 690; if ('pm' in c.v) c.v.pm = 6; if ('voc' in c.v) c.v.voc = 60; if ('hcho' in c.v) c.v.hcho = 0.01; }], ['poor', 'Poor', (c) => { c.v.co2 = 1600; }], ['bad', 'Unhealthy', (c) => { c.v.co2 = 2400; }]],
+  vibration: [['calm', 'Calm', (c) => { Object.assign(c.st, { shaking: false, alarmAt: 0, tamper: false, finishedAt: 0, ev: null }); }], ['shake', 'Shaken', (c, n) => { Object.assign(c.st, { alarmAt: n, ev: { kind: 'vibration', t: n } }); }, (d) => !Devices.vibration.appliance(d)], ['run', 'Running', (c, n) => { Object.assign(c.st, { shaking: true, runStart: n - 25 * 60e3, alarmAt: 0 }); }, (d) => Devices.vibration.appliance(d)], ['tamper', 'Cover off', (c) => { Object.assign(c.st, { alarmAt: 0, tamper: true }); }]],
+  lock: [['locked', 'Locked', (c) => { Object.assign(c.st, { bolt: 'locked', door: 'closed', forced: false, moveUntil: 0 }); }], ['unlocked', 'Unlocked', (c) => { Object.assign(c.st, { bolt: 'unlocked', door: 'closed', forced: false, moveUntil: 0 }); }], ['door', 'Door open', (c) => { Object.assign(c.st, { bolt: 'unlocked', door: 'open', forced: false, moveUntil: 0 }); }], ['jammed', 'Jammed', (c) => { Object.assign(c.st, { bolt: 'jammed', forced: false, moveUntil: 0 }); }], ['forced', 'Forced', (c) => { Object.assign(c.st, { forced: true, moveUntil: 0 }); }]],
+  valve: [['closed', 'Closed', (c) => { c.ch.forEach((x) => { x.open = false; }); Object.assign(c.st, { fault: false, leaking: false, dry: false }); }], ['open', 'Open', (c) => { c.ch.forEach((x, i) => { x.open = i === 0; }); Object.assign(c.st, { fault: false, leaking: false, dry: false }); }], ['leak', 'Leaking', (c) => { c.st.leaking = true; }], ['stuck', 'Stuck', (c) => { c.st.fault = true; }], ['dry', 'No water', (c) => { Object.assign(c.st, { fault: false, leaking: false, dry: true }); }]],
+  remote: [['ready', 'Ready', (c) => { c.st.alarmAt = 0; c.st.tamper = false; c.events = []; }], ['sos', 'SOS', (c, n) => { c.st.alarmAt = n; }], ['tamper', 'Cover off', (c) => { c.st.alarmAt = 0; c.st.tamper = true; }]],
+  meter: [['normal', 'Normal', (c) => { Object.assign(c.st, { grid: true, trip: null, relay: true }); }], ['trip', 'Above limit', (c, n) => { Object.assign(c.st, { grid: true, trip: 'power', tripAt: n }); }], ['nopower', 'No power', (c) => { c.st.grid = false; }]],
+};
+const tileDemos = (d) => (TILE_DEMOS[d.type] || []).filter((x) => !x[3] || x[3](d));
+function tileDemoOf(d) {
+  const k = typeof Store !== 'undefined' && Store.state && (Store.state.tileDemo || {})[d.id], s = k && tileDemos(d).find((x) => x[0] === k);
+  if (!s) return d;
+  const c = JSON.parse(JSON.stringify(d)); s[2](c, Date.now()); return c;
+}
+
 /** Battery on the Home tile, the same for every battery device (some types did it, some didn't):
-    low (≤ 20 %) and nothing more urgent to say → “Battery low” in orange; it stopped answering with an empty battery
-    → “Battery empty” (the offline tile, so it says why). Alarms, open doors and lit lamps keep their own words. */
+    low (≤ 20 %) and nothing more urgent to say → “Battery low” in orange. Alarms, open doors and lit lamps keep their
+    own words. A flat battery is just “Offline”: the device goes silent, the app can't tell why. */
 const onBattery = (d) => (d.features || []).includes('battery') && d.battery != null;
 function batteryTile(d, t) {
   if (!onBattery(d)) return t;
-  if (d.online === false) return d.battery <= 5 ? Object.assign({}, t, { status: 'Battery empty' }) : t;
+  if (d.online === false) return t;
   if (d.battery <= 20 && !t.tone && !t.alert && !t.on) return Object.assign({}, t, { status: 'Battery low', tone: 'warn' });
   return t;
 }
@@ -91,7 +116,7 @@ const DeviceAPI = (d) => {
   return {
     label: t.label,
     icon: (ch) => own() || (t.icon ? t.icon(d, ch) : 'info'),
-    homeTiles: () => { const ts = t.homeTiles ? t.homeTiles(d) : [], o = own(); return ts.map((x) => batteryTile(d, o ? Object.assign({}, x, { icon: o }) : x)); },
+    homeTiles: () => { const src = tileDemoOf(d), ts = t.homeTiles ? t.homeTiles(src) : [], o = own(); return ts.map((x) => batteryTile(src, o ? Object.assign({}, x, { icon: o }) : x)); },
     toggle: (ch) => t.toggle && t.toggle(d, ch),
     tileCmd: (ch, c) => t.tileCmd && t.tileCmd(d, ch, c),
     page: (ctx) => (t.page ? t.page(d, ctx) : ''),

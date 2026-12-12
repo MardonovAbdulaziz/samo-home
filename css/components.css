@@ -476,9 +476,11 @@ button.cell:active, a.cell:active { background: var(--fill-quaternary); }
 .proto-panel .pp-row { display: flex; gap: 6px; }
 .proto-panel .pp-row .pp-btn { flex: 1; text-align: center; }
 .proto-panel a { color: var(--primary); }
+.home-ban { margin-top: 16px; } .home-ban .banner { cursor: pointer; }
 .proto-panel .pp-dev { margin-top: 10px; }
 .proto-panel .pp-dev-name { color: #e6e9ef; font-size: 12px; margin-bottom: 4px; }
 .proto-panel .pp-dev-name small { color: #7d8594; font-size: 11px; }
+.proto-panel .pp-seg.pp-wrap4 { flex-wrap: wrap; } .proto-panel .pp-seg.pp-wrap4 button { flex: 1 0 auto; padding: 5px 8px; }
 .proto-panel .pp-seg button:disabled { opacity: .4; cursor: default; }
 .proto-panel .pp-seg button { font-size: 12px; transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
 
