@@ -416,9 +416,9 @@ Devices.presence = (() => {
     if (has(d, 'detectMode') && S(d, 'detectMode') === 'fall' && room(d).mount !== 'ceiling') h += Kit.banner('ban-fallmount', 'info', 'round-info', `<b>Falls are seen only from the ceiling</b> · ${has(d, 'areas') ? 'Set up the room again in Settings' : 'Change How it is mounted in Settings'}`);
     // no room map (Aqara: none in fall mode; sensors that only say “someone here”): EXACTLY the motion sensor's dots
     // picture, also on the ceiling (user 2026-12-12: no ring variant) —
-    // blue when empty, warm when someone is here (one breath when they come in), red on a fall (user 2026-12-12)
+    // blue when empty, warm when someone is here, red on a fall; while so, the motion wave runs every 3.6 s (user 2026-12-12)
     if (fallMode(d) || (!has(d, 'zones') && !has(d, 'distance'))) {
-      const cls = ['ct-card', 'mo-card', 'pr-dots', st.occ ? 'is-occ' : '', st.fall ? 'is-fall' : '', !d.online ? 'is-off' : '', Date.now() - (d.blinkAt || 0) < Devices.motion.BREATH ? 'blink' : ''].join(' ');
+      const cls = ['ct-card', 'mo-card', 'pr-dots', st.occ ? 'is-occ' : '', st.fall ? 'is-fall' : '', !d.online ? 'is-off' : '', d.online && (st.occ || st.fall) ? 'pulse' : ''].join(' ');   // the wave runs again and again while someone is here / has fallen
       h += `<div class="pad" data-key="scene"><div class="${cls}" data-cl="scene" role="img" aria-label="${esc(word(d))}">${Devices.motion.dotsSvg()}</div></div>`;
     }
     else h += `<div class="pad" data-key="scene"><div class="pr-map" role="img" aria-label="${esc(word(d) + (subText(d) ? ' · ' + subText(d) : ''))}" data-action="pr-maptap"><canvas data-keep data-id="${esc(d.id)}"></canvas></div></div>`;
