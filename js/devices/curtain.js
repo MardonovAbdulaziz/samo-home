@@ -216,7 +216,7 @@ Devices.curtain = (() => {
         ch: i, name: label(d, i), icon: 'dev-curtains', accent: 'var(--primary)',
         on: d.online && phys(d, cur(d, m)) > 2, controllable: has(d, 'openClose'), offline: !d.online,
         status: m.move && m.calibrated ? `${movingText(d, m).replace('…', '')} ${shown(d, cur(d, m))} %` : stateText(d, m),
-        pair: has(d, 'openClose') && d.online ? [btn('open', openGlyph(d), 1), btn('close', closeGlyph(d), -1)] : null,
+        pair: has(d, 'openClose') ? [btn('open', openGlyph(d), 1), btn('close', closeGlyph(d), -1)] : null,
       };
     });
   }

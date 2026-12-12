@@ -160,7 +160,7 @@ Devices.valve = (() => {
     if (battLow(d)) return { text: 'Battery low', tone: 'warn' };
     return { text: 'Closed' };
   }
-  const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: ICON[kindOf(d)], on: anyOpen(d) && d.online, accent: 'var(--primary)', status: s.text, tone: s.tone, alert: d.online && (d.st.fault || d.st.leaking), controllable: has(d, 'valve') && d.online && !d.st.fault, offline: !d.online }]; };
+  const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: ICON[kindOf(d)], on: anyOpen(d) && d.online, accent: 'var(--primary)', status: s.text, tone: s.tone, alert: d.online && (d.st.fault || d.st.leaking), controllable: has(d, 'valve') && !d.st.fault, offline: !d.online }]; };
   function toggle(d) { if (d.st.fault) return; const open = !anyOpen(d); if (open) setOpen(d, 0, true, 'app'); else d.ch.forEach((c, i) => setOpen(d, i, false, 'app')); }
 
   /* ---------- Device page ---------- */

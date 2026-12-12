@@ -341,6 +341,12 @@ a { color: inherit; text-decoration: none; }
 .tile .tile-pair .tile-power { position: static; }
 .tile .tile-pair .tile-power.active, .tile.on .tile-pair .tile-power.active { background: var(--primary); color: var(--static-white); }
 .tile.offline .tile-status { color: var(--red); }
+/* Offline / no connection (Figma Device card 5439:56926): fills/quaternary card, icon + name label/tertiary, the control stays
+   in separator/opaque with a label/tertiary glyph, “Offline” in color/red */
+.tile.offline { background: var(--fill-quaternary); }
+.tile.offline .tile-icon { opacity: .32; }
+.tile.offline .tile-name { color: var(--label-tertiary); }
+.tile.offline .tile-power { background: var(--separator-opaque); color: var(--label-tertiary); }
 /* Alert card (Figma 5429:45566, leak / smoke alarm): background/opposite bg, label/oposite name, color/red icon + status */
 .tile.alert { background: var(--bg-opposite); color: var(--label-opposite); }
 .tile.alert .tile-icon, .tile.alert .tile-status, .tile.alert .tile-status > [data-num] { color: var(--red); }
@@ -3095,6 +3101,10 @@ html.hig .phone.ambient .segmented button.on { background: var(--primary); color
 /* a disabled footer button floats with no backing here — give it a solid fill so the page never shows through it */
 html.hig .footer-cta .btn:disabled, html.hig .footer-cta .btn[disabled] { background: #2C2C2E; background-image: none; }
 
+/* offline tile (Figma 5439:56926): the dimmed control keeps separator/opaque */
+html.hig .phone.ambient .tile.offline { background-color: var(--fill-quaternary) !important; background-image: none !important; }   /* beats the glass :is() list above */
+html.hig .phone.ambient .tile.offline .tile-power { background-color: var(--separator-opaque); color: var(--label-tertiary); }
+
 </style>
 </head>
 <body>
@@ -4074,8 +4084,9 @@ function homeTileHTML(d, t) {
   const newTag = d.isNew ? ' <span class="tag-new">NEW</span>' : '';
   return `<div class="${cls}" role="button" tabindex="0" data-key="t-${d.id}-${t.ch}" data-action="open" data-id="${d.id}" data-ch="${t.ch}">
     <span class="tile-icon" style="${t.on ? 'color:' + (t.accent || 'var(--primary)') : ''}">${icon(t.icon, 'icon', 'style="width:28px;height:28px"')}</span>
-    ${t.pair ? `<span class="tile-pair">${t.pair.map((b) => `<button class="tile-power ${b.active ? 'active' : ''}" data-action="tile-cmd" data-id="${d.id}" data-ch="${t.ch}" data-c="${b.c}" aria-label="${UI.esc(b.label)}">${b.html}</button>`).join('')}</span>`
-      : t.controllable && !t.offline ? `<button class="tile-power" data-action="tile-power" data-id="${d.id}" data-ch="${t.ch}" aria-label="Turn ${t.on ? 'off' : 'on'} ${UI.esc(t.name)}">${icon('power', 'icon icon-sm')}</button>` : ''}
+    ${t.pair ? `<span class="tile-pair">${t.pair.map((b) => (t.offline ? `<span class="tile-power" aria-hidden="true">${b.html}</span>` : `<button class="tile-power ${b.active ? 'active' : ''}" data-action="tile-cmd" data-id="${d.id}" data-ch="${t.ch}" data-c="${b.c}" aria-label="${UI.esc(b.label)}">${b.html}</button>`)).join('')}</span>`
+      : t.controllable && t.offline ? `<span class="tile-power" aria-hidden="true">${icon('power', 'icon icon-sm')}</span>`   // offline (Figma 5439:56926): the control stays, dimmed; a tap opens the device
+      : t.controllable ? `<button class="tile-power" data-action="tile-power" data-id="${d.id}" data-ch="${t.ch}" aria-label="Turn ${t.on ? 'off' : 'on'} ${UI.esc(t.name)}">${icon('power', 'icon icon-sm')}</button>` : ''}
     <span class="tile-name">${UI.esc(t.name)}</span>
     <span class="tile-status${t.tone ? ' tone-' + t.tone : ''}"><span data-num>${UI.esc(t.status)}</span>${newTag}</span>
   </div>`;
@@ -5251,7 +5262,7 @@ Devices.curtain = (() => {
         ch: i, name: label(d, i), icon: 'dev-curtains', accent: 'var(--primary)',
         on: d.online && phys(d, cur(d, m)) > 2, controllable: has(d, 'openClose'), offline: !d.online,
         status: m.move && m.calibrated ? `${movingText(d, m).replace('…', '')} ${shown(d, cur(d, m))} %` : stateText(d, m),
-        pair: has(d, 'openClose') && d.online ? [btn('open', openGlyph(d), 1), btn('close', closeGlyph(d), -1)] : null,
+        pair: has(d, 'openClose') ? [btn('open', openGlyph(d), 1), btn('close', closeGlyph(d), -1)] : null,
       };
     });
   }
@@ -9795,7 +9806,7 @@ Devices.valve = (() => {
     if (battLow(d)) return { text: 'Battery low', tone: 'warn' };
     return { text: 'Closed' };
   }
-  const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: ICON[kindOf(d)], on: anyOpen(d) && d.online, accent: 'var(--primary)', status: s.text, tone: s.tone, alert: d.online && (d.st.fault || d.st.leaking), controllable: has(d, 'valve') && d.online && !d.st.fault, offline: !d.online }]; };
+  const homeTiles = (d) => { const s = tileStatus(d); return [{ ch: 0, name: d.name, icon: ICON[kindOf(d)], on: anyOpen(d) && d.online, accent: 'var(--primary)', status: s.text, tone: s.tone, alert: d.online && (d.st.fault || d.st.leaking), controllable: has(d, 'valve') && !d.st.fault, offline: !d.online }]; };
   function toggle(d) { if (d.st.fault) return; const open = !anyOpen(d); if (open) setOpen(d, 0, true, 'app'); else d.ch.forEach((c, i) => setOpen(d, i, false, 'app')); }
 
   /* ---------- Device page ---------- */

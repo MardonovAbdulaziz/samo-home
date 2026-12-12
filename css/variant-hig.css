@@ -389,3 +389,7 @@ html.hig .phone.ambient .segmented button.on { background: var(--primary); color
 /* Presence set-up (2026-12-11), iOS version */
 /* a disabled footer button floats with no backing here — give it a solid fill so the page never shows through it */
 html.hig .footer-cta .btn:disabled, html.hig .footer-cta .btn[disabled] { background: #2C2C2E; background-image: none; }
+
+/* offline tile (Figma 5439:56926): the dimmed control keeps separator/opaque */
+html.hig .phone.ambient .tile.offline { background-color: var(--fill-quaternary) !important; background-image: none !important; }   /* beats the glass :is() list above */
+html.hig .phone.ambient .tile.offline .tile-power { background-color: var(--separator-opaque); color: var(--label-tertiary); }
