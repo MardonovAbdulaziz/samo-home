@@ -71,6 +71,17 @@ function openDeviceIconPicker(d, ctx) {
   UI.on({ 'dv-icon-pick': ({ n }) => { d.userIcon = n; Store.save(); UI.closeSheet(); ctx.render(); } });
 }
 
+/** Battery on the Home tile, the same for every battery device (some types did it, some didn't):
+    low (≤ 20 %) and nothing more urgent to say → “Battery low” in orange; it stopped answering with an empty battery
+    → “Battery empty” (the offline tile, so it says why). Alarms, open doors and lit lamps keep their own words. */
+const onBattery = (d) => (d.features || []).includes('battery') && d.battery != null;
+function batteryTile(d, t) {
+  if (!onBattery(d)) return t;
+  if (d.online === false) return d.battery <= 5 ? Object.assign({}, t, { status: 'Battery empty' }) : t;
+  if (d.battery <= 20 && !t.tone && !t.alert && !t.on) return Object.assign({}, t, { status: 'Battery low', tone: 'warn' });
+  return t;
+}
+
 /* Fallbacks so pages can call any method safely */
 const DeviceAPI = (d) => {
   const t = Devices[d.type] || Devices.sensor;
@@ -80,7 +91,7 @@ const DeviceAPI = (d) => {
   return {
     label: t.label,
     icon: (ch) => own() || (t.icon ? t.icon(d, ch) : 'info'),
-    homeTiles: () => { const ts = t.homeTiles ? t.homeTiles(d) : [], o = own(); return o ? ts.map((x) => Object.assign({}, x, { icon: o })) : ts; },
+    homeTiles: () => { const ts = t.homeTiles ? t.homeTiles(d) : [], o = own(); return ts.map((x) => batteryTile(d, o ? Object.assign({}, x, { icon: o }) : x)); },
     toggle: (ch) => t.toggle && t.toggle(d, ch),
     tileCmd: (ch, c) => t.tileCmd && t.tileCmd(d, ch, c),
     page: (ctx) => (t.page ? t.page(d, ctx) : ''),

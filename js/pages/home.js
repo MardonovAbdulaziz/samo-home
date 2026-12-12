@@ -1,6 +1,6 @@
 /* Home page — Figma: "3. Home Page / Home" (5412:21969) */
 (() => {
-  UI.mount({ variant: 'ambient' });
+  UI.mount({ variant: 'ambient', panel: true });
   const S = () => Store.state;
 
   const tileHTML = homeTileHTML;   // js/devices/registry.js
@@ -133,7 +133,52 @@
       <div style="height:120px"></div>`;
     return h;
   }
+  /* ---------- Prototype panel (desktop only, not part of the app): the hub and every device's health —
+     hub offline, battery low, battery empty, a device that stopped answering — to see how Home looks then ---------- */
+  const hubs = () => S().devices.filter((d) => d.type === 'hub');
+  const viaHub = (d) => d.type !== 'hub' && /zigbee/i.test(d.protocol || '');
+  const hubDown = () => hubs().some((h) => h.online === false);
+  const health = (d) => (d.online === false ? (onBattery(d) && d.battery <= 5 ? 'empty' : 'off') : onBattery(d) && d.battery <= 20 ? 'low' : 'ok');
+  function setHealth(d, v) {
+    const was = d.online !== false;
+    if (v === 'ok') { d.online = true; if (onBattery(d) && d.battery <= 20) d.battery = 86; }
+    if (v === 'low') { d.online = true; d.battery = 12; }
+    if (v === 'empty') { d.online = false; d.battery = 0; }
+    if (v === 'off') { d.online = false; if (onBattery(d) && d.battery <= 5) d.battery = 64; }
+    if (d.st) { if (was && d.online === false) d.st.lastSeen = Date.now() - 2 * 3600e3; if (!was && d.online) d.st.lastSeen = Date.now(); }
+    delete d.hubCut;
+  }
+  function setHub(on) {
+    hubs().forEach((h) => { h.online = on; });
+    S().devices.filter(viaHub).forEach((d) => {
+      if (!on && d.online !== false) { d.hubCut = true; d.online = false; if (d.st) d.st.lastSeen = Date.now(); }
+      if (on && d.hubCut) { delete d.hubCut; d.online = true; if (d.st) d.st.lastSeen = Date.now(); }
+    });
+  }
+  function panelHTML() {
+    const down = hubDown(), cut = S().devices.filter((d) => d.hubCut).length;
+    const seg = (act, v, cur, label, off) => `<button class="${cur === v ? 'on' : ''}" data-action="${act}" data-v="${v}" ${off ? 'disabled' : ''}>${label}</button>`;
+    const row = (d) => {
+      const cur = health(d), lock = down && viaHub(d);
+      return `<div class="pp-dev" data-key="pp-${d.id}"><div class="pp-dev-name">${UI.esc(d.name)} <small>${UI.esc(Store.roomName(d.roomId))}${onBattery(d) ? ` · 🔋 ${d.battery} %` : ''}</small></div>
+        <div class="pp-seg pp-wrap4">${seg('pp-dev', 'ok', cur, 'OK', lock)}${onBattery(d) ? seg('pp-dev', 'low', cur, 'Low', lock) + seg('pp-dev', 'empty', cur, 'Empty', lock) : ''}${seg('pp-dev', 'off', cur, 'Offline', lock)}</div></div>`.replace(/data-action="pp-dev"/g, `data-action="pp-dev" data-id="${d.id}"`);
+    };
+    return `<div class="pp-title">Home prototype</div>
+      <p class="pp-note">Not part of the app. Change the hub and the devices to see how Home looks.</p>
+      <h3>Hub · ${UI.esc((hubs()[0] || {}).name || 'none')}</h3>
+      <div class="pp-seg">${seg('pp-hub', 'on', down ? 'off' : 'on', 'Online')}${seg('pp-hub', 'off', down ? 'off' : 'on', 'Offline')}</div>
+      <p class="pp-note">${down ? `${cut} Zigbee device${cut === 1 ? '' : 's'} can’t be reached without it.` : 'Zigbee devices talk through the hub — they go offline with it.'}</p>
+      <h3>All devices</h3>
+      <div class="pp-row"><button class="pp-btn" data-action="pp-all" data-v="ok">✅ All fine</button><button class="pp-btn" data-action="pp-all" data-v="low">🔋 Low battery</button></div>
+      <div class="pp-row"><button class="pp-btn" data-action="pp-all" data-v="empty">🪫 No battery</button><button class="pp-btn" data-action="pp-all" data-v="off">📴 All offline</button></div>
+      <h3>One device</h3>${down ? '<p class="pp-note">The hub is offline — bring it back to change one device.</p>' : ''}
+      ${S().devices.filter((d) => d.type !== 'hub').map(row).join('')}
+      <h3>Data</h3><button class="pp-btn" data-action="pp-reset">Reset all prototype data</button>`;
+  }
+  function renderPanel() { const p = document.getElementById('protoPanel'); if (p) UI.patch(p, panelHTML()); }
+
   function render() {
+    renderPanel();
     UI.phone.classList.toggle('is-editing', editing);
     if (editing) { UI.patch(UI.screen, editHTML()); UI.screen.classList.add('with-tabbar'); return; }
     const st = S();
@@ -247,6 +292,14 @@
     'ed-done': () => { editing = false; render(); },
     'ed-hide': ({ id }) => { const d = Store.device(id); if (!d) return; d.showOnHome = false; Store.save(); render(); UI.toast(`${d.name} is hidden — find it in ${Store.roomName(d.roomId)}`); },
     soon: () => UI.toast('Coming soon'),
+    // the prototype panel
+    'pp-hub': ({ v }) => { setHub(v === 'on'); Store.save(); render(); },
+    'pp-dev': ({ id, v }) => { const d = Store.device(id); if (!d) return; setHealth(d, v); Store.save(); render(); },
+    'pp-all': ({ v }) => {
+      if (v === 'ok' && hubDown()) setHub(true);
+      S().devices.filter((d) => d.type !== 'hub' && (v === 'ok' || v === 'off' || onBattery(d))).forEach((d) => setHealth(d, v)); Store.save(); render();
+    },
+    'pp-reset': () => { Store.reset(); location.reload(); },
   });
 
   /* ---------- Edit Home: drag ----------
