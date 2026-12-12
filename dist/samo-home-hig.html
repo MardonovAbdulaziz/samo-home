@@ -10982,7 +10982,9 @@ const PresenceArt = (() => {
 
   /* ---------- 2 · where on the wall: what the sensor covers, seen from above ---------- */
   function coverage(mount, picked = true) {
-    const S = 21, corner = picked && mount !== 'wall', RW = corner ? 9 : 8, RD = corner ? 8.6 : 10;
+    // one room, the same size for all three choices — only where the sensor sits and what it sees changes, so the
+    // picture never jumps when you switch (user 2026-12-12)
+    const S = 21, corner = picked && mount !== 'wall', RW = 8, RD = 10;
     const Wd = 9 * S + 60, w = RW * S, h = RD * S, x0 = (Wd - w) / 2, y0 = 16, Hd = h + y0 + 30;
     const spots = { left: [x0, y0], wall: [x0 + w / 2, y0], right: [x0 + w, y0] };
     const [sx, sy] = spots[mount] || spots.wall;
