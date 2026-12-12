@@ -414,11 +414,12 @@ Devices.presence = (() => {
     if (has(d, 'battery') && d.battery <= 20) h += Kit.banner('ban-batt', 'warn', 'battery', `<b>Battery low · ${d.battery} %</b>`);
     if (has(d, 'mode') && S(d, 'mode') === 'off') h += Kit.banner('ban-mode', 'info', 'round-info', '<b>Radar is off</b> · Only movement is seen — a still person looks like an empty room');
     if (has(d, 'detectMode') && S(d, 'detectMode') === 'fall' && room(d).mount !== 'ceiling') h += Kit.banner('ban-fallmount', 'info', 'round-info', `<b>Falls are seen only from the ceiling</b> · ${has(d, 'areas') ? 'Set up the room again in Settings' : 'Change How it is mounted in Settings'}`);
-    // no room map (Aqara: none in fall mode; sensors that only say “someone here”): the motion sensor's dots picture —
+    // no room map (Aqara: none in fall mode; sensors that only say “someone here”): EXACTLY the motion sensor's dots
+    // picture, also on the ceiling (user 2026-12-12: no ring variant) —
     // blue when empty, warm when someone is here (one breath when they come in), red on a fall (user 2026-12-12)
     if (fallMode(d) || (!has(d, 'zones') && !has(d, 'distance'))) {
       const cls = ['ct-card', 'mo-card', 'pr-dots', st.occ ? 'is-occ' : '', st.fall ? 'is-fall' : '', !d.online ? 'is-off' : '', Date.now() - (d.blinkAt || 0) < Devices.motion.BREATH ? 'blink' : ''].join(' ');
-      h += `<div class="pad" data-key="scene"><div class="${cls}" data-cl="scene" role="img" aria-label="${esc(word(d))}">${Devices.motion.dotsSvg({ ceiling: fallMode(d) || (d.settings.mount && d.settings.mount.at === 'ceiling') })}</div></div>`;
+      h += `<div class="pad" data-key="scene"><div class="${cls}" data-cl="scene" role="img" aria-label="${esc(word(d))}">${Devices.motion.dotsSvg()}</div></div>`;
     }
     else h += `<div class="pad" data-key="scene"><div class="pr-map" role="img" aria-label="${esc(word(d) + (subText(d) ? ' · ' + subText(d) : ''))}" data-action="pr-maptap"><canvas data-keep data-id="${esc(d.id)}"></canvas></div></div>`;
     h += Kit.readout(word(d), tone(d), subText(d), has(d, 'relay') && st.relay ? 'Light on' : '');

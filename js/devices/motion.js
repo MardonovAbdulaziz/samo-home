@@ -288,22 +288,16 @@ Devices.motion = (() => {
     const far = radarOn(d) ? Math.round(S(d, 'staticDist')) : 6;   // radar: rings beyond the still-person range are faint
     return `<div class="${cls}" data-cl="scene" role="img" aria-label="${esc(W(d))}: ${WORD(d, st.occ).toLowerCase()}">${dotsSvg({ far })}</div>`;
   }
-  /** The dots picture on its own — also used by presence sensors that have no room map (user 2026-12-12):
-      wall = a fan below the lens; ceiling = rings all round it (the sensor looks straight down). */
-  const CEIL_DOTS = (() => {
-    const out = [], cx = 120, cy = 105;
-    [26, 42, 58, 74, 90, 104].forEach((R, j) => { const n = 8 + j * 4; for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI + (j % 2 ? Math.PI / n : 0); out.push({ x: +(cx + R * Math.cos(a)).toFixed(1), y: +(cy + R * Math.sin(a)).toFixed(1), r: +(1.6 + j * 0.42).toFixed(2), j }); } });
-    return out;
-  })();
-  function dotsSvg({ far = 6, ceiling = false } = {}) {
-    const pts = ceiling ? CEIL_DOTS : DOTS, lx = ceiling ? 120 : LX, ly = ceiling ? 105 : LY;
+  /** The dots picture on its own — also used by presence sensors that have no room map (user 2026-12-12). */
+  function dotsSvg({ far = 6 } = {}) {
+    const pts = DOTS, lx = LX, ly = LY;
     const dots = (c) => pts.map((o) => `<circle class="${c} j${o.j}${o.j >= far ? ' far' : ''}" cx="${o.x}" cy="${o.y}" r="${o.r}"/>`).join('');
     return `<svg class="mo-svg" viewBox="0 0 240 210" aria-hidden="true">
         <defs>${halo('mo-halo-c', '#6fb3ff', 0.11)}${halo('mo-halo-w', '#ffd59a', 0.16)}${halo('mo-halo-r', '#ff8a80', 0.18)}
           <radialGradient id="mo-pearl" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e3e8ee"/><stop offset="1" stop-color="#b9c2cd"/></radialGradient></defs>
         <circle class="mo-halo cool" cx="${lx}" cy="${ly}" r="104" fill="url(#mo-halo-c)"/><circle class="mo-halo warm" cx="${lx}" cy="${ly}" r="118" fill="url(#mo-halo-w)"/><circle class="mo-halo red" cx="${lx}" cy="${ly}" r="118" fill="url(#mo-halo-r)"/>
         <g class="mo-dots">${dots('mo-d')}</g><g class="mo-hot">${dots('mo-h')}</g>
-        <circle class="mo-lens" cx="${lx}" cy="${ly}" r="${ceiling ? 17 : 15}" fill="url(#mo-pearl)"/><circle class="mo-led" cx="${lx}" cy="${ly + (ceiling ? 0 : 9)}" r="1.8"/>
+        <circle class="mo-lens" cx="${lx}" cy="${ly}" r="15" fill="url(#mo-pearl)"/><circle class="mo-led" cx="${lx}" cy="${ly + 9}" r="1.8"/>
       </svg>`;
   }
 
