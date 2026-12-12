@@ -418,7 +418,7 @@ Devices.presence = (() => {
     // picture, also on the ceiling (user 2026-12-12: no ring variant) —
     // blue when empty, warm when someone is here, red on a fall; while so, the motion wave runs every 3.6 s (user 2026-12-12)
     if (fallMode(d) || (!has(d, 'zones') && !has(d, 'distance'))) {
-      const cls = ['ct-card', 'mo-card', 'pr-dots', st.occ ? 'is-occ' : '', st.fall ? 'is-fall' : '', !d.online ? 'is-off' : '', d.online && (st.occ || st.fall) ? 'pulse' : ''].join(' ');   // the wave runs again and again while someone is here / has fallen
+      const cls = ['ct-card', 'mo-card', 'pr-dots', st.occ ? 'is-occ' : '', st.fall ? 'is-fall' : '', !d.online ? 'is-off' : '', d.online && (st.occ || st.fall) ? 'breathing' : ''].join(' ');   // the wave runs again and again while someone is here / has fallen
       h += `<div class="pad" data-key="scene"><div class="${cls}" data-cl="scene" role="img" aria-label="${esc(word(d))}">${Devices.motion.dotsSvg()}</div></div>`;
     }
     else h += `<div class="pad" data-key="scene"><div class="pr-map" role="img" aria-label="${esc(word(d) + (subText(d) ? ' · ' + subText(d) : ''))}" data-action="pr-maptap"><canvas data-keep data-id="${esc(d.id)}"></canvas></div></div>`;
