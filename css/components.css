@@ -2503,3 +2503,5 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 [data-theme="light"] .btn-secondary { background: var(--fill-tertiary); }
 /* the toast is a dark pill in both themes — its words stay white (in Light they turned dark on dark, user 2026-12-12) */
 .toast { color: #fff; }
+/* Light: the bar that fades in when the page scrolls is a light material (it was the dark one — user 2026-12-12) */
+[data-theme="light"] .phone .toolbar.plain::before { background: rgba(255, 255, 255, .8); box-shadow: inset 0 -0.5px 0 rgba(0, 16, 36, .12); }
