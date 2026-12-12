@@ -17,6 +17,17 @@ const SafeStorage = (() => {
   return { local: make('localStorage', 'local'), session: make('sessionStorage', 'session') };
 })();
 
+/* Light / Dark (user 2026-12-12): only the inner pages (settings, set-up, lists) follow the theme; Home, the room and
+   scenario dashboards and the device page always stay dark. Switch with ?theme=light / ?theme=dark — it is remembered. */
+(() => {
+  const q = new URLSearchParams(location.search).get('theme');
+  if (q === 'light' || q === 'dark') SafeStorage.local.setItem('samo-theme', q);
+  const page = location.pathname.split('/').pop() || 'index.html';
+  const dashboard = /^(index|device|room|scenarios)\.html$/.test(page) || !/\.html$/.test(page);
+  // the iOS (HIG) version is styled dark-only for now — Light is the main build's
+  const hig = document.documentElement.classList.contains('hig');
+  if (SafeStorage.local.getItem('samo-theme') === 'light' && !dashboard && !hig) document.documentElement.dataset.theme = 'light';
+})();
 const UI = (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const param = (k) => new URLSearchParams(location.search).get(k);

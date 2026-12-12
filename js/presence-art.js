@@ -52,7 +52,14 @@ const PresenceArt = (() => {
   };
   const ok = (x, y, r = 11) => `<g transform="translate(${x} ${y})"><circle r="${r}" fill="${GREEN}"/><path d="M${n1(-r * 0.42)} ${n1(r * 0.02)} L${n1(-r * 0.1)} ${n1(r * 0.34)} L${n1(r * 0.46)} ${n1(-r * 0.3)}" fill="none" stroke="#fff" stroke-width="${n1(r * 0.2)}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
   const no = (x, y, r = 11) => `<g transform="translate(${x} ${y})"><circle r="${r}" fill="${RED}"/><path d="M${n1(-r * 0.34)} ${n1(-r * 0.34)} L${n1(r * 0.34)} ${n1(r * 0.34)} M${n1(r * 0.34)} ${n1(-r * 0.34)} L${n1(-r * 0.34)} ${n1(r * 0.34)}" fill="none" stroke="#fff" stroke-width="${n1(r * 0.2)}" stroke-linecap="round"/></g>`;
-  const svg = (w, h, inner, cls = '') => `<svg viewBox="0 0 ${w} ${h}" class="pa ${cls}" aria-hidden="true">${inner}</svg>`;
+  // Light theme (inner pages only): the grey ramp turns over — dark walls, floors and furniture become light greys,
+  // light-grey people become dark grey — and white lines become a dark navy ink. Things that are white in real life
+  // (the sensor, the white of the person icon, ticks) stay white (user 2026-12-12: “what about Light?”)
+  const LIGHT = () => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light';
+  const LMAP = { '1C1C1E': 'F2F2F7', '2C2C2E': 'E5E5EA', '3A3A3C': 'D1D1D6', '48484A': 'C7C7CC', '545458': 'AEAEB2', '636366': '8E8E93', '8E8E93': '636366', 'AEAEB2': '545458' };
+  const toLight = (t) => t.replace(/#(1C1C1E|2C2C2E|3A3A3C|48484A|545458|636366|8E8E93|AEAEB2)\b/gi, (m, h) => '#' + LMAP[h.toUpperCase()])
+    .replace(/rgba\(255,255,255,/g, 'rgba(0,16,36,').replace(/stop-color="#fff" stop-opacity/g, 'stop-color="#001024" stop-opacity');
+  const svg = (w, h, inner, cls = '') => `<svg viewBox="0 0 ${w} ${h}" class="pa ${cls}" aria-hidden="true">${LIGHT() ? toLight(inner) : inner}</svg>`;
   // a plaster wall / ceiling slab and a floor that fades out
   const plaster = (pid) => `<pattern id="${pid}" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#2C2C2E"/><circle cx="1.6" cy="2" r=".7" fill="${W(0.05)}"/><circle cx="5" cy="5.2" r=".6" fill="${W(0.04)}"/><circle cx="4.6" cy="1" r=".4" fill="${W(0.035)}"/></pattern>`;
   const floorGrad = (gid) => `<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
@@ -75,8 +82,7 @@ const PresenceArt = (() => {
   function dim(x1, y1, x2, y2, txt, side = 1) {
     const v = x1 === x2, hd = 4.5, a = v ? `M${x1 - hd} ${y1 + hd * 1.6} L${x1} ${y1} L${x1 + hd} ${y1 + hd * 1.6} M${x2 - hd} ${y2 - hd * 1.6} L${x2} ${y2} L${x2 + hd} ${y2 - hd * 1.6}` : `M${x1 + hd * 1.6} ${y1 - hd} L${x1} ${y1} L${x1 + hd * 1.6} ${y1 + hd} M${x2 - hd * 1.6} ${y2 - hd} L${x2} ${y2} L${x2 - hd * 1.6} ${y2 + hd}`;
     return `<path d="M${x1} ${y1} L${x2} ${y2} ${a}" stroke="${BLUE}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect x="${n1((x1 + x2) / 2 - (txt.length * 7 + 12) / 2)}" y="${n1((y1 + y2) / 2 - 10)}" width="${txt.length * 7 + 12}" height="20" rx="10" fill="#2C2C2E"/>
-      <text x="${n1((x1 + x2) / 2)}" y="${n1((y1 + y2) / 2 + 4)}" class="pa-t pa-blue pa-tb" text-anchor="middle">${txt}</text>`;
+      <text x="${n1(v ? x1 + side * 6 : (x1 + x2) / 2)}" y="${n1(v ? (y1 + y2) / 2 + 4 : y1 + (side > 0 ? 16 : -7))}" class="pa-t pa-blue pa-tb" text-anchor="${v ? (side > 0 ? 'start' : 'end') : 'middle'}">${txt}</text>`;
   }
   // a person seen from above: the app's blue user icon
   const me = (x, y, s = 1, extra = '') => `<g transform="translate(${n1(x)} ${n1(y)}) scale(${s})" ${extra}><circle r="12" fill="#000" fill-opacity=".28" cy="1"/><circle r="11.5" fill="#fff"/><circle r="9.8" fill="${BLUE}"/><circle cy="-2.6" r="3.2" fill="#fff"/><path d="M-5.8,6.4 C-5.8,2.6 -3.2,1.2 0,1.2 C3.2,1.2 5.8,2.6 5.8,6.4 C4.2,7.9 2.2,8.6 0,8.6 C-2.2,8.6 -4.2,7.9 -5.8,6.4Z" fill="#fff"/></g>`;
@@ -215,10 +221,10 @@ const PresenceArt = (() => {
 
   /* ---------- 2 · where on the wall: what the sensor covers, seen from above ---------- */
   function coverage(mount, picked = true) {
-    // the corners keep their size; the wall's 8 × 10 m room is drawn smaller so the picture is just as tall — it never
-    // jumps when you switch (user 2026-12-12)
-    const corner = picked && mount !== 'wall', RW = corner ? 9 : 8, RD = corner ? 8.6 : 10, S = corner ? 21 : 21 * 8.6 / 10;
-    const Wd = 9 * 21 + 60, w = RW * S, h = RD * S, x0 = (Wd - w) / 2, y0 = 16, Hd = h + y0 + 30;
+    // like Aqara (user 2026-12-12): ONE room frame for all three choices — the same size, so nothing jumps; only the
+    // sensor's spot and what it sees change. The measures sit inside the room, as plain blue text (no dark badge)
+    const corner = picked && mount !== 'wall', RW = 9, RD = 10, S = 21;
+    const Wd = RW * S + 28, w = RW * S, h = RD * S, x0 = 14, y0 = 14, Hd = h + y0 + 14;
     const spots = { left: [x0, y0], wall: [x0 + w / 2, y0], right: [x0 + w, y0] };
     const [sx, sy] = spots[mount] || spots.wall;
     let grid = ''; for (let i = 1; i < RW; i++) grid += `M${x0 + i * S} ${y0}V${y0 + h}`; for (let j = 1; j < RD; j++) grid += `M${x0} ${y0 + j * S}H${x0 + w}`;
@@ -227,14 +233,14 @@ const PresenceArt = (() => {
       const yl = y0 + (w / 2) * Math.tan(30 * Math.PI / 180);   // the 120° edges meet the side walls here
       seen = `M${sx} ${sy} L${x0} ${n1(yl)} V${y0 + h} H${x0 + w} V${n1(yl)} Z`;
       out = `M${x0} ${y0} H${sx} L${x0} ${n1(yl)} Z M${x0 + w} ${y0} H${sx} L${x0 + w} ${n1(yl)} Z`;
-      dims = dim(x0, y0 + h + 12, x0 + w, y0 + h + 12, '8 m') + dim(x0 + w + 12, y0, x0 + w + 12, y0 + h, '10 m', -1);
+      dims = dim(x0 + 6, y0 + h - 8, x0 + w - 6, y0 + h - 8, '8 m', -1) + dim(x0 + w - 8, y0 + 6, x0 + w - 8, y0 + h - 6, '10 m', -1);
       ang = arc(sx, sy, 30, 150, 22, '120°', 36) + `<path d="M${sx} ${sy} L${x0} ${n1(yl)} M${sx} ${sy} L${x0 + w} ${n1(yl)}" stroke="${B(0.8)}" stroke-dasharray="3 3" fill="none"/>`;
     } else if (picked) {
       const c = 7 * S, cx0 = mount === 'left' ? x0 : x0 + w - c;
       seen = `M${cx0} ${y0} h${c} v${c} h${-c} Z`;
       out = `M${x0} ${y0} h${w} v${h} h${-w} Z ${seen}`;
-      const vx = mount === 'left' ? cx0 + c - 12 : cx0 + 12;
-      dims = dim(cx0, y0 + c - 12, cx0 + c, y0 + c - 12, '7 m', -1) + dim(vx, y0, vx, y0 + c, '7 m', mount === 'left' ? -1 : 1);
+      const vx = mount === 'left' ? cx0 + c : cx0;   // on the seen square's own edges; the words outside it
+      dims = dim(cx0 + (mount === 'left' ? 6 : 0), y0 + c, cx0 + c - (mount === 'left' ? 0 : 6), y0 + c, '7 m', 1) + dim(vx, y0 + 6, vx, y0 + c, '7 m', mount === 'left' ? 1 : -1);
       ang = mount === 'left' ? arc(sx, sy, 0, 90, 24, '90°', 40) : arc(sx, sy, 90, 180, 24, '90°', 40);
     }
     const px = !picked ? x0 + w / 2 : corner ? (mount === 'left' ? x0 + 3.5 * S : x0 + w - 3.5 * S) : sx, py = y0 + (corner ? 3.5 : 4.6) * S;

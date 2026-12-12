@@ -57,11 +57,15 @@ const RoomMap = (() => {
   /* ---------- drawing helpers ---------- */
   function rr(c, x, y, w, h, r) { c.beginPath(); rrSub(c, x, y, w, h, r); }
   function rrSub(c, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  // Light theme (inner pages only — the device page and Home stay dark): every white line, word and tone becomes a dark
+  // navy ink; the objects that are white in real life (the sensor, a person's disc, the handles) stay white
+  const LIGHT = () => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light';
+  const INK = (a) => (LIGHT() ? `rgba(0,16,36,${a})` : `rgba(255,255,255,${a})`);
   function pill(c, x, y, text, col, on, maxX) {
     c.font = FONT(600, 10.5);
     const w = c.measureText(text).width + 12, h = 18; if (maxX && x + w > maxX) x = Math.max(2, maxX - w);
-    rr(c, x, y, w, h, 9); c.fillStyle = on ? rgba(col, 0.95) : 'rgba(28,28,30,.82)'; c.fill();
-    c.fillStyle = on ? '#fff' : 'rgba(255,255,255,.88)'; c.textBaseline = 'middle'; c.fillText(text, x + 6, y + h / 2 + 0.5);
+    rr(c, x, y, w, h, 9); c.fillStyle = on ? rgba(col, 0.95) : LIGHT() ? 'rgba(255,255,255,.9)' : 'rgba(28,28,30,.82)'; c.fill();
+    c.fillStyle = on ? '#fff' : INK(0.88); c.textBaseline = 'middle'; c.fillText(text, x + 6, y + h / 2 + 0.5);
     return w;
   }
   /* ---------- furniture, drawn top-down in a w × h box centred on 0,0 (the back / wall side is at the top) ----------
@@ -72,7 +76,7 @@ const RoomMap = (() => {
   function sticker(c, kind, w, h, sel, boost = 1, solid = 0) {
     if (!STICKERS[kind]) return;
     const x0 = -w / 2, y0 = -h / 2, x1 = w / 2, y1 = h / 2, m = Math.min(w, h), g = 1.5;
-    const A = solid ? (a) => { const v = Math.round(255 * Math.min(1, a / solid)); return `rgb(${v},${v},${v})`; } : (a) => `rgba(255,255,255,${Math.min(1, a * boost).toFixed(3)})`, HI = A(0.13), MID = A(0.08), LO = A(0.045), TOP = A(0.17);
+    const lt = LIGHT(), A = solid ? (a) => { let v = Math.round(255 * Math.min(1, a / solid)); if (lt) v = Math.round(255 - v * 0.86); return `rgb(${v},${v},${v})`; } : (a) => INK(Math.min(1, a * boost * (lt ? 1.3 : 1)).toFixed(3)), HI = A(0.13), MID = A(0.08), LO = A(0.045), TOP = A(0.17);
     const box = (bx, by, bw, bh, r, f) => { if (bw <= 0 || bh <= 0) return; rr(c, bx, by, bw, bh, r); c.fillStyle = f; c.fill(); };
     const dot = (dx, dy, r, f) => { c.beginPath(); c.arc(dx, dy, r, 0, TAU); c.fillStyle = f; c.fill(); };
     const oval = (cx, cy, rx, ry) => { c.moveTo(cx + rx, cy); c.ellipse(cx, cy, rx, ry, 0, 0, TAU); };
@@ -103,7 +107,7 @@ const RoomMap = (() => {
         [1, 2].forEach((i) => { const gx = x0 + i * (dw + g) - g / 2; dot(gx - 3.5, y0 + h * 0.8, 1.3, TOP); dot(gx + 3.5, y0 + h * 0.8, 1.3, TOP); });
         break; }
       case 'tv': box(x0 + w * 0.05, y0, w * 0.9, h * 0.24, 2, HI); box(x0, y0 + h * 0.24 + g, w, h * 0.76 - g, 3, LO); break;   // the thin screen, the low stand
-      case 'lamp': { const G = c.createRadialGradient(0, 0, 0, 0, 0, w * 0.9); G.addColorStop(0, A(0.22)); G.addColorStop(1, 'rgba(255,255,255,0)');
+      case 'lamp': { const G = c.createRadialGradient(0, 0, 0, 0, 0, w * 0.9); G.addColorStop(0, A(0.22)); G.addColorStop(1, INK(0));
         c.fillStyle = G; c.beginPath(); c.arc(0, 0, w * 0.9, 0, TAU); c.fill(); dot(0, 0, w * 0.2, TOP); break; }
       case 'plant': {
         for (let i = 0; i < 7; i++) { c.save(); c.rotate((i * 360 / 7 + 10) * Math.PI / 180); c.beginPath(); c.ellipse(0, -m * 0.31, m * 0.1, m * 0.18, 0, 0, TAU); c.fillStyle = A(0.11); c.fill(); c.restore(); }
@@ -130,7 +134,7 @@ const RoomMap = (() => {
         break; }
       default: box(x0, y0, w, h, 4, MID);
     }
-    if (sel) { c.setLineDash([4, 3]); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 1.5; rr(c, x0 - 4, y0 - 4, w + 8, h + 8, 6); c.stroke(); c.setLineDash([]); }
+    if (sel) { c.setLineDash([4, 3]); c.strokeStyle = INK(0.95); c.lineWidth = 1.5; rr(c, x0 - 4, y0 - 4, w + 8, h + 8, 6); c.stroke(); c.setLineDash([]); }
   }
   // the furniture, solid, on a canvas of its own (the map lays it on at one opacity — overlapping pieces cover each other)
   function buildFurniture(cv, m, px, r0, dpr, ox, FA) {
@@ -144,10 +148,10 @@ const RoomMap = (() => {
   // canvas of its own and reused every frame.
   const gridCache = {}; let layerCv = null;
   function crossGrid(W, H, dpr, xs, ys, slot = 'i') {
-    const key = [W, H, dpr, xs.join(','), ys.join(',')].join('|');
+    const key = [W, H, dpr, xs.join(','), ys.join(','), LIGHT()].join('|');
     if (gridCache[slot] && gridCache[slot].key === key) return gridCache[slot].cv;
     const cv = document.createElement('canvas'); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    const c = cv.getContext('2d'), a = 9, t = 0.6, ink = 'rgba(255,255,255,.07)', none = 'rgba(255,255,255,0)';
+    const c = cv.getContext('2d'), a = 9, t = 0.6, ink = INK(LIGHT() ? 0.14 : 0.07), none = INK(0);
     const gh = c.createLinearGradient(-a, 0, a, 0), gv = c.createLinearGradient(0, -a, 0, a);
     [gh, gv].forEach((G) => { G.addColorStop(0, none); G.addColorStop(0.5, ink); G.addColorStop(1, none); });
     xs.forEach((x) => ys.forEach((y) => { c.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr); c.fillStyle = gh; c.fillRect(-a, -t / 2, 2 * a, t); c.fillStyle = gv; c.fillRect(-t / 2, -a, t, 2 * a); }));
@@ -248,7 +252,7 @@ const RoomMap = (() => {
           const cut = (q, isH) => { if (isH) { if (near(q[0], cx)) q[0] += sx2 * RC; else q[2] += sx2 * RC; } else { if (near(q[1], cy)) q[1] += sy2 * RC; else q[3] += sy2 * RC; } };
           cut(hz, true); cut(vt, false); arcs.push([cx + sx2 * RC, cy + sy2 * RC, sx2, sy2]);
         });
-        c.strokeStyle = '#fff'; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath();
+        c.strokeStyle = INK(1); c.lineWidth = 2; c.lineCap = 'round'; c.beginPath();
         segs.forEach(([x1, y1, x2, y2]) => { if (Math.abs(x2 - x1) + Math.abs(y2 - y1) < 0.5) return; c.moveTo(inX(x1), inY(y1)); c.lineTo(inX(x2), inY(y2)); });
         arcs.forEach(([ax, ay, sx2, sy2]) => { const a0 = Math.atan2(-sy2, 0), a1 = Math.atan2(0, -sx2), r = RC - hw;
           c.moveTo(ax + Math.cos(a0) * r, ay + Math.sin(a0) * r); c.arc(ax, ay, r, a0, a1, sx2 * sy2 > 0 ? true : false); });
@@ -276,8 +280,8 @@ const RoomMap = (() => {
     if (furnLayer) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = FA * (o.focus != null ? 0.6 : 1); c.drawImage(furnLayer, 0, 0); c.restore(); }
     // the rectangle while drawing a new zone
     if (o.draft) { const d = o.draft, x0 = X(Math.min(d.c0, d.c1)), y0 = Y(Math.min(d.r0, d.r1)), w = (Math.abs(d.c1 - d.c0) + 1) * px, h = (Math.abs(d.r1 - d.r0) + 1) * px;
-      c.fillStyle = rgba('blue', 0.28); c.fillRect(x0, y0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
-      c.font = FONT(600, 11); c.fillStyle = '#fff'; c.textBaseline = 'top'; c.fillText(`${+(w / M).toFixed(1)} × ${+(h / M).toFixed(1)} m`, x0 + 6, y0 + 6); }
+      c.fillStyle = rgba('blue', 0.28); c.fillRect(x0, y0, w, h); c.strokeStyle = INK(1); c.lineWidth = 2; c.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
+      c.font = FONT(600, 11); c.fillStyle = INK(1); c.textBaseline = 'top'; c.fillText(`${+(w / M).toFixed(1)} × ${+(h / M).toFixed(1)} m`, x0 + 6, y0 + 6); }
     // 7 · distance-only sensors: a soft band at the distance it reports; presence-only: the view glows
     // 7 · distance-only sensors (FP1E…): the person, and how far they are from the sensor. The sensor knows only the
     //     distance, so a faint dashed arc says “somewhere on this line”; the person sits on it straight ahead, a dotted
@@ -300,11 +304,11 @@ const RoomMap = (() => {
       const mx = (sx0 + ex) / 2, my = (syy + ey) / 2;
       // user 2026-12-11: white, and each piece (above and below “4 m”) faint at both ends, a little brighter in its middle
       const seg = (x0, y0, x1, y1) => { const g = c.createLinearGradient(x0, y0, x1, y1);
-        g.addColorStop(0, 'rgba(255,255,255,0.09)'); g.addColorStop(0.5, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(255,255,255,0.09)');   // ends close to the middle — no sharp jump (user 2026-12-11)
+        g.addColorStop(0, INK(0.09)); g.addColorStop(0.5, INK(0.12)); g.addColorStop(1, INK(0.09));   // ends close to the middle — no sharp jump (user 2026-12-11)
         c.strokeStyle = g; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
       c.setLineDash([]); c.lineWidth = 1;
       if (L > 2 * gap + 16) { seg(sx0, syy, mx - ux * gap, my - uy * gap); seg(mx + ux * gap, my + uy * gap, ex, ey); } else seg(sx0, syy, ex, ey);
-      c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.9)';
+      c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillStyle = INK(0.9);
       if (L > 2 * gap + 16) c.fillText(txt, mx, my + 0.5); else c.fillText(txt, mx + nx * 22, my + ny * 22);
       c.textAlign = 'left';
       // the person: the same blue disc as on the room map, with one slow ring going out from it
@@ -320,7 +324,7 @@ const RoomMap = (() => {
       if (b0 - 1 >= r1) return;
       const kind = z.kind || 'zone', n = o.occ && o.occ[zi], dim = o.focus != null && o.focus !== zi ? 0.4 : 1;
       c.font = FONT(600, 12); c.textBaseline = 'alphabetic';
-      c.fillStyle = `rgba(255,255,255,${((n || (o.sel && o.sel.zone === zi) ? 1 : kind === 'zone' ? 0.64 : 0.5) * dim).toFixed(2)})`;
+      c.fillStyle = INK(((n || (o.sel && o.sel.zone === zi) ? 1 : kind === 'zone' ? 0.64 : 0.5) * dim).toFixed(2));
       // a name never sits under the sensor (a zone in the sensor's corner): it moves below it
       const lx = GX(a0 - 1) + 8; let ly = Math.max(16, GY(b0 - 1) + 18);
       const spx = Math.min(W - 12, Math.max(12, SX)), spy = ceil ? SY : Math.max(7, SY + 7);
@@ -346,7 +350,7 @@ const RoomMap = (() => {
       c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 4; c.fillStyle = o.off ? 'rgba(255,255,255,.4)' : '#fff'; rr(c, ceil ? -9 : -12, ceil ? -9 : -4.5, ceil ? 18 : 24, ceil ? 18 : 9, ceil ? 9 : 4.5); c.fill(); c.shadowColor = 'transparent'; c.shadowBlur = 0;
       c.fillStyle = rgba('blue', o.off ? 0.3 : 1); c.beginPath(); c.arc(0, 0, 2, 0, TAU); c.fill(); c.restore();
       if (o.edit && o.labels !== false) {
-        c.font = FONT(600, 10); c.textBaseline = 'middle'; c.fillStyle = 'rgba(255,255,255,.6)';
+        c.font = FONT(600, 10); c.textBaseline = 'middle'; c.fillStyle = INK(0.6);
         const lx = m.mount === 'right' ? px0 - 52 : m.mount === 'left' ? px0 + 14 : px0 + 18, ly = ceil ? py0 - 20 : py0 + (m.mount === 'wall' ? 0 : 10);
         c.fillText('Sensor', ceil ? px0 - c.measureText('Sensor').width / 2 : m.mount === 'right' ? lx + 8 : lx, ly);
       }
@@ -356,7 +360,7 @@ const RoomMap = (() => {
     const chosen = o.sel && o.sel.sticker && (m.stickers || []).find((q) => q.id === o.sel.sticker);
     if (chosen) {
       const H2 = handles(m, chosen, px, r0), b = H2.box;
-      c.setLineDash([4, 3]); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 1.5; rr(c, b.x, b.y, b.w, b.h, 6); c.stroke(); c.setLineDash([]);
+      c.setLineDash([4, 3]); c.strokeStyle = INK(0.95); c.lineWidth = 1.5; rr(c, b.x, b.y, b.w, b.h, 6); c.stroke(); c.setLineDash([]);
       [['del', '#ff453a'], ['rot', '#fff'], ['size', '#fff']].forEach(([k, bg]) => {
         const [hx, hy] = H2[k];
         c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 6; c.beginPath(); c.arc(hx, hy, HANDLE, 0, TAU); c.fillStyle = bg; c.fill(); c.shadowColor = 'transparent'; c.shadowBlur = 0;
@@ -371,19 +375,19 @@ const RoomMap = (() => {
     if (o.edges && m.sx != null) {
       const E = o.edges, ex = (v) => X(m.sx + v / m.cell), ey = (v) => Y(v / m.cell);
       const handle = (x, y, vert) => { c.save(); c.translate(x, y); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 6; rr(c, vert ? -5 : -16, vert ? -16 : -5, vert ? 10 : 32, vert ? 32 : 10, 5); c.fillStyle = '#fff'; c.fill(); c.shadowColor = 'transparent'; c.restore(); };
-      c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath();
+      c.strokeStyle = INK(1); c.lineWidth = 2; c.beginPath();
       const L0 = E.l != null ? ex(E.l) : 0, R1 = E.r != null ? ex(E.r) : W, B1 = E.b != null ? ey(E.b) : H;
       if (E.r != null) { c.moveTo(R1, 0); c.lineTo(R1, B1); } if (E.l != null) { c.moveTo(L0, 0); c.lineTo(L0, B1); } if (E.b != null) { c.moveTo(L0, B1); c.lineTo(R1, B1); }
       c.stroke();
       if (E.r != null) handle(R1, B1 / 2, true); if (E.l != null) handle(L0, B1 / 2, true); if (E.b != null) handle((L0 + R1) / 2, B1, false);
     }
     c.restore();
-    c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = hair;   // the room's edge: a hairline wall (in the wider card only its left and right walls)
+    c.strokeStyle = INK(LIGHT() ? 0.1 : 0.06); c.lineWidth = hair;   // the room's edge: a hairline wall (in the wider card only its left and right walls)
     if (RR) { rr(c, hair / 2, hair / 2, W - hair, H - hair, RR); c.stroke(); } else { c.beginPath(); c.moveTo(hair / 2, 0); c.lineTo(hair / 2, H); c.moveTo(W - hair / 2, 0); c.lineTo(W - hair / 2, H); c.stroke(); }
     if (o.off) { c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, 0, 0, W, H, RR); c.fill(); }
     // the card's own edge, drawn last — the room is cleared over the card earlier, which used to wipe its top and
     // bottom line (user 2026-12-11)
-    if (ox > 0) { c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = 1 / dpr; rr(c, 0.5 / dpr, 0.5 / dpr, CW - 1 / dpr, H - 1 / dpr, 16); c.stroke(); c.restore(); }
+    if (ox > 0) { c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.strokeStyle = INK(LIGHT() ? 0.1 : 0.06); c.lineWidth = 1 / dpr; rr(c, 0.5 / dpr, 0.5 / dpr, CW - 1 / dpr, H - 1 / dpr, 16); c.stroke(); c.restore(); }
     return { px, r0, W, H, ox };
   }
 
