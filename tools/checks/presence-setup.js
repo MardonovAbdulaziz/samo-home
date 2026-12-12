@@ -69,7 +69,7 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   await pg.goto(G + 3); await sl(400);
   ok('Falls · height 2.5–2.8 m with the ceiling height', await ev(() => /2\.5–2\.8 m/.test(document.querySelector('.pr-step h2').textContent) && !!document.querySelector('[data-action="pr-mh"]')));
   await pg.goto(root + 'device.html?id=d-fp2'); await sl(1000);
-  ok('Falls: the device page shows the sensor and Falls · Normal, no map', await has('.pr-hero') && !(await has('.pr-map canvas')) && await ev(() => /Falls/.test(document.querySelector('.info-grid').textContent)));
+  ok('Falls: the device page shows the dots picture (sensor on the ceiling) and Falls · Normal, no map', await has('.pr-dots .mo-svg') && !(await has('.pr-map canvas')) && await ev(() => /Falls/.test(document.querySelector('.info-grid').textContent)));
   ok('No console errors', !errs.length, errs.join(' | '));
   console.log(results.join('\n')); console.log(results.some((r) => r.startsWith('FAIL')) ? `${results.filter((r) => r.startsWith('FAIL')).length} FAILED` : 'ALL PASS');
   await b.close();

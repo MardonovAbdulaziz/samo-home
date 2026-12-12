@@ -2504,3 +2504,7 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 /* Light: a text field is a grey card like the lists (white on the white page vanished — user 2026-12-12); its × is grey */
 [data-theme="light"] .field { background: var(--bg-elevation-1-alt); }
 [data-theme="light"] .field .field-clear { color: var(--label-tertiary); }
+/* Presence without a room map: the motion sensor's dots (2026-12-12). A fall turns the dots red */
+.mo-halo.red { opacity: 0; }
+.mo-card.is-fall .mo-h { fill: #ff8a80; }
+.mo-card.is-fall .mo-halo.red { opacity: 1; } .mo-card.is-fall .mo-halo.warm { opacity: 0; }

@@ -209,7 +209,7 @@ Devices.climate = (() => {
     if (s < 10) return 'just now';
     if (s < 60) return `${s} s ago`;
     const m = Math.floor(s / 60); if (m < 60) return `${m} min ago`;
-    return `${Math.floor(m / 60)} h ago`;
+    return m < 2880 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} days ago`;   // never “1181 h ago”
   }
   const reportedText = (d) => (d.online ? `Reported ${agoText(Date.now() - d.st.at)}` : `Offline · last report ${agoText(Date.now() - d.st.lastSeen)}`);
   const startOfDay = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t.getTime(); };

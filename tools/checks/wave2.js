@@ -108,7 +108,7 @@ const results = []; const ok = (name, cond, info = '') => results.push(`${cond ?
   ok('FP2 on the ceiling: someone falls → red “Someone fell”, a banner, “They are OK” and a notification', (await word()) === 'Someone fell' && s.banner && s.ok && /someone fell/.test(s.note), JSON.stringify(s));
   await click('[data-action="pr-fallok"]'); await sl(1500);
   ok('FP2: “They are OK” clears the alarm', (await word()) !== 'Someone fell', await word());
-  ok('FP2 in fall mode: the device page shows the sensor, not a map, and no zone cards (like Aqara)', await ev(() => !!document.querySelector('.pr-hero') && !document.querySelector('.pr-map canvas') && !document.querySelector('.pr-zcard')));
+  ok('FP2 in fall mode: the device page shows the dots picture, not a map, and no zone cards (like Aqara)', await ev(() => !!document.querySelector('.pr-dots .mo-svg') && !document.querySelector('.pr-map canvas') && !document.querySelector('.pr-zcard')));
   await ev(() => { const d = Store.device('d-fp2'); d.settings.detectMode = 'zones'; d.settings.mount = { at: 'wall', h: 1.8 }; Store.save(); });   // back to zones for the rest
 
   // Zones and furniture: drag across the map → a new zone page; name chip; Add; Remove

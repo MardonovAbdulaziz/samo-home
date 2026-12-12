@@ -234,7 +234,7 @@ Devices.motion = (() => {
   const when = (t) => (t >= startOfDay() ? UI.fmtTime(t) : t >= startOfDay() - 86400000 ? 'yesterday ' + UI.fmtTime(t) : new Date(t).toLocaleDateString());
   const countToday = (d) => d.log.filter((e) => (e.k === 'motion' || e.k === 'cat') && e.t >= startOfDay()).length;
   const timesText = (n) => (n === 0 ? 'No motion today' : n === 1 ? 'Once today' : `${n} times today`);
-  const agoText = (d, t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000 * speed(d))); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`; };
+  const agoText = (d, t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000 * speed(d))); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 172800 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} days ago`; };   // never “1181 h ago” (user 2026-12-12)
   function presSub(d) {
     const st = d.st, now = Date.now();
     if (!st.occ) return `Last seen ${agoText(d, st.since)}`;
@@ -286,15 +286,25 @@ Devices.motion = (() => {
     const cls = ['ct-card', 'mo-card', st.occ ? 'is-occ' : '', rest ? 'is-rest' : '', !detectionOn(d) ? 'is-disabled' : '', !d.online ? 'is-off' : '', st.tamper ? 'is-tamper' : '',
       Date.now() - d.blinkAt < BREATH ? 'blink' : '', has(d, 'led') && !S(d, 'led') ? 'led-off' : ''].join(' ');
     const far = radarOn(d) ? Math.round(S(d, 'staticDist')) : 6;   // radar: rings beyond the still-person range are faint
-    const dots = (c) => DOTS.map((o) => `<circle class="${c} j${o.j}${o.j >= far ? ' far' : ''}" cx="${o.x}" cy="${o.y}" r="${o.r}"/>`).join('');
-    return `<div class="${cls}" data-cl="scene" role="img" aria-label="${esc(W(d))}: ${WORD(d, st.occ).toLowerCase()}">
-      <svg class="mo-svg" viewBox="0 0 240 210" aria-hidden="true">
-        <defs>${halo('mo-halo-c', '#6fb3ff', 0.11)}${halo('mo-halo-w', '#ffd59a', 0.16)}
+    return `<div class="${cls}" data-cl="scene" role="img" aria-label="${esc(W(d))}: ${WORD(d, st.occ).toLowerCase()}">${dotsSvg({ far })}</div>`;
+  }
+  /** The dots picture on its own — also used by presence sensors that have no room map (user 2026-12-12):
+      wall = a fan below the lens; ceiling = rings all round it (the sensor looks straight down). */
+  const CEIL_DOTS = (() => {
+    const out = [], cx = 120, cy = 105;
+    [26, 42, 58, 74, 90, 104].forEach((R, j) => { const n = 8 + j * 4; for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI + (j % 2 ? Math.PI / n : 0); out.push({ x: +(cx + R * Math.cos(a)).toFixed(1), y: +(cy + R * Math.sin(a)).toFixed(1), r: +(1.6 + j * 0.42).toFixed(2), j }); } });
+    return out;
+  })();
+  function dotsSvg({ far = 6, ceiling = false } = {}) {
+    const pts = ceiling ? CEIL_DOTS : DOTS, lx = ceiling ? 120 : LX, ly = ceiling ? 105 : LY;
+    const dots = (c) => pts.map((o) => `<circle class="${c} j${o.j}${o.j >= far ? ' far' : ''}" cx="${o.x}" cy="${o.y}" r="${o.r}"/>`).join('');
+    return `<svg class="mo-svg" viewBox="0 0 240 210" aria-hidden="true">
+        <defs>${halo('mo-halo-c', '#6fb3ff', 0.11)}${halo('mo-halo-w', '#ffd59a', 0.16)}${halo('mo-halo-r', '#ff8a80', 0.18)}
           <radialGradient id="mo-pearl" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e3e8ee"/><stop offset="1" stop-color="#b9c2cd"/></radialGradient></defs>
-        <circle class="mo-halo cool" cx="${LX}" cy="${LY}" r="104" fill="url(#mo-halo-c)"/><circle class="mo-halo warm" cx="${LX}" cy="${LY}" r="118" fill="url(#mo-halo-w)"/>
+        <circle class="mo-halo cool" cx="${lx}" cy="${ly}" r="104" fill="url(#mo-halo-c)"/><circle class="mo-halo warm" cx="${lx}" cy="${ly}" r="118" fill="url(#mo-halo-w)"/><circle class="mo-halo red" cx="${lx}" cy="${ly}" r="118" fill="url(#mo-halo-r)"/>
         <g class="mo-dots">${dots('mo-d')}</g><g class="mo-hot">${dots('mo-h')}</g>
-        <circle class="mo-lens" cx="${LX}" cy="${LY}" r="15" fill="url(#mo-pearl)"/><circle class="mo-led" cx="${LX}" cy="${LY + 9}" r="1.8"/>
-      </svg></div>`;
+        <circle class="mo-lens" cx="${lx}" cy="${ly}" r="${ceiling ? 17 : 15}" fill="url(#mo-pearl)"/><circle class="mo-led" cx="${lx}" cy="${ly + (ceiling ? 0 : 9)}" r="1.8"/>
+      </svg>`;
   }
 
   function page(d) {
@@ -562,7 +572,7 @@ Devices.motion = (() => {
     icon: () => 'dev-motion',
     describe: (p) => `${p.manufacturer} · motion sensor`,
     historyValue: (d) => (has(d, 'history') ? `${countToday(d)} today` : null),
-    homeTiles, page, bindPage, live, afterRender, settings, bindSettings, about, tick,
+    homeTiles, page, bindPage, live, afterRender, settings, bindSettings, about, tick, dotsSvg, BREATH,
     busy: (d) => d.st.occ || d.st.restUntil > Date.now() || !!d.st.offAt || (isPres(d) && d.phys.person !== 'none'),
     protoPanel, bindProto,
     presetName: (id) => (PRESETS.find((p) => p.id === id) || {}).name,

@@ -244,7 +244,7 @@ Devices.presence = (() => {
     if (seen.length) {
       st.emptyAt = 0;
       const z0 = fallMode(d) ? null : zoneAt(d, seen[0].x, seen[0].y, 'zone');   // falls: no zones
-      if (!st.occ) { st.occ = true; st.since = now; st.today.push([now, 0]); Kit.logEv(d, 'in', { z: z0 && z0.name }); ch = true;
+      if (!st.occ) { st.occ = true; st.since = now; d.blinkAt = now; st.today.push([now, 0]); Kit.logEv(d, 'in', { z: z0 && z0.name }); ch = true;
         const door = zoneAt(d, seen[0].x, seen[0].y); if (has(d, 'notify') && S(d, 'notify').zone && door && (door.kind === 'door' || /door/i.test(door.name))) Kit.push(`${d.name}: someone at the door`, Kit.room(d), '', d); }
       const key = JSON.stringify(seen.map((p) => [p.id, +p.x.toFixed(2), +p.y.toFixed(2), p.move, p.fall]));
       if (key !== st.tkey) { st.tkey = key; st.targets = seen; ch = true; }
@@ -414,7 +414,12 @@ Devices.presence = (() => {
     if (has(d, 'battery') && d.battery <= 20) h += Kit.banner('ban-batt', 'warn', 'battery', `<b>Battery low · ${d.battery} %</b>`);
     if (has(d, 'mode') && S(d, 'mode') === 'off') h += Kit.banner('ban-mode', 'info', 'round-info', '<b>Radar is off</b> · Only movement is seen — a still person looks like an empty room');
     if (has(d, 'detectMode') && S(d, 'detectMode') === 'fall' && room(d).mount !== 'ceiling') h += Kit.banner('ban-fallmount', 'info', 'round-info', `<b>Falls are seen only from the ceiling</b> · ${has(d, 'areas') ? 'Set up the room again in Settings' : 'Change How it is mounted in Settings'}`);
-    if (fallMode(d)) h += `<div class="pad" data-key="scene"><div class="pr-hero" role="img" aria-label="${esc(word(d))}">${PresenceArt.sensorPhoto()}</div></div>`;   // Aqara: in fall mode there is no map
+    // no room map (Aqara: none in fall mode; sensors that only say “someone here”): the motion sensor's dots picture —
+    // blue when empty, warm when someone is here (one breath when they come in), red on a fall (user 2026-12-12)
+    if (fallMode(d) || (!has(d, 'zones') && !has(d, 'distance'))) {
+      const cls = ['ct-card', 'mo-card', 'pr-dots', st.occ ? 'is-occ' : '', st.fall ? 'is-fall' : '', !d.online ? 'is-off' : '', Date.now() - (d.blinkAt || 0) < Devices.motion.BREATH ? 'blink' : ''].join(' ');
+      h += `<div class="pad" data-key="scene"><div class="${cls}" data-cl="scene" role="img" aria-label="${esc(word(d))}">${Devices.motion.dotsSvg({ ceiling: fallMode(d) || (d.settings.mount && d.settings.mount.at === 'ceiling') })}</div></div>`;
+    }
     else h += `<div class="pad" data-key="scene"><div class="pr-map" role="img" aria-label="${esc(word(d) + (subText(d) ? ' · ' + subText(d) : ''))}" data-action="pr-maptap"><canvas data-keep data-id="${esc(d.id)}"></canvas></div></div>`;
     h += Kit.readout(word(d), tone(d), subText(d), has(d, 'relay') && st.relay ? 'Light on' : '');
     if (d.online && st.fall) h += `<div class="pad" data-key="fallok" style="margin-top:20px"><button class="btn btn-opposite btn-block" data-action="pr-fallok">They are OK</button></div>`;
