@@ -187,22 +187,18 @@
     if (editing) { UI.patch(UI.screen, editHTML()); UI.screen.classList.add('with-tabbar'); return; }
     const st = S();
     const n = onCount();
+    const hubOff = hubs().find((x) => x.online === false);   // Figma “Main HUB offline variant1” (5439:56858): a red badge under the title
     let h = `<header class="home-header">
         <button class="home-name" data-action="homes">${UI.esc(st.home.name)} ${icon('chevron-down', 'icon icon-sm')}</button>
         <div class="row" style="gap:0">
           <button class="icon-btn" data-action="bell" aria-label="Notifications">${icon('bell')}${Store.unread ? `<span class="badge-count">${Store.unread}</span>` : ''}</button>
           <button class="icon-btn" data-action="plus" aria-label="Add">${icon('plus')}</button>
         </div></header>
+      ${hubOff ? `<div class="home-badges" data-key="hub-badge"><button class="hub-badge" data-action="open" data-id="${hubOff.id}" data-ch="0"><i class="hub-badge-ic" aria-hidden="true"></i>Main Hub offline</button></div>` : ''}
       <div class="chips-row">
         ${topRow().map((k) => chipOf(k, n)).join('')}
         <button class="quick-chip row-edit" data-action="row-edit" aria-label="Edit the top row">${icon('pen')}<span><b>Edit</b></span></button>
       </div>`;
-    // the hub is offline: say it once, above everything — the tiles below only say “Offline” (tap → the hub)
-    const hubOff = hubs().find((x) => x.online === false);
-    if (hubOff) {
-      const n = st.devices.filter((x) => viaHub(x) && x.online === false).length;
-      h += `<div class="pad home-ban" data-key="ban-hub"><div class="banner danger" role="button" tabindex="0" data-action="open" data-id="${hubOff.id}" data-ch="0">${icon('bolt-crossed')}<div><b>${UI.esc(hubOff.name)} is offline</b> · ${n ? `${n} device${n === 1 ? '' : 's'} can’t be reached. ` : ''}Check its power and cable.</div></div></div>`;
-    }
     // scenes with "Show on Home Screen": their own untitled group above the rooms
     const homeScenes = scenesOK() ? Scenarios.list().filter((x) => x.manual && !x.sys && Scenarios.homeOf(x) && x.do.length) : [];
     if (homeScenes.length) h += `<div class="tile-grid scn-home-grid" data-key="home-scenes">${homeScenes.map(Scenarios.tileHTML).join('')}</div>`;
