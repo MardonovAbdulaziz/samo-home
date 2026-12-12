@@ -74,10 +74,9 @@ const PresenceArt = (() => {
   // a measuring line with arrow ends and its length
   function dim(x1, y1, x2, y2, txt, side = 1) {
     const v = x1 === x2, hd = 4.5, a = v ? `M${x1 - hd} ${y1 + hd * 1.6} L${x1} ${y1} L${x1 + hd} ${y1 + hd * 1.6} M${x2 - hd} ${y2 - hd * 1.6} L${x2} ${y2} L${x2 + hd} ${y2 - hd * 1.6}` : `M${x1 + hd * 1.6} ${y1 - hd} L${x1} ${y1} L${x1 + hd * 1.6} ${y1 + hd} M${x2 - hd * 1.6} ${y2 - hd} L${x2} ${y2} L${x2 - hd * 1.6} ${y2 + hd}`;
-    const tx = v ? x1 + side * 8 : (x1 + x2) / 2, ty = v ? (y1 + y2) / 2 + 4 : y1 + (side > 0 ? 15 : -7);
     return `<path d="M${x1} ${y1} L${x2} ${y2} ${a}" stroke="${BLUE}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      ${v ? `<rect x="${n1(x1 - (txt.length * 7 + 12) / 2)}" y="${n1((y1 + y2) / 2 - 10)}" width="${txt.length * 7 + 12}" height="20" rx="10" fill="#2C2C2E"/>` : ''}
-      <text x="${n1(v ? x1 : tx)}" y="${n1(v ? (y1 + y2) / 2 + 4 : ty)}" class="pa-t pa-blue pa-tb" text-anchor="middle">${txt}</text>`;
+      <rect x="${n1((x1 + x2) / 2 - (txt.length * 7 + 12) / 2)}" y="${n1((y1 + y2) / 2 - 10)}" width="${txt.length * 7 + 12}" height="20" rx="10" fill="#2C2C2E"/>
+      <text x="${n1((x1 + x2) / 2)}" y="${n1((y1 + y2) / 2 + 4)}" class="pa-t pa-blue pa-tb" text-anchor="middle">${txt}</text>`;
   }
   // a person seen from above: the app's blue user icon
   const me = (x, y, s = 1, extra = '') => `<g transform="translate(${n1(x)} ${n1(y)}) scale(${s})" ${extra}><circle r="12" fill="#000" fill-opacity=".28" cy="1"/><circle r="11.5" fill="#fff"/><circle r="9.8" fill="${BLUE}"/><circle cy="-2.6" r="3.2" fill="#fff"/><path d="M-5.8,6.4 C-5.8,2.6 -3.2,1.2 0,1.2 C3.2,1.2 5.8,2.6 5.8,6.4 C4.2,7.9 2.2,8.6 0,8.6 C-2.2,8.6 -4.2,7.9 -5.8,6.4Z" fill="#fff"/></g>`;
@@ -216,10 +215,10 @@ const PresenceArt = (() => {
 
   /* ---------- 2 · where on the wall: what the sensor covers, seen from above ---------- */
   function coverage(mount, picked = true) {
-    // one room, the same size for all three choices — only where the sensor sits and what it sees changes, so the
-    // picture never jumps when you switch (user 2026-12-12)
-    const S = 21, corner = picked && mount !== 'wall', RW = 8, RD = 10;
-    const Wd = 9 * S + 60, w = RW * S, h = RD * S, x0 = (Wd - w) / 2, y0 = 16, Hd = h + y0 + 30;
+    // the corners keep their size; the wall's 8 × 10 m room is drawn smaller so the picture is just as tall — it never
+    // jumps when you switch (user 2026-12-12)
+    const corner = picked && mount !== 'wall', RW = corner ? 9 : 8, RD = corner ? 8.6 : 10, S = corner ? 21 : 21 * 8.6 / 10;
+    const Wd = 9 * 21 + 60, w = RW * S, h = RD * S, x0 = (Wd - w) / 2, y0 = 16, Hd = h + y0 + 30;
     const spots = { left: [x0, y0], wall: [x0 + w / 2, y0], right: [x0 + w, y0] };
     const [sx, sy] = spots[mount] || spots.wall;
     let grid = ''; for (let i = 1; i < RW; i++) grid += `M${x0 + i * S} ${y0}V${y0 + h}`; for (let j = 1; j < RD; j++) grid += `M${x0} ${y0 + j * S}H${x0 + w}`;
