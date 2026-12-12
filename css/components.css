@@ -2499,3 +2499,7 @@ html.hig .sheet .sheet-tabs:has(> .lg-tabs) + .sheet-body { padding-top: 8px; }
 
 /* Presence set-up in Light (inner pages only, 2026-12-12) */
 [data-theme="light"] .pr-side { background: rgba(255, 255, 255, .94); box-shadow: 0 1px 3px rgba(0, 16, 36, .12); }
+/* Light: a secondary button is a grey fill (white on a white sheet vanished — user 2026-12-12) */
+[data-theme="light"] .btn-secondary { background: var(--fill-tertiary); }
+/* the toast is a dark pill in both themes — its words stay white (in Light they turned dark on dark, user 2026-12-12) */
+.toast { color: #fff; }
