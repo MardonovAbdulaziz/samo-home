@@ -476,6 +476,12 @@ Devices.climate = (() => {
     protoPanel, bindProto,
     presetName: (id) => (PRESETS.find((p) => p.id === id) || {}).name,
     chipText: (d) => (d.online ? `${fmtT(d.st.t)}°` : 'Offline'),
+    /** What it measures, one Home top-row chip each (Figma 7496:76429): the user picks which ones to show */
+    readings: (d) => [
+      { k: 't', name: 'Temperature', icon: 'chip-temp', text: `${fmtT(d.st.t)}°` },
+      has(d, 'humidity') && { k: 'h', name: 'Humidity', icon: 'chip-humidity', text: `${fmtH(d.st.h)}%` },
+      has(d, 'probe') && { k: 'probe', name: d.probeName || 'Probe', icon: 'chip-temp', text: `${fmtT(d.st.probe)}°` },
+    ].filter(Boolean),
     _report: report,   // used by tools/checks
   };
 })();

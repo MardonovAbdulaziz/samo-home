@@ -117,6 +117,8 @@ const DeviceAPI = (d) => {
     label: t.label,
     icon: (ch) => own() || (t.icon ? t.icon(d, ch) : 'info'),
     homeTiles: () => { const src = tileDemoOf(d), ts = t.homeTiles ? t.homeTiles(src) : [], o = own(); return ts.map((x) => batteryTile(src, o ? Object.assign({}, x, { icon: o }) : x)); },
+    /** a sensor that measures several things: [{ k, name, icon, text, tone }] — each can be its own top-row chip */
+    readings: () => (t.readings ? t.readings(tileDemoOf(d)) : []),
     toggle: (ch) => t.toggle && t.toggle(d, ch),
     tileCmd: (ch, c) => t.tileCmd && t.tileCmd(d, ch, c),
     page: (ctx) => (t.page ? t.page(d, ctx) : ''),

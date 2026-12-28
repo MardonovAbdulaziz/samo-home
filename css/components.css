@@ -2034,6 +2034,9 @@ html[data-bg="10"] .phone.ambient { background: radial-gradient(95% 48% at 50% 2
 .tr-btn:active { transform: scale(0.9); }
 .tr-grip { width: 44px; height: 44px; margin-right: -10px; display: grid; place-items: center; color: var(--label-tertiary); cursor: grab; touch-action: none; flex-shrink: 0; }
 .tr-grip .icon { width: 22px; height: 22px; }
+.tr-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; color: inherit; }   /* a sensor with several readings: tap → what to show */
+.tr-open:active { opacity: 0.6; }
+.option > .cell-icon { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; color: var(--label-secondary); flex-shrink: 0; margin-right: -4px; }
 .tr-list .tr-row { transition: transform 200ms var(--ease-out); }
 .tr-list .tr-row.dragging { transition: none; z-index: 2; background: var(--bg-elevation-2); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
 .tr-list .tr-row.dragging .tr-grip { cursor: grabbing; color: var(--label-primary); }

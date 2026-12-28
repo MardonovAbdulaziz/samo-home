@@ -187,7 +187,17 @@ Devices.air = (() => {
     label: 'Air quality', F, PRESETS, GROUPS, create, applyDefaults, defaultName: 'Air quality',
     icon: () => 'dev-air', describe: (p) => `${p.manufacturer} · air quality monitor`,
     historyValue: (d) => (has(d, 'history') ? word(d) : null),
-    level: (k, v) => LV[lv(k, v)],   // the device page's word for one value (the scenario sheet: “Now 690 ppm · Good”)
+    level: (k, v) => LV[lv(k, v)],
+    /** What it measures, one Home top-row chip each: the user picks which ones to show */
+    readings: (d) => {
+      const tn = (l) => (l >= 4 ? 'danger' : l === 3 ? 'warn' : '');
+      return [
+        has(d, 'quality') && { k: 'q', name: 'Air quality', icon: 'dev-air', text: LV[worst(d).l], tone: tn(worst(d).l) },
+        ...keys(d).map((k) => ({ k, name: NAME[k] === 'Particles' ? 'PM2.5' : NAME[k], icon: 'dev-air', text: fmt(k, d.v[k]), tone: tn(lv(k, d.v[k])) })),
+        has(d, 'climate') && { k: 't', name: 'Temperature', icon: 'chip-temp', text: `${d.v.t.toFixed(1)}°` },
+        has(d, 'climate') && { k: 'h', name: 'Humidity', icon: 'chip-humidity', text: `${Math.round(d.v.h)}%` },
+      ].filter(Boolean);
+    },   // the device page's word for one value (the scenario sheet: “Now 690 ppm · Good”)
     homeTiles, page, bindPage, live, settings, bindSettings, about, tick, busy: (d) => Object.keys(d.phys).some((k) => Math.abs(d.phys[k] - d.v[k]) > 0.01) || !!d.sim.people,
     protoPanel, bindProto,
   };

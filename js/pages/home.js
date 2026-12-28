@@ -6,7 +6,8 @@
   const tileHTML = homeTileHTML;   // js/devices/registry.js
 
   /* ---------- Top row: the user's own list of chips (edited from the Edit chip at its end) ----------
-     Keys: 'all-off', 'dev:<id>' (any sensor — shows its live state), 'scene:<id>'. */
+     Keys: 'all-off', 'dev:<id>' (any sensor — shows its live state), 'dev:<id>:<reading>' (one value of a sensor that
+     measures several things — temperature, humidity … each is its own chip, Figma 7496:76429), 'scene:<id>'. */
   const SENSOR_TYPES = ['climate', 'contact', 'motion', 'presence', 'leak', 'smoke', 'gas', 'air', 'vibration', 'meter', 'lock', 'valve'];
   const scenesOK = () => typeof Scenarios !== 'undefined';
   function topRow() {
@@ -14,9 +15,14 @@
     if (!st.topRow) st.topRow = ['all-off', 'temp', 'door'];
     // older keys: the first temperature / door sensor
     st.topRow = st.topRow.map((k) => { if (k === 'temp' || k === 'door') { const d = st.devices.find((x) => x.type === (k === 'temp' ? 'climate' : 'contact')); return d ? 'dev:' + d.id : null; } return k; }).filter(Boolean)
+      // a sensor with several readings sits in the row as its readings ('dev:<id>' from before = its first one)
+      .map((k) => { if (!k.startsWith('dev:') || k.split(':').length > 2) return k; const d = Store.device(k.slice(4)); return d && multi(d) ? `${k}:${DeviceAPI(d).readings()[0].k}` : k; })
       .filter((k, i, a) => a.indexOf(k) === i);
     return st.topRow;
   }
+  const multi = (d) => DeviceAPI(d).readings().length > 1;
+  const keyDev = (k) => (k.startsWith('dev:') ? Store.device(k.split(':')[1]) : null);
+  const readingOf = (d, rk) => DeviceAPI(d).readings().find((r) => r.k === rk);
   const chipIcon = (d) => (d.type === 'climate' ? 'chip-temperature' : d.type === 'contact' ? 'chip-door' : DeviceAPI(d).icon(0));
   /* short names in the row: drop the room the device sits in ("Living room motion" → "Motion"),
      unless two chips would then read the same */
@@ -26,8 +32,18 @@
     const n = shortName(d);
     return S().devices.some((x) => x.id !== d.id && SENSOR_TYPES.includes(x.type) && shortName(x) === n) ? d.name : n;
   };
+  /** One reading's name in the row: "Temperature" — or the sensor's own name when another sensor's same reading is in the row too */
+  const readingTitle = (d, r) => ((S().topRow || []).some((k) => { const x = keyDev(k); if (!x || x.id === d.id) return false; const rk = k.split(':')[2], y = rk ? readingOf(x, rk) : DeviceAPI(x).readings()[0]; return y && y.name === r.name; }) ? devName(d) : r.name);
+  const devName = (d) => { const n = shortName(d); return S().devices.some((x) => x.id !== d.id && SENSOR_TYPES.includes(x.type) && shortName(x) === n) ? d.name : n; };
+  /** A reading chip: the value's own icon, its name, the value (Figma "Home · top row": Temperature 23.4° · Humidity 46%) */
+  function readingChip(d, r) {
+    const text = d.online ? r.text : 'Offline', tone = d.online ? r.tone : 'danger';
+    return `<button class="quick-chip" data-action="open" data-id="${d.id}" data-ch="0" data-key="qc-${d.id}-${r.k}">${icon(r.icon)}<span><b>${UI.esc(readingTitle(d, r))}</b><span class="${tone ? 'tone-' + tone : ''}"><span data-num>${UI.esc(text)}</span></span></span></button>`;
+  }
   /** A sensor chip: its icon, its name, its live state — coloured like its tile when it needs attention */
   function devChip(d) {
+    const rs = DeviceAPI(d).readings();
+    if (rs.length) return readingChip(d, rs[0]);
     const t = DeviceAPI(d).homeTiles()[0] || {};
     // minimal: only the state itself ("No motion", not "No motion · yesterday 13:00")
     const text = (d.type === 'climate' ? Devices.climate.chipText(d) : String(t.status || '')).split(' · ')[0];
@@ -40,14 +56,18 @@
   }
   function chipOf(key, n) {
     if (key === 'all-off') return allOffChip(n);
-    if (key.startsWith('dev:')) { const d = Store.device(key.slice(4)); return d ? devChip(d) : ''; }
+    if (key.startsWith('dev:')) { const [, id, rk] = key.split(':'), d = Store.device(id); if (!d) return ''; if (!rk) return devChip(d); const r = readingOf(d, rk); return r ? readingChip(d, r) : ''; }
     if (key.startsWith('scene:') && scenesOK()) { const x = Scenarios.get(key.slice(6)); return x && x.do.length ? sceneChip(x) : ''; }
     return '';
   }
   /** Everything that can sit in the top row: [key, name, icon, sub] */
   function rowChoices() {
     const L = [['all-off', 'Turn off all', 'power', 'Scene']];
-    S().devices.filter((d) => SENSOR_TYPES.includes(d.type)).forEach((d) => L.push(['dev:' + d.id, chipName(d), chipIcon(d), `${DeviceAPI(d).label} · ${Store.roomName(d.roomId)}`]));
+    S().devices.filter((d) => SENSOR_TYPES.includes(d.type)).forEach((d) => {
+      const sub = `${DeviceAPI(d).label} · ${Store.roomName(d.roomId)}`, rs = DeviceAPI(d).readings();
+      if (rs.length > 1) { L.push(['dev:' + d.id, d.name, chipIcon(d), sub, 'dev']); rs.forEach((r) => L.push([`dev:${d.id}:${r.k}`, readingTitle(d, r), r.icon, sub, 'reading'])); }
+      else L.push(['dev:' + d.id, chipName(d), rs.length ? rs[0].icon : chipIcon(d), sub]);
+    });
     if (scenesOK()) Scenarios.list().filter((x) => x.manual && !x.sys).forEach((x) => L.push(['scene:' + x.id, x.name, x.icon || 'tab-scenarios', 'Scene']));
     return L;
   }
@@ -55,14 +75,17 @@
      and everything else (+). Changes show on Home at once. */
   function openRowEdit() {
     const ic = (n) => (scenesOK() ? Scenarios.ic(n, 'icon') : icon(n, 'icon'));
-    const row = ([k, name, i, sub], on) => `<div class="cell tr-row" data-k="${k}" data-key="tr-${k}">
-        <button class="tr-btn ${on ? 'minus' : 'plus'}" data-action="${on ? 'tr-remove' : 'tr-add'}" data-k="${k}" aria-label="${on ? 'Remove' : 'Add'} ${UI.esc(name)}">${icon(on ? 'minus' : 'plus-small', 'icon')}</button>
-        <span class="cell-icon">${ic(i)}</span>
-        <span class="cell-main"><span class="cell-title" style="display:block">${UI.esc(name)}</span>${sub ? `<span class="cell-sub" style="display:block">${UI.esc(sub)}</span>` : ''}</span>
-        ${on ? `<span class="tr-grip" role="button" tabindex="0" aria-label="Move ${UI.esc(name)}">${icon('menu', 'icon')}</span>` : ''}</div>`;
+    // a sensor with several readings: + and a tap on its row open "what to show" (its readings, one chip each)
+    const row = ([k, name, i, sub], on) => { const d = keyDev(k), pick = d && multi(d) ? `data-action="tr-pick" data-id="${d.id}"` : '';
+      return `<div class="cell tr-row" data-k="${k}" data-key="tr-${k}">
+        <button class="tr-btn ${on ? 'minus' : 'plus'}" ${!on && pick ? pick : `data-action="${on ? 'tr-remove' : 'tr-add'}"`} data-k="${k}" aria-label="${on ? 'Remove' : 'Add'} ${UI.esc(name)}">${icon(on ? 'minus' : 'plus-small', 'icon')}</button>
+        ${pick ? `<button class="tr-open" ${pick} aria-label="Choose what ${UI.esc(d.name)} shows">` : ''}<span class="cell-icon">${ic(i)}</span>
+        <span class="cell-main"><span class="cell-title" style="display:block">${UI.esc(name)}</span>${sub ? `<span class="cell-sub" style="display:block">${UI.esc(sub)}</span>` : ''}</span>${pick ? '</button>' : ''}
+        ${on ? `<span class="tr-grip" role="button" tabindex="0" aria-label="Move ${UI.esc(name)}">${icon('menu', 'icon')}</span>` : ''}</div>`; };
     const draw = () => {
       const keys = topRow(), all = rowChoices(), by = Object.fromEntries(all.map((x) => [x[0], x]));
-      const on = keys.filter((k) => by[k]), off = all.filter((x) => !keys.includes(x[0]));
+      // "More": a sensor with several readings is one row (by device) until one of its readings is in the row
+      const on = keys.filter((k) => by[k]), off = all.filter((x) => x[4] !== 'reading' && !keys.includes(x[0]) && !(x[4] === 'dev' && keys.some((k) => k.startsWith(x[0] + ':'))));
       return `<div class="list-header">In the top row</div>
         <div class="list tr-list" data-tr="on">${on.length ? on.map((k) => row(by[k], true)).join('') : '<div class="cell"><span class="cell-main cell-sub">Nothing here — add from below</span></div>'}</div>
         ${off.length ? `<div class="list-header">More</div><div class="list tr-list">${off.map((x) => row(x, false)).join('')}</div>` : ''}`;
@@ -72,7 +95,32 @@
     UI.on({
       'tr-remove': ({ k }) => { const r = topRow(); r.splice(r.indexOf(k), 1); change(); },
       'tr-add': ({ k }) => { topRow().push(k); change(); },
+      'tr-pick': ({ id }) => openPick(Store.device(id)),
     });
+    /* What to show of a sensor that measures several things (temperature + humidity …): tick one or more, each becomes
+       its own chip. From + it adds (the first reading is ticked), from a row already in the top row it changes them.
+       A stacked sheet over the list: × goes back to the list, nothing changes. */
+    function openPick(d) {
+      if (!d) return;
+      const rs = DeviceAPI(d).readings(), pre = `dev:${d.id}:`, cur = topRow().filter((k) => k.startsWith(pre)).map((k) => k.slice(pre.length));
+      const adding = !cur.length, pick = new Set(adding ? [rs[0].k] : cur);
+      const sub = UI.subSheet({
+        title: d.name, sub: 'Pick what you want to see at a glance on Home.',
+        render: () => `<div class="list">${rs.map((r) => `<button class="option" role="checkbox" aria-checked="${pick.has(r.k)}" data-action="trp-tick" data-v="${r.k}">
+            <span class="cell-icon">${icon(r.icon, 'icon')}</span><span class="option-main"><span class="option-title" style="display:block">${UI.esc(r.name)}</span><span class="option-sub" style="display:block">${UI.esc(d.online ? r.text : 'Offline')}</span></span><span class="radio">${icon('radio-on')}</span></button>`).join('')}</div>`,
+        footer: () => `<button class="btn btn-primary btn-block" data-action="trp-ok" ${pick.size ? '' : 'disabled'}>${adding ? 'Add' : 'Done'}</button>`,
+      });
+      UI.on({
+        'trp-tick': ({ v }) => { if (pick.has(v)) pick.delete(v); else pick.add(v); UI.haptic('selection'); sub.refresh(); },
+        'trp-ok': () => {
+          if (!pick.size) return;
+          const r = topRow(), at = r.findIndex((k) => k.startsWith(pre)), keep = r.filter((k) => !k.startsWith(pre)), ins = rs.filter((x) => pick.has(x.k)).map((x) => pre + x.k);
+          const i = at < 0 ? keep.length : r.slice(0, at).filter((k) => !k.startsWith(pre)).length;
+          keep.splice(i, 0, ...ins); S().topRow = keep;
+          sub.close(); change();
+        },
+      });
+    }
     /* drag by the grip: the row follows the finger, the others slide out of its way; drop = new order */
     function bindDrag(el) {
       const list = el.querySelector('[data-tr="on"]'); if (!list) return;
