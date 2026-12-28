@@ -64,9 +64,11 @@
   function rowChoices() {
     const L = [['all-off', 'Turn off all', 'power', 'Scene']];
     S().devices.filter((d) => SENSOR_TYPES.includes(d.type)).forEach((d) => {
-      const sub = `${DeviceAPI(d).label} · ${Store.roomName(d.roomId)}`, rs = DeviceAPI(d).readings();
-      if (rs.length > 1) { L.push(['dev:' + d.id, d.name, chipIcon(d), sub, 'dev']); rs.forEach((r) => L.push([`dev:${d.id}:${r.k}`, readingTitle(d, r), r.icon, sub, 'reading'])); }
-      else L.push(['dev:' + d.id, chipName(d), rs.length ? rs[0].icon : chipIcon(d), sub]);
+      // under the title: the device's own name (what people look for — “Bedroom climate”), then its room;
+      // the name is left out when the title already is it
+      const sub = (t) => `${t === d.name ? '' : d.name + ' · '}${Store.roomName(d.roomId)}`, rs = DeviceAPI(d).readings();
+      if (rs.length > 1) { L.push(['dev:' + d.id, d.name, chipIcon(d), sub(d.name), 'dev']); rs.forEach((r) => { const t = readingTitle(d, r); L.push([`dev:${d.id}:${r.k}`, t, r.icon, sub(t), 'reading']); }); }
+      else { const t = chipName(d); L.push(['dev:' + d.id, t, rs.length ? rs[0].icon : chipIcon(d), sub(t)]); }
     });
     if (scenesOK()) Scenarios.list().filter((x) => x.manual && !x.sys).forEach((x) => L.push(['scene:' + x.id, x.name, x.icon || 'tab-scenarios', 'Scene']));
     return L;
